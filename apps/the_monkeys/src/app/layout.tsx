@@ -12,9 +12,11 @@ import {
 } from 'next/font/google';
 import Script from 'next/script';
 
+import { PageAnalytics } from '@/components/analytics/PageAnalytics';
 import { AppShell } from '@/components/layout/app-shell/AppShell';
 import Footer from '@/components/layout/footer';
 import DonationPopup from '@/components/popup/DonationPopup';
+import { getBingVerification } from '@/lib/analytics';
 import { TooltipProvider } from '@the-monkeys/ui/atoms/tooltip';
 import { Toaster } from '@the-monkeys/ui/molecules/toaster';
 import { PublicEnvScript } from 'next-runtime-env';
@@ -131,6 +133,7 @@ export const metadata: Metadata = {
   },
   verification: {
     google: 'WIMiYru73CLiTFT9yEP2zIgQCv07AxBETTstbKe7Fws',
+    other: getBingVerification(process.env.BING_SITE_VERIFICATION),
   },
   robots: {
     index: true,
@@ -161,6 +164,12 @@ const RootLayout = async ({
       <body
         className={`${dm_sans.variable} ${inter.variable} ${newsreader.variable} ${poppins.variable} ${playfair.variable} ${montserrat.variable} ${raleway.variable} ${robotoSlab.variable} ${jetbrainsMono.variable} bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark`}
       >
+        <PageAnalytics
+          measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
+          propertyReviewed={
+            process.env.NEXT_PUBLIC_GA_PROPERTY_REVIEWED === 'true'
+          }
+        />
         <Toaster />
         <GrowthbookClientProvider>
           <QueryClientMount>

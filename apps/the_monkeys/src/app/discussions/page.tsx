@@ -8,8 +8,9 @@ import { buildDiscussionFeedJsonLd } from '@/lib/discussionSeo';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Discussions | Monkeys',
-  description: 'Public discussions on Monkeys. Read a thread or start one.',
+  title: 'Community Discussions and Conversations | Monkeys',
+  description:
+    'Explore public community discussions on Monkeys. Ask questions, share perspectives, and join conversations across technology, business, culture and more.',
   path: '/discussions',
 });
 

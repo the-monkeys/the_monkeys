@@ -1,0 +1,32 @@
+'use client';
+
+import { useLayoutEffect } from 'react';
+
+import { usePathname } from 'next/navigation';
+
+import { createPageAnalytics } from '@/lib/analytics';
+
+export type AnalyticsProps = {
+  measurementId?: string;
+  propertyReviewed?: boolean;
+};
+// The deployment configuration is fixed for a document; preserve the loader and dedupe across remounts.
+let analytics: ReturnType<typeof createPageAnalytics> | undefined;
+
+export function PageAnalytics({
+  measurementId,
+  propertyReviewed = false,
+}: AnalyticsProps) {
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    analytics ??= createPageAnalytics({
+      measurementId,
+      propertyReviewed,
+      mode: process.env.NODE_ENV,
+      hostname: window.location.hostname,
+    });
+    analytics.setPathname(pathname);
+    return analytics.connect();
+  }, [measurementId, pathname, propertyReviewed]);
+  return null;
+}
