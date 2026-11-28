@@ -11,19 +11,32 @@ export function selectPublicRelatedPosts(
     topics.map((tag) => tag.trim().toLowerCase()).filter(Boolean)
   );
   const seen = new Set([blogId]);
-  return normalizePublicPosts(value)
-    .filter((post) => {
-      if (
-        seen.has(post.blog_id) ||
-        Date.parse(post.published_time) > Date.now()
-      )
-        return false;
-      if (!post.tags.some((tag) => wanted.has(tag.trim().toLowerCase())))
-        return false;
-      seen.add(post.blog_id);
-      return true;
-    })
-    .slice(0, 6);
+  return (
+    normalizePublicPosts(value)
+      .filter((post) => {
+        if (
+          seen.has(post.blog_id) ||
+          Date.parse(post.published_time) > Date.now()
+        )
+          return false;
+        if (!post.tags.some((tag) => wanted.has(tag.trim().toLowerCase())))
+          return false;
+        seen.add(post.blog_id);
+        return true;
+      })
+      .map((post) => ({
+        post,
+        score: new Set(
+          post.tags
+            .map((tag) => tag.trim().toLowerCase())
+            .filter((tag) => wanted.has(tag))
+        ).size,
+      }))
+      // Stable ties preserve catalog order; repeated tags cannot boost relevance.
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map(({ post }) => post)
+  );
 }
 /** Stable initial HTML across the server/browser clock and timezone boundary. */
 export function formatRelatedPostDate(value: string): string {

@@ -14,7 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const CookiesPage = () => {
-  return <CookiesContent />;
+  return (
+    <CookiesContent
+      measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
+      propertyReviewed={process.env.NEXT_PUBLIC_GA_PROPERTY_REVIEWED === 'true'}
+    />
+  );
 };
 
 export default CookiesPage;

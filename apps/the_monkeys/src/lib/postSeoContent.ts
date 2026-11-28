@@ -46,7 +46,9 @@ function bodyTextFromBlock(block: Block): string {
 /** Preserve published metadata semantics. Never apply editor normalization here. */
 export function getPostSeoContent(document: unknown) {
   const data = document as { blocks?: Block[] } | null | undefined;
-  const blocks = Array.isArray(data?.blocks) ? data.blocks : [];
+  const blocks = (Array.isArray(data?.blocks) ? data.blocks : []).filter(
+    (block) => block && typeof block === 'object'
+  );
   const titleBlock =
     blocks.find((block) => block.type === 'header' && textFromBlock(block)) ||
     blocks.find((block) => textFromBlock(block));
@@ -56,13 +58,21 @@ export function getPostSeoContent(document: unknown) {
     )
     .map((block) => normalizeSeoText(bodyTextFromBlock(block), 500))
     .filter(Boolean);
+  // Descriptions summarize the author's prose, not a section heading. Keep the
+  // separate title/body paths unchanged because they also define legacy URLs.
+  const descriptionBlocks = blocks
+    .filter((block) =>
+      ['paragraph', 'quote', 'list', 'table'].includes(block.type)
+    )
+    .map((block) => normalizeSeoText(bodyTextFromBlock(block), 500))
+    .filter(Boolean);
   const meaningfulDescription =
-    textBlocks.find(
+    descriptionBlocks.find(
       (text) =>
         text !== normalizeSeoText(textFromBlock(titleBlock), 500) &&
         text.length >= 40
     ) ||
-    textBlocks.find(
+    descriptionBlocks.find(
       (text) => text !== normalizeSeoText(textFromBlock(titleBlock), 500)
     );
   const imageBlock = blocks.find(

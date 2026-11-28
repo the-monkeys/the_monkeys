@@ -11,9 +11,9 @@ import {
   publisherOrg,
 } from '@/lib/seo';
 
-const title = 'Monkeys | Posts, Events and Communities';
+const title = 'Monkeys | Articles, Discussions, Groups and Events';
 const description =
-  'Discover thoughtful posts, join interest-based groups, and attend meaningful events on an independent content and community platform.';
+  'Publish articles, join discussions and interest-based groups, discover events, and create shareable images with Studio on Monkeys, a content and community platform.';
 
 export const landingMetadata: Metadata = {
   title: { absolute: title },
@@ -58,8 +58,20 @@ export const landingCollectionSchema = {
     { '@type': 'Thing', name: 'Community events' },
     { '@type': 'Thing', name: 'Interest-based groups' },
     { '@type': 'Thing', name: 'Community discovery' },
+    { '@type': 'Thing', name: 'Public discussions' },
+    { '@type': 'Thing', name: 'Studio image creation' },
   ],
   hasPart: [
+    {
+      '@type': 'SiteNavigationElement',
+      name: 'Discussions',
+      url: absoluteUrl('/discussions'),
+    },
+    {
+      '@type': 'SiteNavigationElement',
+      name: 'Studio',
+      url: absoluteUrl('/snapshot/new'),
+    },
     { '@type': 'SiteNavigationElement', name: 'Posts', url: absoluteUrl('/') },
     {
       '@type': 'SiteNavigationElement',

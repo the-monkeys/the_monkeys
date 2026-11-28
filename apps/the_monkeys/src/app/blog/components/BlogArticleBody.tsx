@@ -243,7 +243,10 @@ export function BlogArticleBody({
   );
   return (
     <ArticleData.Provider value={viewerData}>
-      <Editor data={viewerData} />
+      <Editor
+        data={viewerData}
+        fallback={<ArticleBodyFallback data={viewerData} />}
+      />
     </ArticleData.Provider>
   );
 }
