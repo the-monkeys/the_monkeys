@@ -10,6 +10,6 @@ Approach: retain six topics in each collapsed category. Give the existing Show A
 - [x] Add the minimal directory-state helper and pass bounded expansion/counts through the existing page/client/list.
 - [x] Verify inline expand/collapse, loading failure, modified clicks, invalid/repeated query values, immutable catalog and unchanged collapsed markup.
 - [x] Run discovery/privacy regressions, full frontend tests, lint and production build; inspect desktop/tablet/mobile and server response locally.
-- [ ] Review the diff independently, verify mobile staging unchanged, then commit/push as GorillaGigabytes. User creates PR.
+- [x] Review the diff independently, verify mobile staging unchanged, then commit/push as GorillaGigabytes. User creates PR.
 
 Not a claim: this does not establish the cause of the current 24-hour impression drop or guarantee indexing. Indexed crawl records predate PR #815; latest data is preliminary.

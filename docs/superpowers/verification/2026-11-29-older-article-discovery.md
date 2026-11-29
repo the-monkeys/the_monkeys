@@ -1,7 +1,9 @@
-# Older article discovery verification — 2026-11-29
+# Older article discovery verification â€” 2026-11-29
 
 Base: main 1411943c195285efb7c3855ca71a24150d5b71cf.
 Branch: codex/older-article-discovery-20261129.
+Verified source commit: 21abedc179e9b517efd832c67395fcaeb640c3b6.
+Remote source SHA and GorillaGigabytes author/committer association confirmed through the GitHub API. No PR created.
 
 ## Investigation and boundary
 
