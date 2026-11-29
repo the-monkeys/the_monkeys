@@ -22,10 +22,19 @@ import {
   relatedTopicLinks,
 } from './topicSeo';
 
-type Props = { params: { topic: string } };
+type Props = {
+  params: { topic: string };
+  searchParams?: { view?: string | string[] };
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const topicData = await fetchTopicPage(params.topic);
+export async function generateMetadata({
+  params,
+  searchParams,
+}: Props): Promise<Metadata> {
+  const categoryView = searchParams?.view === 'category';
+  const path =
+    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
+  const topicData = await fetchTopicPage(params.topic, categoryView);
   const { topic } = topicData;
   if (!topic) {
     return {
@@ -33,11 +42,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       robots: noIndexFollowRobots,
     };
   }
-  return buildTopicMetadata(topic, params.topic, topicData.blogs);
+  return buildTopicMetadata(topic, params.topic, topicData.blogs, path);
 }
 
-export default async function TopicBlogsPage({ params }: Props) {
-  const topicData = await fetchTopicPage(params.topic);
+export default async function TopicBlogsPage({ params, searchParams }: Props) {
+  const categoryView = searchParams?.view === 'category';
+  const path =
+    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
+  const topicData = await fetchTopicPage(params.topic, categoryView);
   const { topic, catalog } = topicData;
   if (!topic) notFound();
 
@@ -46,7 +58,9 @@ export default async function TopicBlogsPage({ params }: Props) {
 
   return (
     <>
-      <JsonLd data={buildTopicJsonLd(topic, params.topic, topicData.blogs)} />
+      <JsonLd
+        data={buildTopicJsonLd(topic, params.topic, topicData.blogs, path)}
+      />
 
       <Container className='pb-12 px-4 min-h-[800px]'>
         <nav className='my-6' aria-label='Breadcrumb'>

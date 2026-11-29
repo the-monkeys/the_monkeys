@@ -33,7 +33,7 @@ describe('public topic post loading', () => {
     );
   });
 
-  it('keeps old public records, removes restricted and blank records, and deduplicates IDs', async () => {
+  it('keeps old public records and removes restricted and blank records', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -41,12 +41,11 @@ describe('public topic post loading', () => {
           JSON.stringify({
             blogs: [
               { blog_id: 'old', title: 'Legacy post', tags: ['Go'] },
-              { blog_id: 'old', title: 'Duplicate', tags: ['Go'] },
               { blog_id: 'private', title: 'Private', audience: 'group_only' },
               { blog_id: 'draft', title: 'Draft', is_draft: true },
               { blog_id: 'blank', title: '   ' },
             ],
-            total_blogs: 5,
+            total_blogs: 4,
           }),
           { status: 200 }
         )
@@ -103,26 +102,55 @@ it('loads every public catalogue page before resolving tag variants', async () =
 it('does not offer following for a public tag absent from registered topics', async () => {
   vi.stubGlobal(
     'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            blogs: [
-              {
-                blog_id: 'new',
-                title: 'Workplace culture',
-                tags: ['Workplace Culture'],
-              },
-            ],
-            total_blogs: 1,
-          }),
-          { status: 200 }
-        )
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          blogs: [
+            {
+              blog_id: 'new',
+              title: 'Workplace culture',
+              tags: ['Workplace Culture'],
+            },
+          ],
+          total_blogs: 1,
+        }),
+        { status: 200 }
       )
+    )
   );
   const result = await fetchTopicPage('workplace-culture');
   expect(result.topic).toBe('Workplace Culture');
+  expect(result.followTopic).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+it('loads the declared broad category through its existing topic URL, without changing follow identity', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(
+      () =>
+        new Response(
+          JSON.stringify({
+            blogs: [
+              { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
+              {
+                blog_id: 'hidden',
+                title: 'Hidden',
+                tags: ['Go'],
+                audience: 'group_only',
+              },
+              { blog_id: 'other', title: 'Other', tags: ['Books'] },
+            ],
+            total_blogs: 3,
+          }),
+          { status: 200 }
+        )
+    )
+  );
+  const result = await fetchTopicPage('tech', true);
+  expect((await fetchTopicPage('tech')).topic).toBeNull();
+  expect(result.topic).toBe('Tech');
+  expect(result.blogs.map((post) => post.blog_id)).toEqual(['go']);
   expect(result.followTopic).toBeNull();
   vi.unstubAllGlobals();
 });

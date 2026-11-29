@@ -53,7 +53,8 @@ export function relatedTopicLinks(
 export function buildTopicMetadata(
   topic: string,
   slug: string,
-  posts: MetaBlog[]
+  posts: MetaBlog[],
+  path = `/topics/${slug}`
 ): Metadata {
   posts = posts.filter(isPublicContentSafe);
   const countText = posts.length
@@ -62,7 +63,7 @@ export function buildTopicMetadata(
   const metadata = pageMetadata({
     title: `${topic} Posts and Community | Monkeys`,
     description: `${countText} on Monkeys. Discover ideas, authors, and related communities.`,
-    path: `/topics/${slug}`,
+    path,
     keywords: [topic, `${topic} posts`, `${topic} community`],
   });
   return posts.length ? metadata : { ...metadata, robots: noIndexFollowRobots };
@@ -71,10 +72,11 @@ export function buildTopicMetadata(
 export function buildTopicJsonLd(
   topic: string,
   slug: string,
-  posts: MetaBlog[]
+  posts: MetaBlog[],
+  path = `/topics/${slug}`
 ) {
   posts = posts.filter(isPublicContentSafe);
-  const url = absoluteUrl(`/topics/${slug}`);
+  const url = absoluteUrl(path);
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',

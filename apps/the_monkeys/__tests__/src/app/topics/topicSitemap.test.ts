@@ -28,3 +28,18 @@ describe('topic sitemap eligibility', () => {
     expect(buildTopicSitemap(['Go'], [])).toEqual([]);
   });
 });
+
+it('lists populated declared category routes using the same resolver as their article pages', () => {
+  const posts = normalizePublicPosts({
+    blogs: [{ blog_id: 'go', title: 'Go', tags: ['Go'] }],
+  });
+  expect(
+    buildTopicSitemap(['Go', 'Empty'], posts, {
+      Technology: { Topics: ['Go'] },
+      EmptyCategory: { Topics: ['Empty'] },
+    }).map((entry) => entry.url)
+  ).toEqual([
+    'https://monkeys.com.co/topics/go',
+    'https://monkeys.com.co/topics/technology?view=category',
+  ]);
+});

@@ -7,52 +7,53 @@ import { crawlerForwardHeaders, nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { Blog } from '@/services/blog/blogTypes';
 import { GetProfileInfoByIdResponse } from '@/services/profile/userApiTypes';
 
+// Only an authorization denial retains the client refresh path (undefined).
+// A temporary source failure must reach Next's server-error response instead of
+// returning successful noindex/empty HTML. Never include raw service errors.
+async function fetchArticle(
+  id: string,
+  requestHeaders: Record<string, string>
+): Promise<Blog | null | undefined> {
+  if (!id) return null;
+  try {
+    if (!API_URL_V2) throw new Error('Article API is not configured');
+    const response = await fetch(
+      `${API_URL_V2}/blog/${encodeURIComponent(id)}`,
+      {
+        cache: 'no-store',
+        headers: requestHeaders,
+        signal: AbortSignal.timeout(7000),
+      }
+    );
+    if (response.status === 404) return null;
+    if (response.status === 401 || response.status === 403) return undefined;
+    if (!response.ok) throw new Error('Article source request failed');
+    const value: unknown = await response.json();
+    const article = value as Partial<Blog> | null;
+    if (article?.blog_id !== id || !Array.isArray(article.blog?.blocks)) {
+      throw new Error('Invalid article response');
+    }
+    return article as Blog;
+  } catch {
+    throw new Error('Article source is temporarily unavailable');
+  }
+}
+
 export const loadBlogForViewer = requestCache(
   async (id: string): Promise<Blog | null | undefined> => {
     if (!id) return null;
-    if (!API_URL_V2) return undefined;
-
-    try {
-      const token = cookies().get('mat')?.value;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const response = await fetch(
-        `${API_URL_V2}/blog/${encodeURIComponent(id)}`,
-        { cache: 'no-store', headers }
-      );
-      if (response.status === 404) return null;
-      if (!response.ok) return undefined;
-      const value = (await response.json()) as Blog;
-      return value?.blog_id && value.blog?.blocks ? value : undefined;
-    } catch {
-      return undefined;
-    }
+    const token = cookies().get('mat')?.value;
+    const requestHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) requestHeaders.Authorization = `Bearer ${token}`;
+    return fetchArticle(id, requestHeaders);
   }
 );
 
 export const loadPublicBlogForSeo = requestCache(
-  async (id: string): Promise<Blog | null | undefined> => {
-    if (!id) return null;
-    if (!API_URL_V2) return undefined;
-    try {
-      const response = await fetch(
-        `${API_URL_V2}/blog/${encodeURIComponent(id)}`,
-        {
-          headers: { 'Content-Type': 'application/json' },
-          cache: 'no-store',
-        }
-      );
-      if (response.status === 404) return null;
-      if (!response.ok) return undefined;
-      const value = (await response.json()) as Blog;
-      return value?.blog_id && value.blog?.blocks ? value : undefined;
-    } catch {
-      return undefined;
-    }
-  }
+  async (id: string): Promise<Blog | null | undefined> =>
+    fetchArticle(id, { 'Content-Type': 'application/json' })
 );
 
 export const loadPublicAuthorForSeo = requestCache(

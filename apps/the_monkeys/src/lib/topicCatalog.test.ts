@@ -94,3 +94,44 @@ describe('topic catalog SEO', () => {
     global.fetch = originalFetch;
   });
 });
+
+it.each(
+  [
+    null,
+    {},
+    { category: null },
+    { category: [] },
+    { category: { Tech: null } },
+    { category: { Tech: { Topics: 'Go' } } },
+    { category: { Tech: { Topics: ['Go', 5] } } },
+    {
+      category: {
+        Valid: { Topics: ['Go'] },
+        Invalid: { Topics: [] },
+        Broken: {},
+      },
+    },
+  ].map((value) => ({ value }))
+)(
+  'rejects malformed successful strict taxonomy instead of inventing absence: $value',
+  async ({ value }) => {
+    const original = global.fetch;
+    try {
+      global.fetch = async () => new Response(JSON.stringify(value));
+      await expect(fetchTopicCatalogStrict()).rejects.toThrow(
+        /invalid|malformed/i
+      );
+    } finally {
+      global.fetch = original;
+    }
+  }
+);
+it('accepts a genuinely empty strict taxonomy', async () => {
+  const original = global.fetch;
+  try {
+    global.fetch = async () => new Response(JSON.stringify({ category: {} }));
+    await expect(fetchTopicCatalogStrict()).resolves.toEqual({ category: {} });
+  } finally {
+    global.fetch = original;
+  }
+});

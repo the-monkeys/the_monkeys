@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import Link from 'next/link';
+
 import { Loader } from '@/components/loader';
 import { CATEGORY_INITIAL_LETTERS } from '@/constants/topics';
 import useAuth from '@/hooks/auth/useAuth';
@@ -18,16 +20,32 @@ export default function TopicsExplorerClient({
   initialCategories,
   topicCounts = {},
   expandedCategory,
+  publicTopicLabels,
+  categoryLinks = {},
+  authorCategories,
 }: {
   initialCategories: GetAllCategoriesAPIResponse;
   topicCounts?: Record<string, number>;
   expandedCategory?: string;
+  publicTopicLabels?: string[];
+  categoryLinks?: Record<string, string>;
+  authorCategories?: GetAllCategoriesAPIResponse;
 }) {
   const { data: session, isSuccess } = useAuth();
   const { user } = useUser(session?.username);
   const { categories, isLoading } = useGetAllCategories();
   const [selectedLetter, setSelectedLetter] = useState('');
-  const categoryData = categories?.category || initialCategories.category;
+  const sourceCategories = categories?.category || initialCategories.category;
+  // A fresh client taxonomy must not restore empty/private-only topic links.
+  const allowed = publicTopicLabels ? new Set(publicTopicLabels) : null;
+  const categoryData = allowed
+    ? Object.fromEntries(
+        Object.entries(sourceCategories).flatMap(([name, value]) => {
+          const Topics = value.Topics.filter((label) => allowed.has(label));
+          return Topics.length ? [[name, { Topics }]] : [];
+        })
+      )
+    : sourceCategories;
   const categoryNames = Object.keys(categoryData);
   const filteredCategories =
     selectedLetter === '#' || !selectedLetter
@@ -54,7 +72,7 @@ export default function TopicsExplorerClient({
 
         {isSuccess && (
           <AddTopicForm
-            categories={categories || initialCategories}
+            categories={categories || authorCategories || initialCategories}
             categoriesLoading={isLoading}
           />
         )}
@@ -75,7 +93,17 @@ export default function TopicsExplorerClient({
                 className='col-span-2 sm:col-span-1'
               >
                 <h2 className='px-1 font-dm_sans text-lg text-text-light dark:text-text-dark truncate'>
-                  {category}
+                  {categoryLinks[category] ? (
+                    <Link
+                      href={categoryLinks[category]}
+                      prefetch={false}
+                      className='hover:underline'
+                    >
+                      {category}
+                    </Link>
+                  ) : (
+                    category
+                  )}
                 </h2>
                 <Separator className='mt-1 mb-2' />
                 <TopicsList
