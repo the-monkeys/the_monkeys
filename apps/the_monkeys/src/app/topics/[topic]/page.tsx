@@ -11,40 +11,36 @@ import {
 } from '@/components/layout/pageHeading';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { noIndexFollowRobots } from '@/lib/seo';
-import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 import { BlogsByTopic } from './components/BlogsByTopic';
 import TopicFollowButton from './components/TopicFollowButton';
-import { fetchTopicPosts } from './topicData';
+import { fetchTopicPage } from './topicData';
 import {
   buildTopicJsonLd,
   buildTopicMetadata,
-  findCatalogTopic,
   relatedTopicLinks,
 } from './topicSeo';
 
 type Props = { params: { topic: string } };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const catalog = await fetchTopicCatalogStrict();
-  const topic = findCatalogTopic(params.topic, catalog);
+  const topicData = await fetchTopicPage(params.topic);
+  const { topic } = topicData;
   if (!topic) {
     return {
       title: { absolute: 'Topic not found | Monkeys' },
       robots: noIndexFollowRobots,
     };
   }
-  const topicData = await fetchTopicPosts(topic);
   return buildTopicMetadata(topic, params.topic, topicData.blogs);
 }
 
 export default async function TopicBlogsPage({ params }: Props) {
-  const catalog = await fetchTopicCatalogStrict();
-  const topic = findCatalogTopic(params.topic, catalog);
+  const topicData = await fetchTopicPage(params.topic);
+  const { topic, catalog } = topicData;
   if (!topic) notFound();
 
-  const topicData = await fetchTopicPosts(topic);
   const blogCount = topicData.blogs.length;
   const related = relatedTopicLinks(topic, topicData.blogs, catalog);
 
@@ -87,7 +83,9 @@ export default async function TopicBlogsPage({ params }: Props) {
         </PageHeader>
 
         <div className='pb-12 md:pb-16 flex justify-center gap-2 flex-wrap'>
-          <TopicFollowButton topic={topic} />
+          {topicData.followTopic && (
+            <TopicFollowButton topic={topicData.followTopic} />
+          )}
           <Button
             variant='secondary'
             size='sm'

@@ -1,7 +1,16 @@
-import { fetchTopicPosts } from '@/app/topics/[topic]/topicData';
+import { fetchTopicPage } from '@/app/topics/[topic]/topicData';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/constants/api', () => ({ API_URL_V2: 'http://127.0.0.1:9/api/v2' }));
+vi.mock('@/constants/api', () => ({
+  API_URL_V2: 'http://127.0.0.1:9/api/v2',
+  API_URL: 'http://127.0.0.1:9/api/v1',
+  LIVE_URL: 'https://monkeys.com.co',
+}));
+vi.mock('@/lib/topicCatalog', () => ({
+  fetchTopicCatalogStrict: async () => ({
+    category: { Tech: { Topics: ['Go', 'Empty'] } },
+  }),
+}));
 
 describe('public topic post loading', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -11,7 +20,7 @@ describe('public topic post loading', () => {
       'fetch',
       vi.fn().mockResolvedValue(new Response('', { status: 503 }))
     );
-    await expect(fetchTopicPosts('Go')).rejects.toThrow('503');
+    await expect(fetchTopicPage('go')).rejects.toThrow('503');
   });
 
   it('preserves network errors instead of changing indexing policy', async () => {
@@ -19,7 +28,7 @@ describe('public topic post loading', () => {
       'fetch',
       vi.fn().mockRejectedValue(new Error('Local test network failure'))
     );
-    await expect(fetchTopicPosts('Go')).rejects.toThrow(
+    await expect(fetchTopicPage('go')).rejects.toThrow(
       'Local test network failure'
     );
   });
@@ -44,24 +53,76 @@ describe('public topic post loading', () => {
       )
     );
     expect(
-      (await fetchTopicPosts('Go')).blogs.map((post) => post.blog_id)
+      (await fetchTopicPage('go')).blogs.map((post) => post.blog_id)
     ).toEqual(['old']);
   });
 
   it('accepts the legacy null list as a genuinely empty topic', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ blogs: null, total_blogs: 0 }), {
-            status: 200,
-          })
-        )
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ blogs: null, total_blogs: 0 }), {
+          status: 200,
+        })
+      )
     );
-    expect(await fetchTopicPosts('Empty')).toEqual({
+    expect(await fetchTopicPage('empty')).toEqual({
       blogs: [],
-      total_blogs: 0,
+      topic: 'Empty',
+      followTopic: 'Empty',
+      catalog: { category: { Tech: { Topics: ['Go', 'Empty'] } } },
     });
   });
+});
+
+it('loads every public catalogue page before resolving tag variants', async () => {
+  const response = (blogs: unknown[], total: number) =>
+    new Response(JSON.stringify({ blogs, total_blogs: total }), {
+      status: 200,
+    });
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response([{ blog_id: 'a', title: 'A', tags: ['work life balance'] }], 2)
+    )
+    .mockResolvedValueOnce(
+      response([{ blog_id: 'b', title: 'B', tags: ['work-life balance'] }], 2)
+    );
+  vi.stubGlobal('fetch', fetcher);
+  const result = await fetchTopicPage('work-life-balance');
+  expect(result.blogs.map((post) => post.blog_id)).toEqual(['a', 'b']);
+  expect(fetcher.mock.calls[1][0]).toContain('offset=1');
+  expect(
+    fetcher.mock.calls.every(
+      ([, options]) => !options?.method || options.method === 'GET'
+    )
+  ).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it('does not offer following for a public tag absent from registered topics', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            blogs: [
+              {
+                blog_id: 'new',
+                title: 'Workplace culture',
+                tags: ['Workplace Culture'],
+              },
+            ],
+            total_blogs: 1,
+          }),
+          { status: 200 }
+        )
+      )
+  );
+  const result = await fetchTopicPage('workplace-culture');
+  expect(result.topic).toBe('Workplace Culture');
+  expect(result.followTopic).toBeNull();
+  vi.unstubAllGlobals();
 });

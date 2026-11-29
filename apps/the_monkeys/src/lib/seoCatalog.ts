@@ -80,6 +80,7 @@ async function collectPublicPosts(
   let offset = 0;
   let knownTotal: number | undefined;
   const pages = new Set<string>();
+  const previousIds = new Set<string>();
 
   for (let page = 0; page < 100; page += 1) {
     const data = await getJson<GetMetaFeedBlogs>(
@@ -98,6 +99,15 @@ async function collectPublicPosts(
       if (pages.has(pageKey))
         throw new Error('Public post catalog repeated a page without progress');
       pages.add(pageKey);
+      const pageIds = new Set(
+        data.blogs
+          .map((post) => post?.blog_id)
+          .filter((id): id is string => typeof id === 'string' && !!id)
+      );
+      if (Array.from(pageIds).some((id) => previousIds.has(id))) {
+        throw new Error('Public post catalog is incomplete: overlapping pages');
+      }
+      pageIds.forEach((id) => previousIds.add(id));
     }
     posts.push(...pagePosts);
     const total = totalFrom(data, 'total_blogs') ?? knownTotal;

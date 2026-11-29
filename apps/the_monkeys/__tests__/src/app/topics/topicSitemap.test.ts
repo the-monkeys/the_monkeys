@@ -3,7 +3,7 @@ import { normalizePublicPosts } from '@/lib/seoCatalog';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('topic sitemap eligibility', () => {
-  it('includes only catalog topics with useful public posts and deduplicates slugs', () => {
+  it('includes public article topics and deduplicates slugs without inventing empty topics', () => {
     const posts = normalizePublicPosts({
       blogs: [
         { blog_id: '1', title: 'Learning Go', tags: ['GO', 'Invented topic'] },
@@ -19,7 +19,10 @@ describe('topic sitemap eligibility', () => {
       buildTopicSitemap(['Go', 'GO', 'Business', 'Empty', '中文'], posts).map(
         (entry) => entry.url
       )
-    ).toEqual(['https://monkeys.com.co/topics/go']);
+    ).toEqual([
+      'https://monkeys.com.co/topics/go',
+      'https://monkeys.com.co/topics/invented-topic',
+    ]);
   });
   it('does not invent discoverable URLs for an empty public catalog', () => {
     expect(buildTopicSitemap(['Go'], [])).toEqual([]);

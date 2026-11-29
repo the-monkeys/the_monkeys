@@ -181,6 +181,34 @@ describe('SEO public catalogs', () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain('offset=1');
   });
 
+  it('rejects overlapping pages instead of declaring a partial catalogue complete', async () => {
+    const pages = [
+      {
+        blogs: [
+          { blog_id: 'a', title: 'A' },
+          { blog_id: 'b', title: 'B' },
+        ],
+        total_blogs: 4,
+      },
+      {
+        blogs: [
+          { blog_id: 'b', title: 'B' },
+          { blog_id: 'c', title: 'C' },
+        ],
+        total_blogs: 4,
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => pages.shift(),
+      }))
+    );
+    await expect(fetchPublicPosts(2)).rejects.toThrow(/overlap|incomplete/i);
+  });
+
   it('rejects a repeated catalog page instead of silently claiming complete discovery', async () => {
     vi.stubGlobal(
       'fetch',
