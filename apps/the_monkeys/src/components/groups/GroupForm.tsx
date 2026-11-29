@@ -4,6 +4,7 @@ import {
   ChangeEvent,
   FormEvent,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -62,6 +63,18 @@ export function GroupForm({
   submitLabel,
   onSubmit,
 }: Props) {
+  const fieldId = useId();
+  const creating = !group;
+  const nameLabel = creating
+    ? 'Name'
+    : organization
+      ? 'Organization name'
+      : 'Group name';
+  const aboutLabel = creating
+    ? 'About'
+    : organization
+      ? 'About the organization'
+      : 'What is this group about?';
   const submitting = useRef(false);
   const [visibility, setVisibility] = useState<GroupVisibility>(
     group?.visibility || 'public'
@@ -180,73 +193,9 @@ export function GroupForm({
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className='space-y-5'>
-      <Field label={organization ? 'Organization name' : 'Group name'}>
-        <Input
-          name='name'
-          aria-label={organization ? 'Organization name' : 'Group name'}
-          required
-          defaultValue={initial.name}
-          maxLength={120}
-          placeholder={
-            organization
-              ? 'Your organization name'
-              : 'e.g. Bengaluru Rust Developers'
-          }
-        />
-      </Field>
-
-      <Field
-        label={
-          organization ? 'About the organization' : 'What is this group about?'
-        }
-      >
-        <TextArea
-          name='description'
-          aria-label={
-            organization
-              ? 'About the organization'
-              : 'What is this group about?'
-          }
-          defaultValue={initial.description}
-          rows={5}
-          className='min-h-32'
-        />
-      </Field>
-
-      <fieldset>
-        <legend className='mb-2 font-inter text-sm font-medium'>
-          Visibility
-        </legend>
-        <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-          {VISIBILITIES.map((v) => (
-            <button
-              key={v.value}
-              type='button'
-              aria-pressed={visibility === v.value}
-              onClick={() => setVisibility(v.value)}
-              className={`rounded-lg border-2 px-3 py-2 text-left font-inter transition-colors ${
-                visibility === v.value
-                  ? 'border-brand-orange bg-brand-orange/5'
-                  : 'border-border-light dark:border-border-dark'
-              }`}
-            >
-              <span className='block text-sm font-semibold'>{v.label}</span>
-              <span className='block text-xs text-gray-500'>{v.hint}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <PlacePin
-        value={pin}
-        onChange={setPin}
-        label='City pin (optional)'
-        hint='Helps people nearby find this group. City, region, and country still work without it.'
-      />
-
-      <Field label='Topics'>
+  const discoveryFields = (
+    <>
+      <Field label='Topics' htmlFor={`${fieldId}-topics`}>
         <CategoryChips
           selected={selectedTopics}
           onToggle={(tag) =>
@@ -258,35 +207,146 @@ export function GroupForm({
           }
         />
         <Input
+          id={`${fieldId}-topics`}
           name='topics'
           defaultValue={initial.topics}
           placeholder='More topics, comma separated'
-          className='mt-2'
+          className='mt-2 h-11 text-base sm:text-sm'
+        />
+      </Field>
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+        <Field label='City' htmlFor={`${fieldId}-city`}>
+          <Input
+            id={`${fieldId}-city`}
+            name='city'
+            defaultValue={initial.city}
+            className='h-11 text-base sm:text-sm'
+          />
+        </Field>
+        <Field label='Region / State' htmlFor={`${fieldId}-region`}>
+          <Input
+            id={`${fieldId}-region`}
+            name='region'
+            defaultValue={initial.region}
+            className='h-11 text-base sm:text-sm'
+          />
+        </Field>
+        <Field label='Country' htmlFor={`${fieldId}-country`}>
+          <Input
+            id={`${fieldId}-country`}
+            name='country'
+            defaultValue={initial.country}
+            className='h-11 text-base sm:text-sm'
+          />
+        </Field>
+      </div>
+      <PlacePin
+        value={pin}
+        onChange={setPin}
+        label='City pin (optional)'
+        hint='Add a pin to help people nearby find this group.'
+      />
+    </>
+  );
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className={creating ? 'space-y-7 pb-20 sm:pb-0' : 'space-y-5'}
+    >
+      <Field label={nameLabel} htmlFor={`${fieldId}-name`}>
+        <Input
+          id={`${fieldId}-name`}
+          name='name'
+          required
+          defaultValue={initial.name}
+          maxLength={120}
+          className={
+            creating
+              ? 'h-12 border-border-light text-base dark:border-border-dark'
+              : undefined
+          }
         />
       </Field>
 
-      <details className='rounded-lg border border-border-light p-4 dark:border-border-dark/60'>
-        <summary className='cursor-pointer font-inter text-sm font-medium marker:hidden [&::-webkit-details-marker]:hidden'>
-          {organization ? 'More organization options' : 'More group options'}
+      <Field label={aboutLabel} htmlFor={`${fieldId}-about`}>
+        <TextArea
+          id={`${fieldId}-about`}
+          name='description'
+          defaultValue={initial.description}
+          rows={creating ? 3 : 5}
+          className={
+            creating
+              ? 'min-h-28 border-border-light text-base leading-relaxed dark:border-border-dark'
+              : 'min-h-32'
+          }
+        />
+      </Field>
+
+      <fieldset>
+        <legend className='mb-3 font-inter text-sm font-medium'>
+          Visibility
+        </legend>
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+          {VISIBILITIES.map((v) => (
+            <button
+              key={v.value}
+              type='button'
+              aria-pressed={visibility === v.value}
+              onClick={() => setVisibility(v.value)}
+              className={`flex min-h-16 items-center gap-3 rounded-lg border px-4 py-3 text-left font-inter transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark ${
+                visibility === v.value
+                  ? 'border-brand-orange bg-brand-orange/5'
+                  : 'border-border-light hover:border-gray-400 dark:border-border-dark dark:hover:border-gray-500'
+              }`}
+            >
+              <span
+                aria-hidden='true'
+                className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${visibility === v.value ? 'border-brand-orange' : 'border-gray-400'}`}
+              >
+                {visibility === v.value && (
+                  <span className='h-2 w-2 rounded-full bg-brand-orange' />
+                )}
+              </span>
+              <span className='min-w-0'>
+                <span className='block text-sm font-semibold'>{v.label}</span>
+                <span className='mt-0.5 block text-xs leading-relaxed text-gray-600 dark:text-gray-400'>
+                  {v.hint}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      {group && discoveryFields}
+      <details className='group rounded-lg border border-border-light dark:border-border-dark'>
+        <summary className='flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-3 font-inter text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange [&::-webkit-details-marker]:hidden'>
+          <svg
+            aria-hidden='true'
+            viewBox='0 0 16 16'
+            fill='currentColor'
+            className='h-3 w-3 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none'
+          >
+            <path d='m5 3 7 5-7 5V3Z' />
+          </svg>
+          {creating
+            ? 'Optional details'
+            : organization
+              ? 'More organization options'
+              : 'More group options'}
         </summary>
-        <div className='mt-4 space-y-5'>
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
-            <Field label='City'>
-              <Input name='city' defaultValue={initial.city} />
-            </Field>
-            <Field label='Region / State'>
-              <Input name='region' defaultValue={initial.region} />
-            </Field>
-            <Field label='Country'>
-              <Input name='country' defaultValue={initial.country} />
-            </Field>
-          </div>
-
-          <Field label='Timezone'>
-            <Input name='timezone' defaultValue={initial.timezone} />
+        <div className='space-y-6 px-4 pb-5 pt-2'>
+          {creating && discoveryFields}
+          <Field label='Timezone' htmlFor={`${fieldId}-timezone`}>
+            <Input
+              id={`${fieldId}-timezone`}
+              name='timezone'
+              defaultValue={initial.timezone}
+              className='h-11 text-base sm:text-sm'
+            />
           </Field>
-
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-5 sm:grid-cols-2'>
             <ImageField
               label='Logo image'
               kind='logo'
@@ -309,14 +369,22 @@ export function GroupForm({
         </div>
       </details>
 
-      <Button
-        type='submit'
-        variant='brand'
-        disabled={saving}
-        className='w-full sm:w-auto'
+      <div
+        className={
+          creating
+            ? 'fixed inset-x-0 bottom-0 z-30 border-t border-border-light bg-background-light px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-border-dark dark:bg-background-dark sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:dark:bg-transparent'
+            : undefined
+        }
       >
-        {saving ? 'Saving…' : submitLabel}
-      </Button>
+        <Button
+          type='submit'
+          variant='brand'
+          disabled={saving}
+          className='min-h-11 w-full px-6 text-base sm:w-auto'
+        >
+          {saving ? 'Saving…' : submitLabel}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -342,6 +410,7 @@ function ImageField({
   onFileSelected?: (file: File) => void;
   pendingPreview?: string;
 }) {
+  const imageId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const upload = useUploadGroupImage(slug || '');
@@ -372,7 +441,9 @@ function ImageField({
 
   return (
     <div className='space-y-1.5'>
-      <Label className='font-inter text-sm'>{label}</Label>
+      <Label htmlFor={imageId} className='font-inter text-sm'>
+        {label}
+      </Label>
 
       <div className='flex items-center gap-3'>
         {previewSrc ? (
@@ -420,7 +491,9 @@ function ImageField({
       </div>
 
       <Input
+        id={imageId}
         type='text'
+        className='min-w-0 text-base sm:text-sm'
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder='…or paste an image URL'
@@ -432,14 +505,18 @@ function ImageField({
 
 function Field({
   label,
+  htmlFor,
   children,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className='space-y-1.5'>
-      <Label className='font-inter text-sm'>{label}</Label>
+      <Label htmlFor={htmlFor} className='font-inter text-sm font-medium'>
+        {label}
+      </Label>
       {children}
     </div>
   );

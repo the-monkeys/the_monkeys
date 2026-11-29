@@ -155,6 +155,7 @@ it('keeps an uncertain creation retry on the same key and never creates a normal
   const form = button.closest('form')!;
   fireEvent.submit(form);
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
   expect((button as HTMLButtonElement).disabled).toBe(false);
   failCreate = false;
   fireEvent.submit(form);
@@ -208,20 +209,18 @@ it('uses one form and preserves entered details when Organization is checked and
     exact: true,
   }) as HTMLInputElement;
   expect(choice.checked).toBe(false);
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'Group name', exact: true }),
-    { target: { value: 'Cedarbridge Labs' } }
-  );
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'What is this group about?' }),
-    { target: { value: 'Research notes and team discussions.' } }
-  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name', exact: true }), {
+    target: { value: 'Cedarbridge Labs' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'About' }), {
+    target: { value: 'Research notes and team discussions.' },
+  });
   fireEvent.click(choice);
   expect(choice.checked).toBe(true);
   expect(
     (
       screen.getByRole('textbox', {
-        name: 'Organization name',
+        name: 'Name',
         exact: true,
       }) as HTMLInputElement
     ).value
@@ -231,7 +230,7 @@ it('uses one form and preserves entered details when Organization is checked and
   expect(
     (
       screen.getByRole('textbox', {
-        name: 'Group name',
+        name: 'Name',
         exact: true,
       }) as HTMLInputElement
     ).value
@@ -239,7 +238,7 @@ it('uses one form and preserves entered details when Organization is checked and
   expect(
     (
       screen.getByRole('textbox', {
-        name: 'What is this group about?',
+        name: 'About',
       }) as HTMLTextAreaElement
     ).value
   ).toBe('Research notes and team discussions.');
@@ -255,10 +254,9 @@ it('uses one form and preserves entered details when Organization is checked and
 
 it('creates an organization from the ordinary group page when the checkbox is selected', async () => {
   renderPage(false);
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'Group name', exact: true }),
-    { target: { value: 'Cedarbridge Labs' } }
-  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name', exact: true }), {
+    target: { value: 'Cedarbridge Labs' },
+  });
   fireEvent.click(
     screen.getByRole('checkbox', { name: 'Organization', exact: true })
   );
@@ -291,15 +289,15 @@ it('retains the group retry key when a successful response is missing its saved 
     };
   };
   renderPage(false);
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'Group name', exact: true }),
-    { target: { value: 'Cedarbridge Labs' } }
-  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name', exact: true }), {
+    target: { value: 'Cedarbridge Labs' },
+  });
   const form = screen
     .getByRole('button', { name: 'Create draft' })
     .closest('form')!;
   fireEvent.submit(form);
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+  expect(document.activeElement).toBe(screen.getByRole('alert'));
   expect(push).not.toHaveBeenCalled();
   fireEvent.submit(form);
   await waitFor(() =>
@@ -319,10 +317,9 @@ it('preserves group-specific errors when Organization is unchecked', async () =>
     };
   };
   renderPage(false);
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'Group name', exact: true }),
-    { target: { value: 'Cedarbridge Labs' } }
-  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name', exact: true }), {
+    target: { value: 'Cedarbridge Labs' },
+  });
   fireEvent.submit(
     screen.getByRole('button', { name: 'Create draft' }).closest('form')!
   );

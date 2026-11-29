@@ -41,12 +41,12 @@ export default function NewGroupPage({
     }
   }, [known, auth.data, router]);
   return (
-    <main className='mx-auto min-h-[70vh] w-full max-w-2xl px-4 py-6 pb-16 sm:px-6 lg:py-10'>
+    <main className='mx-auto min-h-[70vh] w-full max-w-3xl px-0 py-3 pb-0 sm:px-6 sm:pb-16 lg:py-8'>
       <div className='mb-4'>
         <BackButton href={GROUPS_ROUTE} />
       </div>
-      <h1 className='mb-5 font-newsreader text-3xl font-bold md:text-4xl'>
-        Start a group
+      <h1 className='mb-6 font-newsreader text-3xl font-semibold tracking-tight sm:mb-7 sm:text-4xl'>
+        Create a group
       </h1>
 
       {!known ? (
@@ -101,6 +101,10 @@ function GroupCreator({
       viewer;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
   const [createdSlug, setCreatedSlug] = useState('');
   useEffect(() => {
     mounted.current = true;
@@ -176,7 +180,12 @@ function GroupCreator({
   return (
     <>
       {error && (
-        <p role='alert' className='mb-4 font-inter text-sm text-brand-orange'>
+        <p
+          ref={errorRef}
+          tabIndex={-1}
+          role='alert'
+          className='mb-4 rounded-sm font-inter text-sm text-brand-orange focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange'
+        >
           {error}
         </p>
       )}
@@ -190,13 +199,13 @@ function GroupCreator({
           </Link>
         </p>
       )}
-      <label className='mb-5 flex items-center gap-2 font-inter text-sm'>
+      <label className='mb-6 inline-flex min-h-11 cursor-pointer items-center gap-3 font-inter text-sm sm:mb-7'>
         <input
           type='checkbox'
           checked={organization}
           disabled={saving}
           onChange={(event) => setOrganization(event.target.checked)}
-          className='h-4 w-4 accent-brand-orange'
+          className='h-[18px] w-[18px] accent-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2'
         />
         Organization
       </label>

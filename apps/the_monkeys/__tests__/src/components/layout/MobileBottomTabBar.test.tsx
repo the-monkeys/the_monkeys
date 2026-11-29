@@ -118,3 +118,20 @@ describe('mobile Discussions navigation', () => {
     }
   );
 });
+
+it.each(['/groups/new', '/organizations/new'])(
+  'leaves the focused creation action clear on %s',
+  (path) => {
+    renderTabs(path, true);
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).toBeNull();
+  }
+);
+it.each([
+  '/groups',
+  '/groups/cedarbridge',
+  '/groups/cedarbridge/manage',
+  '/organizations',
+])('preserves primary mobile navigation on %s', (path) => {
+  renderTabs(path, true);
+  expect(screen.getByRole('navigation', { name: 'Primary' })).toBeTruthy();
+});

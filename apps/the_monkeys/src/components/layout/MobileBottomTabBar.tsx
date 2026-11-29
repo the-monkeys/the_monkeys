@@ -91,6 +91,8 @@ export function MobileBottomTabBar() {
     (pathname.startsWith('/blog/') && pathname !== '/blog') ||
     pathname.startsWith('/edit') ||
     pathname === '/events/new' ||
+    pathname === '/groups/new' ||
+    pathname === '/organizations/new' ||
     /^\/events\/[^/]+\/(edit|manage)$/.test(pathname)
   ) {
     return null;
