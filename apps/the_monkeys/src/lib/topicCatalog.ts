@@ -52,6 +52,34 @@ export function summarizeTopicCatalog(
   };
 }
 
+/** Keep the default directory compact while giving every category a server view. */
+export function buildTopicExplorerState(
+  catalog: GetAllCategoriesAPIResponse,
+  expanded?: unknown
+) {
+  const expandedCategory =
+    typeof expanded === 'string' &&
+    Object.prototype.hasOwnProperty.call(catalog.category, expanded)
+      ? expanded
+      : undefined;
+  const initialCategories = summarizeTopicCatalog(catalog);
+  if (expandedCategory !== undefined) {
+    initialCategories.category[expandedCategory] = {
+      Topics: [...catalog.category[expandedCategory].Topics],
+    };
+  }
+  return {
+    initialCategories,
+    topicCounts: Object.fromEntries(
+      Object.entries(catalog.category).map(([name, value]) => [
+        name,
+        value.Topics.length,
+      ])
+    ),
+    expandedCategory,
+  };
+}
+
 async function requestTopicCatalog(): Promise<GetAllCategoriesAPIResponse> {
   const response = await fetch(`${topicCatalogOrigin()}/user/category`, {
     headers: { 'Content-Type': 'application/json' },

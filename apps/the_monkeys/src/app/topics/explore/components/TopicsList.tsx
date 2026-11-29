@@ -12,14 +12,20 @@ export const TopicsList = ({
   topics = [],
   followedTopics = [],
   user,
+  category,
+  topicCount,
+  initiallyExpanded = false,
 }: {
   topics?: string[];
   followedTopics?: string[];
   user?: GetPublicUserProfileApiResponse;
+  category?: string;
+  topicCount?: number;
+  initiallyExpanded?: boolean;
 }) => {
-  const [showAll, setShowAll] = useState<boolean>(false);
+  const [showAll, setShowAll] = useState<boolean>(initiallyExpanded);
   const [loading, setLoading] = useState<boolean>(false);
-  const totalTopics = topics.length;
+  const totalTopics = Math.max(topics.length, topicCount || 0);
   const visibleTopics = showAll ? topics : topics.slice(0, 6);
 
   const handleSuccess = () => {
@@ -57,10 +63,46 @@ export const TopicsList = ({
         <Button
           size='sm'
           variant='ghost'
-          onClick={() => setShowAll((prev) => !prev)}
+          asChild={Boolean(category)}
+          onClick={category ? undefined : () => setShowAll((prev) => !prev)}
           className='w-full'
         >
-          {showAll ? 'Show Less' : `Show All (${totalTopics})`}
+          {category ? (
+            <a
+              href={
+                '/topics/explore' +
+                (showAll
+                  ? ''
+                  : '?' +
+                    new URLSearchParams({ expanded: category }).toString()) +
+                '#topic-category-' +
+                encodeURIComponent(category)
+              }
+              aria-expanded={showAll}
+              onClick={(event) => {
+                // Preserve new-tab navigation and the server fallback while
+                // the browser has only the compact initial category.
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey ||
+                  (!showAll && topics.length < totalTopics)
+                )
+                  return;
+                event.preventDefault();
+                setShowAll((prev) => !prev);
+              }}
+            >
+              {showAll ? 'Show Less' : `Show All (${totalTopics})`}
+            </a>
+          ) : showAll ? (
+            'Show Less'
+          ) : (
+            `Show All (${totalTopics})`
+          )}
         </Button>
       )}
     </div>
