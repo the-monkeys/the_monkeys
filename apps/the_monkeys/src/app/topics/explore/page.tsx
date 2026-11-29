@@ -3,20 +3,24 @@ import Link from 'next/link';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
   buildTopicCatalogJsonLd,
+  buildTopicExplorerState,
   fetchTopicCatalog,
-  summarizeTopicCatalog,
 } from '@/lib/topicCatalog';
 
 import TopicsExplorerClient from './TopicsExplorerClient';
 
-export default async function ExploreTopicsPage() {
+export default async function ExploreTopicsPage({
+  searchParams,
+}: {
+  searchParams?: { expanded?: string | string[] };
+}) {
   const categories = await fetchTopicCatalog();
-  const initialCategories = summarizeTopicCatalog(categories);
+  const directory = buildTopicExplorerState(categories, searchParams?.expanded);
 
   return (
     <>
       <JsonLd data={buildTopicCatalogJsonLd(categories)} />
-      <TopicsExplorerClient initialCategories={initialCategories} />
+      <TopicsExplorerClient {...directory} />
       <nav
         className='flex flex-wrap gap-x-6 gap-y-3 py-4'
         aria-label='Learning and creator tools'

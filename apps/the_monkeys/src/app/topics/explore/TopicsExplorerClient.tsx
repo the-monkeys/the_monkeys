@@ -16,8 +16,12 @@ import { TopicsList } from './components/TopicsList';
 
 export default function TopicsExplorerClient({
   initialCategories,
+  topicCounts = {},
+  expandedCategory,
 }: {
   initialCategories: GetAllCategoriesAPIResponse;
+  topicCounts?: Record<string, number>;
+  expandedCategory?: string;
 }) {
   const { data: session, isSuccess } = useAuth();
   const { user } = useUser(session?.username);
@@ -65,13 +69,23 @@ export default function TopicsExplorerClient({
         <div className='px-4 py-0 sm:py-4 grid grid-cols-2 md:grid-cols-3 gap-6 lg:gap-8'>
           {filteredCategories.length ? (
             filteredCategories.map((category) => (
-              <section key={category} className='col-span-2 sm:col-span-1'>
+              <section
+                key={category}
+                id={'topic-category-' + encodeURIComponent(category)}
+                className='col-span-2 sm:col-span-1'
+              >
                 <h2 className='px-1 font-dm_sans text-lg text-text-light dark:text-text-dark truncate'>
                   {category}
                 </h2>
                 <Separator className='mt-1 mb-2' />
                 <TopicsList
                   topics={categoryData[category].Topics}
+                  category={category}
+                  topicCount={Math.max(
+                    categoryData[category].Topics.length,
+                    topicCounts[category] || 0
+                  )}
+                  initiallyExpanded={expandedCategory === category}
                   followedTopics={user?.topics}
                   user={user}
                 />
