@@ -130,6 +130,14 @@ export default function GroupsPageClient() {
         </Button>
       </header>
 
+      <p className='mb-4 font-inter text-sm'>
+        <Link
+          href='/organizations'
+          className='text-brand-orange hover:underline'
+        >
+          Explore organizations
+        </Link>
+      </p>
       <div className='flex gap-1 mb-4 border-b border-border-light dark:border-border-dark/40'>
         {(
           [

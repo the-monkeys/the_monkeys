@@ -28,6 +28,7 @@ import { TextArea } from '@the-monkeys/ui/atoms/text-area';
 
 type Props = {
   group?: GroupItem;
+  organization?: boolean;
   saving?: boolean;
   submitLabel: string;
   onSubmit: (
@@ -54,7 +55,13 @@ function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
-export function GroupForm({ group, saving, submitLabel, onSubmit }: Props) {
+export function GroupForm({
+  group,
+  organization = false,
+  saving,
+  submitLabel,
+  onSubmit,
+}: Props) {
   const submitting = useRef(false);
   const [visibility, setVisibility] = useState<GroupVisibility>(
     group?.visibility || 'public'
@@ -175,19 +182,33 @@ export function GroupForm({ group, saving, submitLabel, onSubmit }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className='space-y-5'>
-      <Field label='Group name'>
+      <Field label={organization ? 'Organization name' : 'Group name'}>
         <Input
           name='name'
+          aria-label={organization ? 'Organization name' : 'Group name'}
           required
           defaultValue={initial.name}
           maxLength={120}
-          placeholder='e.g. Bengaluru Rust Developers'
+          placeholder={
+            organization
+              ? 'Your organization name'
+              : 'e.g. Bengaluru Rust Developers'
+          }
         />
       </Field>
 
-      <Field label='What is this group about?'>
+      <Field
+        label={
+          organization ? 'About the organization' : 'What is this group about?'
+        }
+      >
         <TextArea
           name='description'
+          aria-label={
+            organization
+              ? 'About the organization'
+              : 'What is this group about?'
+          }
           defaultValue={initial.description}
           rows={5}
           className='min-h-32'
@@ -246,7 +267,7 @@ export function GroupForm({ group, saving, submitLabel, onSubmit }: Props) {
 
       <details className='rounded-lg border border-border-light p-4 dark:border-border-dark/60'>
         <summary className='cursor-pointer font-inter text-sm font-medium marker:hidden [&::-webkit-details-marker]:hidden'>
-          More group options
+          {organization ? 'More organization options' : 'More group options'}
         </summary>
         <div className='mt-4 space-y-5'>
           <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
