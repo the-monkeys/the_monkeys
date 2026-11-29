@@ -22,8 +22,9 @@ export const CREATE_EVENT_ROUTE = `${EVENTS_ROUTE}/new`;
 export const DISCUSSIONS_ROUTE = '/discussions';
 export const GROUPS_ROUTE = '/groups';
 export const ORGANIZATIONS_ROUTE = '/organizations';
-export const CREATE_ORGANIZATION_ROUTE = `${ORGANIZATIONS_ROUTE}/new`;
+
 export const CREATE_GROUP_ROUTE = `${GROUPS_ROUTE}/new`;
+export const CREATE_ORGANIZATION_ROUTE = `${CREATE_GROUP_ROUTE}?organization=true`;
 export const PARENT_COMPANY_ROUTE = 'https://buddhicintaka.com/';
 
 export type NavItem = {

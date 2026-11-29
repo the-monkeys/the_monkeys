@@ -6,7 +6,11 @@ import Link from 'next/link';
 
 import { GroupCard, GroupEmpty } from '@/components/groups/GroupCard';
 import { Loader } from '@/components/loader';
-import { GROUPS_ROUTE, LOGIN_ROUTE } from '@/constants/routeConstants';
+import {
+  CREATE_ORGANIZATION_ROUTE,
+  GROUPS_ROUTE,
+  LOGIN_ROUTE,
+} from '@/constants/routeConstants';
 import useAuth from '@/hooks/auth/useAuth';
 import {
   useMyOrganizations,
@@ -53,7 +57,7 @@ export default function OrganizationsPageClient() {
         </div>
         {known && (
           <Button asChild variant='brand' className='shrink-0'>
-            <Link href={auth.data ? '/organizations/new' : LOGIN_ROUTE}>
+            <Link href={auth.data ? CREATE_ORGANIZATION_ROUTE : LOGIN_ROUTE}>
               {auth.data ? 'Create organization' : 'Sign in to create'}
             </Link>
           </Button>

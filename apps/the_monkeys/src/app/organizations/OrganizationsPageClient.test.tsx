@@ -71,6 +71,11 @@ afterEach(cleanup);
 it('links organization cards to the existing canonical group screen and paginates', () => {
   render(<OrganizationsPageClient />);
   expect(
+    screen
+      .getByRole('link', { name: 'Create organization' })
+      .getAttribute('href')
+  ).toBe('/groups/new?organization=true');
+  expect(
     screen.getByRole('link', { name: 'College' }).getAttribute('href')
   ).toBe('/groups/college');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));

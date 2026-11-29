@@ -3,7 +3,6 @@
 import {
   CREATE_EVENT_ROUTE,
   CREATE_GROUP_ROUTE,
-  CREATE_ORGANIZATION_ROUTE,
   CREATE_ROUTE,
   DISCUSSIONS_ROUTE,
 } from '@/constants/routeConstants';
@@ -23,7 +22,6 @@ const siteHrefFor = (id: CreateMenuItemId): string | undefined =>
     post: CREATE_ROUTE,
     event: CREATE_EVENT_ROUTE,
     group: CREATE_GROUP_ROUTE,
-    organization: CREATE_ORGANIZATION_ROUTE,
   })[id];
 
 export const CreateButton = () => {

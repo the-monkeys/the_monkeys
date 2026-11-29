@@ -93,7 +93,14 @@ export const listGroupBlogs = (slug: string, params: GroupBlogsParams = {}) =>
 export const createGroup = (body: GroupBody, idempotencyKey?: string) =>
   axiosInstance
     .post<GroupResp>(root, body, creationHeaders(idempotencyKey))
-    .then((r) => r.data);
+    .then((r) => {
+      if (!r.data?.group?.slug) {
+        throw new Error(
+          'The group draft was not returned. Try again with the same details.'
+        );
+      }
+      return r.data;
+    });
 
 export const updateGroup = (slug: string, body: GroupBody) =>
   axiosInstance

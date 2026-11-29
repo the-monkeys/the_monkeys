@@ -67,7 +67,10 @@ it.each([
       });
       return {
         config,
-        data: { ok: true },
+        data:
+          config.url === '/groups'
+            ? { group: { slug: 'cedarbridge-labs' } }
+            : { ok: true },
         headers: {},
         status: 200,
         statusText: 'OK',

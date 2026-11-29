@@ -25,7 +25,6 @@ describe('CreateMenuContent', () => {
       'Create Post',
       'Create Event',
       'Create Group',
-      'Create Organization',
     ]);
     await userEvent.click(items[0]);
     expect(onSelect).toHaveBeenCalledWith('discussion');

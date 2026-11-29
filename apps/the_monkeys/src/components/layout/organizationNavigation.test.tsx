@@ -14,16 +14,19 @@ vi.mock('@/hooks/auth/useAuth', () => ({ default: () => auth }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/feed' }));
 afterEach(() => cleanup());
 
-it('offers direct organization creation alongside every existing creation route', async () => {
+it('keeps one group creation entry for both groups and organizations', async () => {
   const user = userEvent.setup();
   render(<CreateButton />);
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  expect(
+    screen.queryByRole('menuitem', { name: 'Create Organization' })
+  ).toBeNull();
+  expect(screen.getAllByRole('menuitem')).toHaveLength(4);
   const destinations = {
     'Create Discussion': '/discussions',
     'Create Post': '/create',
     'Create Event': '/events/new',
     'Create Group': '/groups/new',
-    'Create Organization': '/organizations/new',
   };
   for (const [name, href] of Object.entries(destinations)) {
     expect(
