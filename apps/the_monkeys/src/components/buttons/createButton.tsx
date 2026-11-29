@@ -3,6 +3,7 @@
 import {
   CREATE_EVENT_ROUTE,
   CREATE_GROUP_ROUTE,
+  CREATE_ORGANIZATION_ROUTE,
   CREATE_ROUTE,
   DISCUSSIONS_ROUTE,
 } from '@/constants/routeConstants';
@@ -22,6 +23,7 @@ const siteHrefFor = (id: CreateMenuItemId): string | undefined =>
     post: CREATE_ROUTE,
     event: CREATE_EVENT_ROUTE,
     group: CREATE_GROUP_ROUTE,
+    organization: CREATE_ORGANIZATION_ROUTE,
   })[id];
 
 export const CreateButton = () => {
@@ -30,6 +32,7 @@ export const CreateButton = () => {
       <DropdownMenuTrigger asChild>
         <button
           type='button'
+          aria-label='Create'
           className='group h-9 flex items-center gap-1 px-[6px] py-[6px] sm:px-4 border-2 border-brand-orange bg-brand-orange text-white rounded-full transition-all hover:bg-brand-orange/20 hover:text-brand-orange active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2'
         >
           <Icon name='RiAdd' />

@@ -77,11 +77,13 @@ it('supports arrow navigation plus Home and End without wrapping past the last i
 
   const postItem = screen.getByRole('menuitem', { name: 'Create Post' });
   const eventItem = screen.getByRole('menuitem', { name: 'Create Event' });
-  const groupItem = screen.getByRole('menuitem', { name: 'Create Group' });
+  const organizationItem = screen.getByRole('menuitem', {
+    name: 'Create Organization',
+  });
 
   await user.keyboard('{ArrowUp}');
-  expect(document.activeElement).toBe(groupItem);
-  expect(groupItem.tabIndex).toBe(0);
+  expect(document.activeElement).toBe(organizationItem);
+  expect(organizationItem.tabIndex).toBe(0);
   await user.keyboard('{Home}');
   const discussionItem = screen.getByRole('menuitem', {
     name: 'Create Discussion',
@@ -90,10 +92,10 @@ it('supports arrow navigation plus Home and End without wrapping past the last i
   expect(discussionItem.tabIndex).toBe(0);
   expect(postItem.tabIndex).toBe(-1);
   await user.keyboard('{End}');
-  expect(document.activeElement).toBe(groupItem);
-  expect(groupItem.tabIndex).toBe(0);
+  expect(document.activeElement).toBe(organizationItem);
+  expect(organizationItem.tabIndex).toBe(0);
   await user.keyboard('{ArrowDown}');
-  expect(document.activeElement).toBe(groupItem);
+  expect(document.activeElement).toBe(organizationItem);
   expect(eventItem.tabIndex).toBe(-1);
 });
 

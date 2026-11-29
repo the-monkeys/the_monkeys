@@ -5,7 +5,7 @@ Related planning issue: https://github.com/the-monkeys/monkeys_brain/issues/447
 ## What this release adds
 - /organizations: search, public discovery, paging and a signed-in My organizations list.
 - /organizations/new: create an organization draft through the organization API, with logo/cover upload and a link to recover a saved draft.
-- Groups links to the new directory.
+- Organizations is reachable directly from the desktop sidebar and mobile navigation drawer. The signed-in Create menu includes Create Organization, which opens /organizations/new directly. Groups also links to the directory.
 - Organizations use the existing /groups/:slug pages for details, edit, publish, membership and invites. Existing management wording still says group. There is one saved community, not a duplicate company record.
 
 This is a foundation, not organization-owned article bylines, editorial approval, paid subscriptions, press releases, research journals, domains or external company login.
@@ -34,3 +34,21 @@ Rollback: old frontend can still read organizations as existing groups. Keep the
 - Full regression suite: 2,600 tests passed in 290 files; exit 0 (Vitest 2.1.9, 683.40 seconds). Command: node node_modules/vitest/vitest.mjs run --maxWorkers=2 --minWorkers=1.
 
 Protected unrelated tracked edits were preserved, including the original frontend tsconfig; only Next's known generated include was removed by restoring the exact pre-build bytes. Separate staged mobile fixes remain untouched.
+
+## Navigation correction reviewed on 2026-11-30
+
+A newly registered user could not find Organizations from the feed or Create menu. Create Group opened the ordinary group form; reaching the organization directory through its Back link was an inappropriate detour.
+
+The shared Create menu now links directly to organization creation, and the shared desktop sidebar/mobile drawer links directly to the organization directory. The icon-only mobile Create trigger has an accessible name. All four original creation destinations and the three-item group-scoped menu remain unchanged. This correction adds no backend, environment, content, ownership or permission changes; the backend deployment prerequisites above still apply. Organization form redesign is separate and awaits the owner's screen-by-screen review.
+
+Verification:
+- Regression before the correction: four missing-navigation assertions failed; the group-scoped compatibility assertion passed.
+- Focused organization and navigation run: 25 tests passed.
+- Full frontend run: 2,604 tests passed; the existing `supports arrow navigation plus Home and End without wrapping past the last item` test failed because it still expected Create Group to be the last item. Its expectation was corrected for Create Organization; the final 14-test menu/navigation rerun passed. This is not a claim that the original full run exited successfully.
+- Optimized build and type check passed; changed source/test files pass lint and formatting checks.
+- Visible browser with the actual local Go backend: feed > Create > Create Organization opens the organization form; desktop Organizations opens the directory; mobile/tablet drawer selection opens the directory and closes the drawer; mobile Create reaches the organization form. No forms were submitted and no organization/group was created during this correction.
+- Checked actual browser widths 354, 698 and 1705; document scroll width matched client width at sampled pages. Temporary viewport settings were reset, and the feed's corrected Create menu was left open for owner review.
+- Independent review identified outdated menu expectations, which were corrected and retested; no other actionable findings.
+- Protected unrelated frontend diff and staged mobile diff fingerprints matched their original values after the build.
+
+The owner creates/merges the pull request and deploys. No production deployment was performed.

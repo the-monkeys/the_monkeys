@@ -8,6 +8,7 @@ describe('createMenuItems', () => {
       'post',
       'event',
       'group',
+      'organization',
     ]);
     expect(createMenuItems('group').map((i) => i.id)).toEqual([
       'discussion',
@@ -24,8 +25,8 @@ describe('createMenuItems', () => {
     expect(
       createMenuItems('group', { includeEvent: false }).map((i) => i.id)
     ).toEqual(['discussion', 'post']);
-    expect(createMenuItems('site', { includeEvent: false }).map((i) => i.id)).toEqual(
-      ['discussion', 'post', 'event', 'group']
-    );
+    expect(
+      createMenuItems('site', { includeEvent: false }).map((i) => i.id)
+    ).toEqual(['discussion', 'post', 'event', 'group', 'organization']);
   });
 });
