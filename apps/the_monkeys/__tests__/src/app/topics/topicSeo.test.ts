@@ -110,3 +110,36 @@ describe('published article topic destinations', () => {
     expect(findCatalogTopic('invented-topic', catalog, posts)).toBeNull();
   });
 });
+
+describe('related links preserve symbol-distinct topic identities', () => {
+  const programming = { category: { Tech: { Topics: ['C++', 'C#'] } } };
+  it('labels the existing C++ destination using its actual public membership', () => {
+    expect(
+      relatedTopicLinks('Tech', [{ ...posts[0], tags: ['C++'] }], programming)
+    ).toEqual([{ name: 'C++', href: '/topics/c' }]);
+  });
+  it('does not advertise a C# tag whose shared URL resolves to C++', () => {
+    expect(
+      relatedTopicLinks('Tech', [{ ...posts[0], tags: ['C#'] }], programming)
+    ).toEqual([]);
+  });
+  it('does not advertise C++ when registry order makes the destination C#', () => {
+    expect(
+      relatedTopicLinks('Tech', [{ ...posts[0], tags: ['C++'] }], {
+        category: { Tech: { Topics: ['C#', 'C++'] } },
+      })
+    ).toEqual([]);
+  });
+  it('keeps the resolvable public topic when both colliding tags have articles', () => {
+    expect(
+      relatedTopicLinks(
+        'Tech',
+        [
+          { ...posts[0], tags: ['C++'] },
+          { ...posts[1], tags: ['C#'] },
+        ],
+        programming
+      )
+    ).toEqual([{ name: 'C++', href: '/topics/c' }]);
+  });
+});
