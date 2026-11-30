@@ -1,4 +1,8 @@
 import {
+  directoryFilters,
+  directoryHasNext,
+  directoryHref,
+  directoryPage,
   directoryPageState,
   publicDirectoryEvents,
   publicDirectoryGroups,
@@ -186,4 +190,241 @@ describe('anonymous directory data', () => {
     expect((await pending).queries).toEqual([]);
     expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
+});
+
+describe('directory continuation', () => {
+  it('hydrates the second event page with the requested filters and backend total', async () => {
+    const events = Array.from({ length: 25 }, (_, i) => ({
+      ...event,
+      id: i + 1,
+      slug: `event-${i + 1}`,
+    }));
+    const fetch = vi.fn(async (url: string) => {
+      const u = new URL(url);
+      return Response.json(
+        u.pathname.endsWith('/events')
+          ? {
+              events: events.slice(
+                Number(u.searchParams.get('offset')),
+                Number(u.searchParams.get('offset')) + 12
+              ),
+              total: 25,
+            }
+          : { groups: [] }
+      );
+    });
+    vi.stubGlobal('fetch', fetch);
+    const state = await directoryPageState(
+      true,
+      new URLSearchParams(
+        'page=2&q=workshop&location=Pune&tags=tech&type=virtual&date=this-week&sort=popular'
+      )
+    );
+    const client = new QueryClient();
+    hydrate(client, state);
+    const data = client.getQueryData<{ events: typeof events; total: number }>(
+      queryKeys.events.list({
+        limit: 12,
+        offset: 12,
+        q: 'workshop',
+        location: 'Pune',
+        tags: 'tech',
+        type: 'virtual',
+        date: 'this-week',
+        sort: 'popular',
+      })
+    );
+    expect(data?.events.map((item) => item.slug)).toEqual(
+      events.slice(12, 24).map((item) => item.slug)
+    );
+    expect(data?.total).toBe(25);
+    expect(
+      fetch.mock.calls.some(
+        ([url]) => new URL(url).searchParams.get('offset') === '12'
+      )
+    ).toBe(true);
+  });
+
+  it('hydrates group continuation without viewer or private fields', async () => {
+    const groups = Array.from({ length: 61 }, (_, i) => ({
+      ...group,
+      id: i + 1,
+      slug: `group-${i + 1}`,
+      viewer_role: 'organizer',
+      secret: 'do-not-serialize',
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store' });
+        expect(init?.headers).toBeUndefined();
+        const u = new URL(url);
+        expect(u.searchParams.get('public_only')).toBe('1');
+        return Response.json({
+          groups: [
+            ...groups.slice(30, 60),
+            { ...group, id: 100, slug: 'hidden', visibility: 'private' },
+          ],
+          total: 61,
+        });
+      })
+    );
+    const state = await directoryPageState(
+      false,
+      new URLSearchParams('page=2&q=makers&city=Pune&topics=tech')
+    );
+    const client = new QueryClient();
+    hydrate(client, state);
+    const data = client.getQueryData<{ groups: typeof groups; total: number }>(
+      queryKeys.groups.list({
+        limit: 30,
+        offset: 30,
+        q: 'makers',
+        city: 'Pune',
+        topics: ['tech'],
+      })
+    );
+    expect(data?.groups.map((item) => item.slug)).toEqual(
+      groups.slice(30, 60).map((item) => item.slug)
+    );
+    expect(data?.total).toBe(61);
+    expect(JSON.stringify(state)).not.toMatch(
+      /viewer_role|do-not-serialize|hidden/
+    );
+  });
+
+  it('round trips every event filter including a fixed radius and removes page one', () => {
+    const filters = {
+      limit: 12,
+      offset: 12,
+      q: 'science & art',
+      location: 'Pune',
+      tags: 'tech',
+      type: 'in_person' as const,
+      date: 'this-month' as const,
+      sort: 'nearest' as const,
+      user_lat: 18.52,
+      user_lng: 73.85,
+      radius: 50,
+    };
+    const href = directoryHref('events', filters, 2);
+    expect(href).toContain('q=science+%26+art');
+    expect(
+      directoryFilters(
+        'events',
+        new URL(href, 'https://example.test').searchParams
+      )
+    ).toEqual(filters);
+    expect(
+      directoryHref('events', { limit: 12, offset: 12, date: 'upcoming' }, 1)
+    ).toBe('/events');
+    expect(
+      directoryHref(
+        'groups',
+        { limit: 30, offset: 30, q: 'makers', city: 'Pune', topics: ['tech'] },
+        1
+      )
+    ).toBe('/groups?q=makers&city=Pune&topics=tech');
+  });
+
+  it('bounds malformed pages and rejects repeated page parameters', () => {
+    for (const value of [
+      '0',
+      '-1',
+      '1.5',
+      'no',
+      '10001',
+      '9007199254740993',
+      '',
+    ])
+      expect(directoryPage(new URLSearchParams({ page: value }))).toBeNull();
+    expect(directoryPage(new URLSearchParams('page=2&page=3'))).toBeNull();
+    expect(directoryPage(new URLSearchParams())).toBe(1);
+  });
+
+  it('uses totals, supports older responses without totals, and stops empty or bounded pages', () => {
+    expect(directoryHasNext(12, 12, 1, 13)).toBe(true);
+    expect(directoryHasNext(12, 12, 1, 12)).toBe(false);
+    expect(directoryHasNext(30, 30, 2, 61)).toBe(true);
+    expect(directoryHasNext(30, 30, 2, 60)).toBe(false);
+    expect(directoryHasNext(12, 12, 1)).toBe(true);
+    expect(directoryHasNext(11, 12, 1)).toBe(false);
+    expect(directoryHasNext(0, 12, 2, 100)).toBe(true);
+    expect(directoryHasNext(12, 12, 10000, 999999)).toBe(false);
+  });
+});
+
+it('ignores privileged and unsupported URL filters and drops nearest sorting without a usable pin', async () => {
+  const params = new URLSearchParams(
+    'page=2&status=draft&public_only=0&limit=100000&offset=100000&date=all&type=bad&sort=nearest&user_lat=999&user_lng=73&radius=100000'
+  );
+  const filters = directoryFilters('events', params);
+  expect(filters).toMatchObject({ limit: 12, offset: 12, date: 'upcoming' });
+  expect(filters.sort).toBeUndefined();
+  expect(filters.type).toBeUndefined();
+  expect(filters.user_lat).toBeUndefined();
+  expect(filters.radius).toBeUndefined();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const u = new URL(url);
+      expect(u.searchParams.get('status')).not.toBe('draft');
+      expect(u.searchParams.get('limit')).not.toBe('100000');
+      return Response.json(
+        u.pathname.endsWith('/events')
+          ? { events: [], total: 0 }
+          : { groups: [], total: 0 }
+      );
+    })
+  );
+  await directoryPageState(true, params);
+});
+
+it.each(['events', 'groups'] as const)(
+  'parses an explicit %s Everywhere snapshot without retaining stale city or coordinates',
+  (kind) => {
+    const params = new URLSearchParams(
+      'scope=everywhere&q=makers&location=Pune&city=Pune&user_lat=18.52&user_lng=73.85&radius=50'
+    );
+    const filters =
+      kind === 'events'
+        ? directoryFilters('events', params)
+        : directoryFilters('groups', params);
+    expect(filters.offset).toBe(0);
+    expect(filters.q).toBe('makers');
+    expect(filters.user_lat).toBeUndefined();
+    expect(filters.user_lng).toBeUndefined();
+    expect(filters.radius).toBeUndefined();
+    expect((filters as { location?: string }).location).toBeUndefined();
+    expect((filters as { city?: string }).city).toBeUndefined();
+  }
+);
+
+it.each(['events', 'groups'] as const)(
+  'hydrates omitted empty %s protobuf pages with their totals',
+  async (kind) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input) => {
+        const url = new URL(String(input));
+        return Response.json(
+          url.searchParams.get('offset') === '0' ? {} : { total: 6 }
+        );
+      })
+    );
+    const state = await directoryPageState(
+      kind === 'events',
+      new URLSearchParams('page=2')
+    );
+    const data = state.queries.find(
+      (query) => query.queryKey[0] === kind && query.queryKey[1] === 'list'
+    )?.state.data;
+    expect(data).toEqual({ [kind]: [], total: 6 });
+  }
+);
+
+it('can continue across an entirely masked page when the server total proves later slots exist', () => {
+  expect(directoryHasNext(0, 30, 2, 90)).toBe(true);
+  expect(directoryHasNext(0, 30, 3, 90)).toBe(false);
+  expect(directoryHasNext(0, 30, 2)).toBe(false);
 });

@@ -7,8 +7,8 @@ import {
 } from '@/lib/restrictedPostLocations';
 import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
 import { GetMetaFeedBlogs, MetaBlog } from '@/services/blog/blogTypes';
-import { EventItem, ListEventsResp } from '@/services/events/eventTypes';
-import { GroupItem, ListGroupsResp } from '@/services/groups/groupsTypes';
+import { EventItem } from '@/services/events/eventTypes';
+import { GroupItem } from '@/services/groups/groupsTypes';
 
 export { normalizePublicPosts } from '@/lib/publicPostMetadata';
 
@@ -221,31 +221,110 @@ export function normalizePublicEvents(value: unknown): EventItem[] {
   });
 }
 
-export async function fetchPublicEvents(pageSize = 100): Promise<EventItem[]> {
-  const events: EventItem[] = [];
+// Event/group APIs accept at most 100 rows and may cap a page further. Their
+// total uses the same visibility filters as the SQL page, before gateway rating
+// masks and client safety exclusions. Count raw slots, not the safe output size.
+async function collectPublicDirectory<T extends { id: number }>(
+  field: 'events' | 'groups',
+  requestedSize: number,
+  normalize: (value: unknown) => T[]
+): Promise<T[]> {
+  const pageSize =
+    Number.isSafeInteger(requestedSize) && requestedSize > 0
+      ? Math.min(requestedSize, 100)
+      : 100;
+  const items: T[] = [];
+  const ids = new Set<number>();
   let offset = 0;
+  let knownTotal: number | undefined;
 
   for (let page = 0; page < 100; page += 1) {
-    const data = await getJson<ListEventsResp>(
+    const filters = field === 'events' ? 'date=all&' : 'public_only=1&';
+    const data = await getJson<Record<string, unknown>>(
       catalogOrigin(),
-      `/events?date=all&limit=${pageSize}&offset=${offset}`
+      `/${field}?${filters}limit=${pageSize}&offset=${offset}`
     );
-    if (!data) break;
-    const pageEvents = normalizePublicEvents(data);
-    events.push(...pageEvents);
-    const rawCount = Array.isArray(data.events) ? data.events.length : 0;
-    const total = totalFrom(data, 'total');
     if (
-      rawCount === 0 ||
-      rawCount < pageSize ||
-      (total !== undefined && offset + rawCount >= total)
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      data.error
     ) {
-      break;
+      throw new Error('Public directory catalog is unavailable');
     }
-    offset += rawCount;
+    const raw = data[field];
+    if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
+      throw new Error('Public directory catalog returned an invalid list');
+    }
+    // Protobuf omitempty emits {} or { total: 0 } for an empty list. Unknown
+    // envelope fields must not turn an upstream error into a successful empty.
+    if (raw === undefined && Object.keys(data).some((key) => key !== 'total')) {
+      throw new Error('Public directory catalog returned an invalid envelope');
+    }
+    if (Object.prototype.hasOwnProperty.call(data, 'total')) {
+      const total = data.total;
+      if (
+        typeof total !== 'number' ||
+        !Number.isSafeInteger(total) ||
+        total < 0 ||
+        (knownTotal !== undefined && total !== knownTotal)
+      ) {
+        throw new Error(
+          'Public directory catalog has an invalid or changing total'
+        );
+      }
+      knownTotal = total;
+    }
+    const rows: unknown[] = raw ?? [];
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error('Public directory catalog has an invalid row identity');
+      }
+      // Gateway not_found masks deliberately omit numeric IDs. They still occupy
+      // raw page slots, but cannot enter the public output or identity checks.
+      if (!isPublicContentSafe(row)) continue;
+      if (
+        !('id' in row) ||
+        typeof row.id !== 'number' ||
+        !Number.isSafeInteger(row.id) ||
+        row.id <= 0
+      ) {
+        throw new Error('Public directory catalog has an invalid row identity');
+      }
+    }
+    const publicItems = normalize(data);
+    for (const item of publicItems) {
+      if (ids.has(item.id)) {
+        throw new Error(
+          'Public directory catalog repeated or overlapped row identities'
+        );
+      }
+      ids.add(item.id);
+    }
+    const nextOffset = offset + rows.length;
+    if (
+      knownTotal !== undefined &&
+      (nextOffset > knownTotal || (rows.length === 0 && offset < knownTotal))
+    ) {
+      throw new Error(
+        'Public directory catalog is incomplete: inconsistent row count'
+      );
+    }
+    items.push(...publicItems);
+    if (
+      rows.length === 0 ||
+      (knownTotal === undefined && rows.length < pageSize) ||
+      nextOffset === knownTotal
+    ) {
+      return items;
+    }
+    offset = nextOffset;
   }
+  throw new Error('Public directory catalog exceeded the discovery page limit');
+}
 
-  return uniqueBy(events, (event) => event.id);
+export async function fetchPublicEvents(pageSize = 100): Promise<EventItem[]> {
+  return collectPublicDirectory('events', pageSize, normalizePublicEvents);
 }
 
 export function normalizePublicGroups(value: unknown): GroupItem[] {
@@ -272,28 +351,5 @@ export function normalizePublicGroups(value: unknown): GroupItem[] {
 }
 
 export async function fetchPublicGroups(pageSize = 100): Promise<GroupItem[]> {
-  const groups: GroupItem[] = [];
-  let offset = 0;
-
-  for (let page = 0; page < 100; page += 1) {
-    const data = await getJson<ListGroupsResp>(
-      catalogOrigin(),
-      `/groups?limit=${pageSize}&offset=${offset}&public_only=1`
-    );
-    if (!data) break;
-    const pageGroups = normalizePublicGroups(data);
-    groups.push(...pageGroups);
-    const rawCount = Array.isArray(data.groups) ? data.groups.length : 0;
-    const total = totalFrom(data, 'total');
-    if (
-      rawCount === 0 ||
-      rawCount < pageSize ||
-      (total !== undefined && offset + rawCount >= total)
-    ) {
-      break;
-    }
-    offset += rawCount;
-  }
-
-  return uniqueBy(groups, (group) => group.id);
+  return collectPublicDirectory('groups', pageSize, normalizePublicGroups);
 }

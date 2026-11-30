@@ -4,11 +4,190 @@ import { publicEvent } from '@/lib/publicEvent';
 import { queryKeys } from '@/lib/queryKeys';
 import type {
   EventItem,
+  ListFilters,
   ProtoTime,
   TicketTier,
 } from '@/services/events/eventTypes';
-import type { GroupItem } from '@/services/groups/groupsTypes';
+import type {
+  GroupItem,
+  GroupListFilters,
+} from '@/services/groups/groupsTypes';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
+
+export type DirectorySearch = Record<string, string | string[] | undefined>;
+type DirectoryKind = 'events' | 'groups';
+const MAX_DIRECTORY_PAGE = 10000;
+
+export function directoryParams(search: DirectorySearch = {}) {
+  const params = new URLSearchParams();
+  Object.entries(search).forEach(([key, value]) => {
+    (Array.isArray(value) ? value : value === undefined ? [] : [value]).forEach(
+      (item) => params.append(key, item)
+    );
+  });
+  return params;
+}
+
+export function directoryPage(params: URLSearchParams): number | null {
+  const values = params.getAll('page');
+  if (!values.length) return 1;
+  if (values.length !== 1 || !/^\d+$/.test(values[0])) return null;
+  const page = Number(values[0]);
+  return Number.isSafeInteger(page) && page >= 1 && page <= MAX_DIRECTORY_PAGE
+    ? page
+    : null;
+}
+
+export function directorySnapshot(params: URLSearchParams) {
+  return (
+    params.get('scope') === 'everywhere' ||
+    [
+      'page',
+      'q',
+      'location',
+      'city',
+      'tags',
+      'topics',
+      'type',
+      'date',
+      'sort',
+      'user_lat',
+      'user_lng',
+      'radius',
+    ].some((key) => params.has(key))
+  );
+}
+
+// Only ordinary archive pages are indexable. Search, facets, location pins,
+// alternate tabs, and unknown query variants are not curated landing pages.
+export function ordinaryDirectory(params: URLSearchParams) {
+  return (
+    directoryPage(params) !== null &&
+    Array.from(params.entries()).every(
+      ([key, value]) =>
+        key === 'page' ||
+        (key === 'scope' && value === 'everywhere') ||
+        (key === 'tab' && value === 'discover')
+    )
+  );
+}
+
+export function directoryFilters(
+  kind: 'events',
+  params: URLSearchParams
+): ListFilters;
+export function directoryFilters(
+  kind: 'groups',
+  params: URLSearchParams
+): GroupListFilters;
+export function directoryFilters(
+  kind: DirectoryKind,
+  params: URLSearchParams
+): ListFilters | GroupListFilters {
+  const global = params.get('scope') === 'everywhere';
+  const limit = kind === 'events' ? 12 : 30;
+  const base = {
+    limit,
+    offset: ((directoryPage(params) ?? 1) - 1) * limit,
+    q: params.get('q')?.trim() || undefined,
+  };
+  const lat = Number(params.get('user_lat'));
+  const lng = Number(params.get('user_lng'));
+  const radius = Number(params.get('radius'));
+  const geo =
+    !global &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat !== 0 &&
+    lng !== 0 &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    [10, 25, 50, 100].includes(radius)
+      ? { user_lat: lat, user_lng: lng, radius }
+      : {};
+  if (kind === 'groups')
+    return {
+      ...base,
+      city: global ? undefined : params.get('city')?.trim() || undefined,
+      topics: params.get('topics')?.trim()
+        ? [params.get('topics')!.trim()]
+        : undefined,
+      ...geo,
+    };
+  const date = params.get('date');
+  const type = params.get('type');
+  const sort = params.get('sort');
+  return {
+    ...base,
+    location: global ? undefined : params.get('location')?.trim() || undefined,
+    tags: params.get('tags')?.trim() || undefined,
+    date: date === 'this-week' || date === 'this-month' ? date : 'upcoming',
+    type:
+      type === 'in_person' || type === 'virtual' || type === 'hybrid'
+        ? type
+        : undefined,
+    sort:
+      sort === 'popular' ||
+      sort === 'newest' ||
+      (sort === 'nearest' && !!geo.radius)
+        ? sort
+        : undefined,
+    ...geo,
+  };
+}
+
+// Links carry a snapshot of the effective filters. Typing remains local and
+// debounced; following a link restores the same query on server and client.
+export function directoryHref(
+  kind: DirectoryKind,
+  filters: ListFilters | GroupListFilters,
+  page: number,
+  global = false
+) {
+  const params = new URLSearchParams();
+  const keys =
+    kind === 'events'
+      ? [
+          'q',
+          'location',
+          'tags',
+          'type',
+          'date',
+          'sort',
+          'user_lat',
+          'user_lng',
+          'radius',
+        ]
+      : ['q', 'city', 'topics', 'user_lat', 'user_lng', 'radius'];
+  for (const key of keys) {
+    const value = (filters as Record<string, unknown>)[key];
+    if (
+      value === undefined ||
+      value === '' ||
+      (key === 'date' && value === 'upcoming')
+    )
+      continue;
+    if (Array.isArray(value))
+      value.forEach((item) => params.append(key, String(item)));
+    else params.set(key, String(value));
+  }
+  if (global) params.set('scope', 'everywhere');
+  if (page > 1) params.set('page', String(page));
+  const search = params.toString();
+  return `/${kind}${search ? `?${search}` : ''}`;
+}
+
+export function directoryHasNext(
+  count: number,
+  limit: number,
+  page: number,
+  total?: number
+) {
+  if (page >= MAX_DIRECTORY_PAGE) return false;
+  return typeof total === 'number' && Number.isSafeInteger(total) && total >= 0
+    ? page * limit < total
+    : count === limit;
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -160,7 +339,7 @@ export function publicDirectoryGroups(items: unknown[]): GroupItem[] {
 async function readDirectory(
   path: string,
   field: 'events' | 'groups'
-): Promise<unknown[]> {
+): Promise<{ items: unknown[]; total?: number }> {
   if (!API_URL) throw new Error('Public directory API unavailable');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
@@ -175,32 +354,56 @@ async function readDirectory(
     if (
       !record(data) ||
       data.error ||
-      (data[field] !== null && !Array.isArray(data[field]))
+      (data[field] !== undefined &&
+        data[field] !== null &&
+        !Array.isArray(data[field]))
     )
       throw new Error('Invalid public directory response');
-    return (data[field] || []) as unknown[];
+    if (
+      data[field] === undefined &&
+      Object.keys(data).some((key) => key !== 'total')
+    )
+      throw new Error('Invalid public directory response');
+    return {
+      items: (data[field] || []) as unknown[],
+      ...(typeof data.total === 'number' &&
+      Number.isSafeInteger(data.total) &&
+      data.total >= 0
+        ? { total: data.total }
+        : {}),
+    };
   } finally {
     clearTimeout(timeout);
   }
 }
 
-export async function directoryPageState(includeEvents = false) {
+export async function directoryPageState(
+  includeEvents = false,
+  params = new URLSearchParams()
+) {
   // Each render owns its cache; no cookies, personalized keys, or shared data.
   const client = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity } },
   });
   const groups = async () => {
-    const items = publicDirectoryGroups(
-      await readDirectory(
-        '/groups?limit=30&offset=0&status=published&public_only=1',
-        'groups'
-      )
-    ).slice(0, 30);
-    // Mark anonymous seeds stale so the existing client hooks reconcile viewer
-    // badges and location filters as soon as they become enabled.
+    const filters = directoryFilters(
+      'groups',
+      includeEvents ? new URLSearchParams() : params
+    );
+    const query = new URLSearchParams(
+      directoryHref('groups', filters, 1).split('?')[1]
+    );
+    query.set('limit', '30');
+    query.set('offset', String(filters.offset));
+    query.set('status', 'published');
+    query.set('public_only', '1');
+    const data = await readDirectory(`/groups?${query}`, 'groups');
+    const items = publicDirectoryGroups(data.items).slice(0, 30);
+    const total = data.total === undefined ? {} : { total: data.total };
+    // Anonymous seeds stay stale so viewer badges can reconcile in the browser.
     client.setQueryData(
-      queryKeys.groups.list({ limit: 30, offset: 0 }),
-      { groups: items },
+      queryKeys.groups.list(filters),
+      { groups: items, ...total },
       { updatedAt: 1 }
     );
     if (includeEvents)
@@ -211,17 +414,25 @@ export async function directoryPageState(includeEvents = false) {
       );
   };
   const events = async () => {
-    const items = publicDirectoryEvents(
-      await readDirectory('/events?limit=12&offset=0&date=upcoming', 'events')
-    ).slice(0, 12);
+    const filters = directoryFilters('events', params);
+    const query = new URLSearchParams(
+      directoryHref('events', filters, 1).split('?')[1]
+    );
+    query.set('limit', '12');
+    query.set('offset', String(filters.offset));
+    query.set('date', filters.date!);
+    const data = await readDirectory(`/events?${query}`, 'events');
+    const items = publicDirectoryEvents(data.items).slice(0, 12);
     client.setQueryData(
-      queryKeys.events.list({ limit: 12, offset: 0, date: 'upcoming' }),
-      { events: items },
+      queryKeys.events.list(filters),
+      {
+        events: items,
+        ...(data.total === undefined ? {} : { total: data.total }),
+      },
       { updatedAt: 1 }
     );
   };
-  // An unavailable endpoint leaves its query unseeded for the existing browser
-  // retry/loading behavior; one failed list never blocks the other directory.
+  // Failed endpoints stay unseeded for the existing browser retry behavior.
   await Promise.allSettled(includeEvents ? [groups(), events()] : [groups()]);
   return dehydrate(client);
 }

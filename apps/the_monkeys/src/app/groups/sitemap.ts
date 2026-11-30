@@ -7,7 +7,7 @@ import { fetchPublicGroups } from '@/lib/seoCatalog';
 export const revalidate = 0;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const groups = await fetchPublicGroups(200);
+  const groups = await fetchPublicGroups(100);
   return groups.map((group) => ({
     url: `${SITE_URL}/groups/${group.slug}`,
     changeFrequency: 'weekly' as const,
