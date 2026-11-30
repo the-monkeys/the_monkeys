@@ -33,16 +33,25 @@ export const TopicsList = ({
   };
 
   return (
-    <div className='space-y-4'>
-      <ul className='pl-2 space-y-1'>
+    <div className='space-y-2'>
+      <ul className='space-y-0.5'>
         {visibleTopics.map((topic) => (
-          <li key={topic} className='group flex items-center justify-between'>
-            <div className='flex-1'>
+          <li
+            key={topic}
+            className='group flex min-w-0 items-center justify-between gap-2'
+          >
+            <div className='min-w-0 flex-1'>
               <Link
                 href={createTopicUrl(topic)}
-                className='text-sm opacity-80 group-hover:opacity-100 truncate'
+                className='flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-md py-2 text-base leading-snug hover:text-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/50'
               >
-                {topic}
+                <span className='min-w-0 break-words'>{topic}</span>
+                <span
+                  aria-hidden='true'
+                  className='shrink-0 text-sm opacity-50 group-hover:opacity-100'
+                >
+                  ↗
+                </span>
               </Link>
             </div>
 
@@ -65,7 +74,7 @@ export const TopicsList = ({
           variant='ghost'
           asChild={Boolean(category)}
           onClick={category ? undefined : () => setShowAll((prev) => !prev)}
-          className='w-full'
+          className='min-h-11 justify-start px-0 text-brand-orange hover:bg-transparent hover:underline'
         >
           {category ? (
             <a

@@ -135,3 +135,31 @@ describe('existing topic directory public article continuation', () => {
     await expect(metadata({ searchParams: {} })).rejects.toThrow('incomplete');
   });
 });
+
+it('keeps the article archive collapsed on the topic landing while retaining crawlable links', async () => {
+  const html = renderToStaticMarkup(
+    await ExploreTopicsPage({ searchParams: {} })
+  );
+  const disclosure = html.match(/<details[^>]*id="all-articles"[^>]*>/)?.[0];
+  expect(disclosure).toBeTruthy();
+  expect(disclosure).not.toContain('open=');
+  expect(html).toContain('All articles');
+  expect(articleLinks(html)).toHaveLength(24);
+});
+it('opens the article archive for existing paginated archive URLs', async () => {
+  const html = renderToStaticMarkup(
+    await ExploreTopicsPage({ searchParams: { postsPage: '2' } })
+  );
+  expect(html.match(/<details[^>]*id="all-articles"[^>]*>/)?.[0]).toContain(
+    'open='
+  );
+  expect(articleLinks(html)).toHaveLength(24);
+  expect(html).toContain('href="/topics/explore?postsPage=3"');
+});
+
+it('keeps the archive open when returning from page two to page one', async () => {
+  const html = renderToStaticMarkup(
+    await ExploreTopicsPage({ searchParams: { postsPage: '2' } })
+  );
+  expect(html).toContain('href="/topics/explore?postsPage=1"');
+});

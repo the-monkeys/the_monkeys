@@ -11,6 +11,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { toast } from '@the-monkeys/ui/hooks/use-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -20,6 +21,8 @@ const state = vi.hoisted(() => ({
   publish: vi.fn(),
   schedule: vi.fn(),
   editorMounts: 0,
+  wsUrl: 'ws://unused.invalid' as string | undefined,
+  getWsToken: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => state.search,
@@ -82,11 +85,13 @@ vi.mock('@/lib/store/useFileUpload', () => ({
   useIsImageUploading: () => false,
 }));
 vi.mock('@/constants/api', () => ({
-  WSS_URL_V2: 'ws://unused.invalid',
+  get WSS_URL_V2() {
+    return state.wsUrl;
+  },
   LIVE_URL: undefined,
 }));
 vi.mock('@/services/api/axiosInstance', () => ({
-  default: { get: async () => ({ data: { token: 'test' } }) },
+  default: { get: (...args: any[]) => state.getWsToken(...args) },
 }));
 vi.mock('@/services/groups/groupsApi', () => ({
   getGroup: (...args: any[]) => state.getGroup(...args),
@@ -146,7 +151,7 @@ class DraftSocket {
   onclose?: (event: any) => void;
   onerror?: () => void;
   messages: any[] = [];
-  constructor() {
+  constructor(public url: string) {
     DraftSocket.instances.push(this);
   }
   send(value: string) {
@@ -165,11 +170,12 @@ const content = {
 function mount(
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  })
+  }),
+  blogId = 'draft1'
 ) {
   return render(
     <QueryClientProvider client={client}>
-      <EditPage params={{ blogId: 'draft1' }} />
+      <EditPage params={{ blogId }} />
     </QueryClientProvider>
   );
 }
@@ -198,6 +204,9 @@ describe('group draft publication', () => {
     state.schedule.mockReset().mockResolvedValue({});
     DraftSocket.instances = [];
     state.editorMounts = 0;
+    state.wsUrl = 'ws://unused.invalid';
+    state.getWsToken.mockReset().mockResolvedValue({ data: { token: 'test' } });
+    vi.mocked(toast).mockClear();
     vi.stubGlobal('WebSocket', DraftSocket);
     window.history.replaceState(null, '', '/edit/draft1');
   });
@@ -205,6 +214,132 @@ describe('group draft publication', () => {
     cleanup();
     vi.unstubAllGlobals();
   });
+
+  it.each(['ws', 'wss'])(
+    'uses a same-host %s cookie connection only when the token endpoint is missing',
+    async (protocol) => {
+      state.wsUrl = `${protocol}://${window.location.hostname}:9000/api/v2`;
+      state.getWsToken.mockRejectedValue({ response: { status: 404 } });
+      mount(undefined, 'draft/one?x=1#two');
+      const socket = await openSocket();
+      expect(socket.url).toBe(
+        `${protocol}://${window.location.hostname}:9000/api/v2/blog/draft/draft%2Fone%3Fx%3D1%23two`
+      );
+      expect(vi.mocked(toast)).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { name: 'cross-host 404', status: 404, url: 'ws://unused.invalid/api/v2' },
+    { name: 'same-host 401', status: 401 },
+    { name: 'same-host 403', status: 403 },
+    { name: 'same-host 500', status: 500 },
+    { name: 'network failure', status: undefined },
+    { name: 'unconfigured URL', status: 404, url: undefined },
+    { name: 'relative URL', status: 404, url: '/api/v2' },
+    {
+      name: 'HTTP URL',
+      status: 404,
+      url: `http://${window.location.hostname}/api/v2`,
+    },
+  ])('refuses cookie fallback for $name', async (example) => {
+    state.wsUrl =
+      'url' in example
+        ? example.url
+        : `ws://${window.location.hostname}:9000/api/v2`;
+    state.getWsToken.mockRejectedValue({
+      response: { status: example.status },
+    });
+    mount();
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Connection Error',
+          variant: 'destructive',
+        })
+      )
+    );
+    expect(DraftSocket.instances).toHaveLength(0);
+  });
+
+  it('keeps successful cross-host token connections and encodes ID and token separately', async () => {
+    state.wsUrl = 'wss://unused.invalid/api/v2';
+    state.getWsToken.mockResolvedValue({ data: { token: 'a+b/c?d=e&f# g' } });
+    mount(undefined, 'draft/one?x=1#two');
+    const socket = await openSocket();
+    expect(socket.url).toBe(
+      'wss://unused.invalid/api/v2/blog/draft/draft%2Fone%3Fx%3D1%23two?token=a%2Bb%2Fc%3Fd%3De%26f%23%20g'
+    );
+  });
+
+  it('retains cookie authentication on timed and visibility reconnects', async () => {
+    state.wsUrl = `ws://${window.location.hostname}:9000/api/v2`;
+    state.getWsToken.mockRejectedValue({ response: { status: 404 } });
+    state.draft = {
+      blog: { blog: content, tags: [], audience: 'public' },
+      isLoading: false,
+      isError: false,
+    };
+    mount();
+    const first = await openSocket();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible');
+    vi.useFakeTimers();
+    try {
+      act(() => first.onclose?.({ code: 1006, reason: '' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(DraftSocket.instances).toHaveLength(2);
+      const second = DraftSocket.instances[1];
+      expect(second.url).toBe(first.url);
+      act(() => second.onopen?.());
+      expect(second.messages.at(-1)).toMatchObject({
+        audience: 'public',
+        group_slug: '',
+      });
+      act(() => second.onclose?.({ code: 1006, reason: '' }));
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+      expect(DraftSocket.instances).toHaveLength(3);
+      expect(DraftSocket.instances[2].url).toBe(first.url);
+    } finally {
+      vi.useRealTimers();
+      visibility.mockRestore();
+    }
+  });
+
+  it.each(['Submit post', 'Submit schedule'])(
+    'retains autosave and %s through a cookie connection',
+    async (action) => {
+      state.wsUrl = `ws://${window.location.hostname}:9000/api/v2`;
+      state.getWsToken.mockRejectedValue({ response: { status: 404 } });
+      state.draft = {
+        blog: { blog: content, tags: [], audience: 'public' },
+        isLoading: false,
+        isError: false,
+      };
+      mount();
+      const socket = await openSocket();
+      expect(socket.messages.at(-1)).toMatchObject({
+        audience: 'public',
+        group_slug: '',
+      });
+      const writes = socket.messages.length;
+      fireEvent.click(screen.getByText('Edit content'));
+      await waitFor(() =>
+        expect(socket.messages.length).toBeGreaterThan(writes)
+      );
+      fireEvent.click(screen.getByText(action));
+      const submit = action === 'Submit post' ? state.publish : state.schedule;
+      await waitFor(() =>
+        expect(submit).toHaveBeenCalledWith(
+          'draft1',
+          expect.objectContaining({ tags: [] })
+        )
+      );
+    }
+  );
 
   it.each(['Submit post', 'Submit schedule'])(
     'retains Hindi text and the existing article ID when using %s',

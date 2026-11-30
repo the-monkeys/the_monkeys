@@ -91,6 +91,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
   const [blogPublishLoading, setBlogPublishLoading] = useState(false);
   const [blogTopics, setBlogTopics] = useState<string[]>([]);
   const [token, setToken] = useState<string | null>(null);
+  const [useCookieAuth, setUseCookieAuth] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('Connecting...');
   isConnectedRef.current = isConnected;
@@ -133,7 +134,30 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       try {
         const response = await axiosInstance.get('/auth/ws-token');
         setToken(response.data.token);
+        setUseCookieAuth(false);
       } catch (error) {
+        // Older gateways authenticate the browser's HttpOnly cookie directly.
+        // Only an explicitly configured same-host WebSocket may use that path.
+        if (
+          (error as { response?: { status?: number } })?.response?.status ===
+            404 &&
+          WSS_URL_V2
+        ) {
+          try {
+            const endpoint = new URL(WSS_URL_V2);
+            if (
+              (endpoint.protocol === 'ws:' || endpoint.protocol === 'wss:') &&
+              endpoint.hostname === window.location.hostname
+            ) {
+              setToken(null);
+              setUseCookieAuth(true);
+              return;
+            }
+          } catch {
+            // Missing/relative/invalid configuration retains the existing error UI.
+          }
+        }
+        setUseCookieAuth(false);
         console.error('Failed to get WebSocket token:', error);
         toast({
           variant: 'destructive',
@@ -182,7 +206,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
 
   // WebSocket management
   useEffect(() => {
-    if (!token || !blogId) return;
+    if ((!token && !useCookieAuth) || !blogId) return;
 
     let isMounted = true;
     const MAX_RETRIES = 5;
@@ -197,7 +221,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
 
       setConnectionStatus('Connecting...');
       const ws = new WebSocket(
-        `${WSS_URL_V2}/blog/draft/${blogId}?token=${token}`
+        `${WSS_URL_V2}/blog/draft/${encodeURIComponent(blogId)}${token ? `?token=${encodeURIComponent(token)}` : ''}`
       );
 
       ws.onopen = () => {
@@ -267,7 +291,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       if (
         document.visibilityState === 'visible' &&
         !isConnectedRef.current &&
-        token
+        (token || useCookieAuth)
       ) {
         // Reconnect immediately when tab becomes visible
         if (reconnectTimeoutRef.current) {
@@ -289,7 +313,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [token, blogId, formatData, queryClient]);
+  }, [token, useCookieAuth, blogId, formatData, queryClient]);
 
   // Auto-save when data changes
   useEffect(() => {

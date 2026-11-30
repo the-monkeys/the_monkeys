@@ -152,7 +152,11 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
           <nav className='mx-auto mb-8 max-w-4xl' aria-label='Topic meanings'>
             <div className='flex flex-wrap gap-2'>
               {topicData.sense && (
-                <Button variant='outline' className='min-h-11' asChild>
+                <Button
+                  variant='outline'
+                  className='h-auto min-h-11 max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]'
+                  asChild
+                >
                   <Link href={'/topics/' + params.topic}>
                     All {topic} posts
                   </Link>
@@ -162,7 +166,7 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
                 <Button
                   key={sense.slug}
                   variant='outline'
-                  className='min-h-11'
+                  className='h-auto min-h-11 max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]'
                   asChild
                 >
                   <Link
@@ -196,7 +200,7 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
                       <Button
                         key={link.href}
                         variant='outline'
-                        className='min-h-11'
+                        className='h-auto min-h-11 max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]'
                         asChild
                       >
                         <Link href={link.href}>{link.name}</Link>
