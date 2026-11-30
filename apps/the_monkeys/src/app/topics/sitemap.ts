@@ -4,6 +4,7 @@ import { publicTopicIndex, sameTopicSpelling } from '@/lib/publicTopics';
 import { SITE_URL } from '@/lib/seo';
 import { fetchPublicPosts } from '@/lib/seoCatalog';
 import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
+import { disambiguatingTopicSenses } from '@/lib/topicSenses';
 import type { MetaBlog } from '@/services/blog/blogTypes';
 import type { GetAllCategoriesAPIResponse } from '@/services/category/categoryTypes';
 import { topicToSlug } from '@/utils/topicUtils';
@@ -17,7 +18,12 @@ export function buildTopicSitemap(
 ): MetadataRoute.Sitemap {
   const paths = Array.from(publicTopicIndex(topics, posts))
     .filter(([, topic]) => topic.posts.length > 0)
-    .map(([slug]) => `/topics/${slug}`);
+    .flatMap(([slug, topic]) => [
+      `/topics/${slug}`,
+      ...disambiguatingTopicSenses(topic.name, topic.posts).map(
+        (sense) => `/topics/${slug}?sense=${sense.slug}`
+      ),
+    ]);
   if (categories) {
     const index = publicTopicIndex(topics, posts, categories);
     for (const name of Object.keys(categories)) {
