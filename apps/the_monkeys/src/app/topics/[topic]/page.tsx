@@ -24,17 +24,29 @@ import {
 
 type Props = {
   params: { topic: string };
-  searchParams?: { view?: string | string[] };
+  searchParams?: { view?: string | string[]; sense?: string | string[] };
 };
 
 export async function generateMetadata({
   params,
   searchParams,
 }: Props): Promise<Metadata> {
+  if (searchParams?.sense !== undefined && Array.isArray(searchParams.view))
+    notFound();
   const categoryView = searchParams?.view === 'category';
   const path =
-    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
-  const topicData = await fetchTopicPage(params.topic, categoryView);
+    '/topics/' +
+    params.topic +
+    (categoryView
+      ? '?view=category'
+      : typeof searchParams?.sense === 'string'
+        ? '?sense=' + encodeURIComponent(searchParams.sense)
+        : '');
+  const topicData = await fetchTopicPage(
+    params.topic,
+    categoryView,
+    searchParams?.sense
+  );
   const { topic } = topicData;
   if (!topic) {
     return {
@@ -42,24 +54,47 @@ export async function generateMetadata({
       robots: noIndexFollowRobots,
     };
   }
-  return buildTopicMetadata(topic, params.topic, topicData.blogs, path);
+  return buildTopicMetadata(
+    topicData.sense?.label ?? topic,
+    params.topic,
+    topicData.blogs,
+    path
+  );
 }
 
 export default async function TopicBlogsPage({ params, searchParams }: Props) {
+  if (searchParams?.sense !== undefined && Array.isArray(searchParams.view))
+    notFound();
   const categoryView = searchParams?.view === 'category';
   const path =
-    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
-  const topicData = await fetchTopicPage(params.topic, categoryView);
+    '/topics/' +
+    params.topic +
+    (categoryView
+      ? '?view=category'
+      : typeof searchParams?.sense === 'string'
+        ? '?sense=' + encodeURIComponent(searchParams.sense)
+        : '');
+  const topicData = await fetchTopicPage(
+    params.topic,
+    categoryView,
+    searchParams?.sense
+  );
   const { topic, catalog } = topicData;
   if (!topic) notFound();
 
+  const displayTopic = topicData.sense?.label ?? topic;
   const blogCount = topicData.blogs.length;
   const related = relatedTopicLinks(topic, topicData.blogs, catalog);
 
   return (
     <>
       <JsonLd
-        data={buildTopicJsonLd(topic, params.topic, topicData.blogs, path)}
+        data={buildTopicJsonLd(
+          displayTopic,
+          params.topic,
+          topicData.blogs,
+          path
+        )}
       />
 
       <Container className='pb-12 px-4 min-h-[800px]'>
@@ -81,14 +116,14 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
             </li>
             <li className='flex items-center'>
               <Icon name='RiArrowRight' className='mx-2' size={16} />
-              <span className='font-medium'>{topic}</span>
+              <span className='font-medium'>{displayTopic}</span>
             </li>
           </ol>
         </nav>
 
         <PageHeader>
           <PageSubheading subheading='Explore more about' />
-          <PageHeading heading={topic} className='text-center' />
+          <PageHeading heading={displayTopic} className='text-center' />
           {blogCount > 0 && (
             <p className='text-center opacity-80 mt-2'>
               {blogCount} post{blogCount !== 1 ? 's' : ''} found
@@ -112,6 +147,37 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
             </Link>
           </Button>
         </div>
+
+        {topicData.senses && (
+          <nav className='mx-auto mb-8 max-w-4xl' aria-label='Topic meanings'>
+            <div className='flex flex-wrap gap-2'>
+              {topicData.sense && (
+                <Button variant='outline' className='min-h-11' asChild>
+                  <Link href={'/topics/' + params.topic}>
+                    All {topic} posts
+                  </Link>
+                </Button>
+              )}
+              {topicData.senses.map((sense) => (
+                <Button
+                  key={sense.slug}
+                  variant='outline'
+                  className='min-h-11'
+                  asChild
+                >
+                  <Link
+                    href={'/topics/' + params.topic + '?sense=' + sense.slug}
+                    aria-current={
+                      topicData.sense?.slug === sense.slug ? 'page' : undefined
+                    }
+                  >
+                    {sense.label}
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          </nav>
+        )}
 
         <div className='mx-auto max-w-4xl'>
           {blogCount > 0 ? (
