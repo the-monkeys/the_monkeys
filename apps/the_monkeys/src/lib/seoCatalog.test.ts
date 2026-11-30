@@ -181,6 +181,34 @@ describe('SEO public catalogs', () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain('offset=1');
   });
 
+  it('rejects overlapping pages instead of declaring a partial catalogue complete', async () => {
+    const pages = [
+      {
+        blogs: [
+          { blog_id: 'a', title: 'A' },
+          { blog_id: 'b', title: 'B' },
+        ],
+        total_blogs: 4,
+      },
+      {
+        blogs: [
+          { blog_id: 'b', title: 'B' },
+          { blog_id: 'c', title: 'C' },
+        ],
+        total_blogs: 4,
+      },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => pages.shift(),
+      }))
+    );
+    await expect(fetchPublicPosts(2)).rejects.toThrow(/overlap|incomplete/i);
+  });
+
   it('rejects a repeated catalog page instead of silently claiming complete discovery', async () => {
     vi.stubGlobal(
       'fetch',
@@ -230,4 +258,116 @@ describe('SEO public catalogs', () => {
       ['legacy', 'public']
     );
   });
+});
+
+it('rejects duplicate IDs within one response instead of using raw rows to claim completeness', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        blogs: [
+          { blog_id: 'a', title: 'A' },
+          { blog_id: 'a', title: 'A duplicate' },
+        ],
+        total_blogs: 2,
+      }),
+    })
+  );
+  await expect(fetchPublicPosts()).rejects.toThrow(/duplicate|incomplete/i);
+  vi.unstubAllGlobals();
+});
+it.each([2, 4])(
+  'rejects a changing total during catalogue traversal: %s',
+  async (nextTotal) => {
+    const pages = [
+      { blogs: [{ blog_id: 'a', title: 'A' }], total_blogs: 3 },
+      ...['b', 'c', 'd'].map((id) => ({
+        blogs: [{ blog_id: id, title: id }],
+        total_blogs: nextTotal,
+      })),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => pages.shift(),
+      }))
+    );
+    await expect(fetchPublicPosts(1)).rejects.toThrow(
+      /changed|inconsistent|incomplete/i
+    );
+    vi.unstubAllGlobals();
+  }
+);
+
+it.each([-1, '462', null, 1.5].map((total) => ({ total })))(
+  'rejects present invalid totals instead of silently treating them as omitted: $total',
+  async ({ total }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          blogs: [{ blog_id: 'a', title: 'A' }],
+          total_blogs: total,
+        }),
+      })
+    );
+    try {
+      await expect(fetchPublicPosts()).rejects.toThrow(/invalid|incomplete/i);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+);
+it.each(
+  [{}, null, { blog_id: null }, { blog_id: 9 }, { blog_id: '   ' }].map(
+    (row) => ({ row })
+  )
+)(
+  'rejects any unidentified raw row before counting it toward completeness: $row',
+  async ({ row }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          blogs: [{ blog_id: 'a', title: 'A' }, row],
+          total_blogs: 2,
+        }),
+      })
+    );
+    try {
+      await expect(fetchPublicPosts()).rejects.toThrow(/invalid|incomplete/i);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+);
+it('retains genuinely omitted legacy totals and masked entries with valid IDs', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        blogs: [
+          { blog_id: 'a', title: 'A' },
+          { blog_id: 'hidden', title: '', content_unavailable: true },
+        ],
+      }),
+    })
+  );
+  try {
+    expect((await fetchPublicPosts()).map((post) => post.blog_id)).toEqual([
+      'a',
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

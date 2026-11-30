@@ -1,5 +1,6 @@
 import TopicsExplorerClient from '@/app/topics/explore/TopicsExplorerClient';
 import ExploreTopicsPage from '@/app/topics/explore/page';
+import { fetchPublicPosts } from '@/lib/seoCatalog';
 import { buildTopicExplorerState } from '@/lib/topicCatalog';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -32,6 +33,17 @@ vi.mock('@/lib/topicCatalog', async (original) => ({
   ...(await original<typeof import('@/lib/topicCatalog')>()),
   fetchTopicCatalog: vi.fn(async () => catalog),
 }));
+vi.mock('@/lib/seoCatalog', () => ({
+  fetchPublicPosts: vi.fn(async () =>
+    Object.values(catalog.category)
+      .flatMap((value) => value.Topics)
+      .map((tag, index) => ({
+        blog_id: 'post' + index,
+        title: tag,
+        tags: [tag],
+      }))
+  ),
+}));
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ isSuccess: false }),
 }));
@@ -49,6 +61,17 @@ vi.mock('@/app/topics/explore/components/AddTopicDialog', () => ({
 afterEach(() => {
   cleanup();
   clientCatalog.value = undefined;
+  vi.mocked(fetchPublicPosts).mockReset();
+  vi.mocked(fetchPublicPosts).mockImplementation(
+    async () =>
+      Object.values(catalog.category)
+        .flatMap((value) => value.Topics)
+        .map((tag, index) => ({
+          blog_id: 'post' + index,
+          title: tag,
+          tags: [tag],
+        })) as never
+  );
 });
 
 // Observe React's decision before preventing jsdom's unsupported real navigation.
@@ -177,4 +200,31 @@ describe('topic directory crawlable continuation', () => {
     ).toBe(false);
     expect(view.queryByRole('link', { name: 'Kubernetes' })).toBeNull();
   });
+});
+
+it('hides topics without eligible public posts in server HTML and after the full taxonomy hydrates', async () => {
+  vi.mocked(fetchPublicPosts).mockResolvedValue([
+    { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
+    {
+      blog_id: 'hidden',
+      title: 'Hidden',
+      tags: ['AI'],
+      audience: 'group_only',
+    },
+    { blog_id: 'draft', title: 'Draft', tags: ['Art'], is_draft: true },
+  ] as never);
+  const page = await ExploreTopicsPage({ searchParams: {} });
+  const html = renderToStaticMarkup(page);
+  expect(html).toContain('href="/topics/go"');
+  expect(html).not.toContain('href="/topics/ai"');
+  clientCatalog.value = catalog;
+  const view = render(page);
+  expect(view.queryByRole('link', { name: 'AI' })).toBeNull();
+  expect(view.queryByRole('link', { name: 'Art' })).toBeNull();
+  expect(
+    view
+      .getByRole('link', { name: 'Technology & engineering' })
+      .getAttribute('href')
+  ).toBe('/topics/technology-engineering?view=category');
+  expect(view.queryByRole('heading', { name: 'Culture' })).toBeNull();
 });

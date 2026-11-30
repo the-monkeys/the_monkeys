@@ -52,7 +52,7 @@ describe('article server recommendation integration', () => {
     expect(loadPublicBlogForSeo).toHaveBeenCalledWith('123');
   });
 
-  it('retains the client retry when the viewer article is temporarily unavailable', async () => {
+  it('retains the client retry while viewer authorization needs refreshing', async () => {
     vi.mocked(loadBlogForViewer).mockResolvedValue(undefined);
     const tree = await BlogPage({ params: { slug: 'existing-id' } });
     expect(clientProps(tree).initialRelatedPosts).toBeUndefined();

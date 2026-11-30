@@ -1,40 +1,43 @@
-import { API_URL_V2 } from '@/constants/api';
-import { normalizePublicPosts } from '@/lib/publicPostMetadata';
+import { publicTopicIndex, sameTopicSpelling } from '@/lib/publicTopics';
 import { requestCache } from '@/lib/requestCache';
-import { GetMetaFeedBlogs } from '@/services/blog/blogTypes';
+import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
+import { topicToSlug } from '@/utils/topicUtils';
 
-export const fetchTopicPosts = requestCache(
-  async (topic: string): Promise<GetMetaFeedBlogs> => {
-    if (!topic) return { blogs: [], total_blogs: 0 };
-    if (!API_URL_V2) throw new Error('Topic post API is not configured');
-    const response = await fetch(`${API_URL_V2}/blog/meta-feed`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tags: [topic] }),
-      cache: 'no-store',
-    });
-    if (!response.ok)
-      throw new Error(
-        `Topic post request failed with status ${response.status}`
+// Metadata and body share one complete, anonymous catalogue result per request.
+export const fetchTopicPage = requestCache(
+  async (slug: string, categoryView = false) => {
+    const [catalog, posts] = await Promise.all([
+      fetchTopicCatalogStrict(),
+      fetchPublicPosts(),
+    ]);
+    const labels = Object.values(catalog.category).flatMap(
+      (value) => value.Topics
+    );
+    let topic = publicTopicIndex(labels, posts).get(slug);
+    if (categoryView) {
+      const names = Object.keys(catalog.category).filter(
+        (name) => topicToSlug(name) === slug
       );
-    const data = (await response.json()) as Partial<GetMetaFeedBlogs>;
-    if (!data || (data.blogs !== null && !Array.isArray(data.blogs))) {
-      throw new Error('Topic post request returned an invalid post list');
+      const name = names.length === 1 ? names[0] : null;
+      const expanded = name
+        ? publicTopicIndex(labels, posts, {
+            [name]: catalog.category[name],
+          }).get(slug)
+        : undefined;
+      topic =
+        name && expanded && sameTopicSpelling(expanded.name, name)
+          ? expanded
+          : undefined;
     }
-    const ids = new Set<string>();
-    const blogs = normalizePublicPosts(data).filter((post) => {
-      if (ids.has(post.blog_id)) return false;
-      ids.add(post.blog_id);
-      return true;
-    });
+    const followTopic = categoryView
+      ? null
+      : labels.find((label) => label === topic?.name) ?? null;
     return {
-      blogs,
-      total_blogs:
-        typeof data.total_blogs === 'number' &&
-        Number.isFinite(data.total_blogs) &&
-        data.total_blogs >= 0
-          ? data.total_blogs
-          : blogs.length,
+      catalog,
+      topic: topic?.name ?? null,
+      blogs: topic?.posts ?? [],
+      followTopic,
     };
   }
 );

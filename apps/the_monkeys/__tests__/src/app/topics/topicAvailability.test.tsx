@@ -11,9 +11,7 @@ vi.mock('@/constants/api', () => ({
   LIVE_URL: 'https://monkeys.com.co',
 }));
 vi.mock('next/navigation', () => ({ notFound }));
-vi.mock('@/app/topics/[topic]/topicData', () => ({
-  fetchTopicPosts: async () => ({ blogs: [] }),
-}));
+vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPosts: async () => [] }));
 vi.mock('@/app/topics/[topic]/components/BlogsByTopic', () => ({
   BlogsByTopic: () => null,
 }));

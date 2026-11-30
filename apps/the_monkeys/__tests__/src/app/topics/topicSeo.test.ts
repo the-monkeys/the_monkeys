@@ -99,3 +99,14 @@ describe('topic detail SEO', () => {
     ]);
   });
 });
+
+describe('published article topic destinations', () => {
+  it('resolves an existing public article tag even when the category list omits it', () => {
+    expect(
+      findCatalogTopic('workplace-culture', catalog, [
+        { ...posts[0], tags: ['Workplace Culture'] },
+      ])
+    ).toBe('Workplace Culture');
+    expect(findCatalogTopic('invented-topic', catalog, posts)).toBeNull();
+  });
+});

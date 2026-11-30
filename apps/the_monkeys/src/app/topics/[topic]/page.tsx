@@ -11,46 +11,56 @@ import {
 } from '@/components/layout/pageHeading';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { noIndexFollowRobots } from '@/lib/seo';
-import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 import { BlogsByTopic } from './components/BlogsByTopic';
 import TopicFollowButton from './components/TopicFollowButton';
-import { fetchTopicPosts } from './topicData';
+import { fetchTopicPage } from './topicData';
 import {
   buildTopicJsonLd,
   buildTopicMetadata,
-  findCatalogTopic,
   relatedTopicLinks,
 } from './topicSeo';
 
-type Props = { params: { topic: string } };
+type Props = {
+  params: { topic: string };
+  searchParams?: { view?: string | string[] };
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const catalog = await fetchTopicCatalogStrict();
-  const topic = findCatalogTopic(params.topic, catalog);
+export async function generateMetadata({
+  params,
+  searchParams,
+}: Props): Promise<Metadata> {
+  const categoryView = searchParams?.view === 'category';
+  const path =
+    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
+  const topicData = await fetchTopicPage(params.topic, categoryView);
+  const { topic } = topicData;
   if (!topic) {
     return {
       title: { absolute: 'Topic not found | Monkeys' },
       robots: noIndexFollowRobots,
     };
   }
-  const topicData = await fetchTopicPosts(topic);
-  return buildTopicMetadata(topic, params.topic, topicData.blogs);
+  return buildTopicMetadata(topic, params.topic, topicData.blogs, path);
 }
 
-export default async function TopicBlogsPage({ params }: Props) {
-  const catalog = await fetchTopicCatalogStrict();
-  const topic = findCatalogTopic(params.topic, catalog);
+export default async function TopicBlogsPage({ params, searchParams }: Props) {
+  const categoryView = searchParams?.view === 'category';
+  const path =
+    '/topics/' + params.topic + (categoryView ? '?view=category' : '');
+  const topicData = await fetchTopicPage(params.topic, categoryView);
+  const { topic, catalog } = topicData;
   if (!topic) notFound();
 
-  const topicData = await fetchTopicPosts(topic);
   const blogCount = topicData.blogs.length;
   const related = relatedTopicLinks(topic, topicData.blogs, catalog);
 
   return (
     <>
-      <JsonLd data={buildTopicJsonLd(topic, params.topic, topicData.blogs)} />
+      <JsonLd
+        data={buildTopicJsonLd(topic, params.topic, topicData.blogs, path)}
+      />
 
       <Container className='pb-12 px-4 min-h-[800px]'>
         <nav className='my-6' aria-label='Breadcrumb'>
@@ -87,7 +97,9 @@ export default async function TopicBlogsPage({ params }: Props) {
         </PageHeader>
 
         <div className='pb-12 md:pb-16 flex justify-center gap-2 flex-wrap'>
-          <TopicFollowButton topic={topic} />
+          {topicData.followTopic && (
+            <TopicFollowButton topic={topicData.followTopic} />
+          )}
           <Button
             variant='secondary'
             size='sm'

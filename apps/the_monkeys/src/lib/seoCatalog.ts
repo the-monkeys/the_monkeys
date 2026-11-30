@@ -80,6 +80,7 @@ async function collectPublicPosts(
   let offset = 0;
   let knownTotal: number | undefined;
   const pages = new Set<string>();
+  const previousIds = new Set<string>();
 
   for (let page = 0; page < 100; page += 1) {
     const data = await getJson<GetMetaFeedBlogs>(
@@ -90,6 +91,41 @@ async function collectPublicPosts(
     if (data.blogs !== null && !Array.isArray(data.blogs)) {
       throw new Error('Public post catalog returned an invalid post list');
     }
+    const hasTotal = Object.prototype.hasOwnProperty.call(data, 'total_blogs');
+    if (
+      hasTotal &&
+      (typeof data.total_blogs !== 'number' ||
+        !Number.isSafeInteger(data.total_blogs) ||
+        data.total_blogs < 0)
+    ) {
+      throw new Error(
+        'Public post catalog is incomplete: invalid declared total'
+      );
+    }
+    for (const row of data.blogs ?? []) {
+      if (
+        !row ||
+        typeof row !== 'object' ||
+        typeof row.blog_id !== 'string' ||
+        !row.blog_id.trim()
+      ) {
+        throw new Error(
+          'Public post catalog is incomplete: invalid row identity'
+        );
+      }
+    }
+    const declaredTotal = hasTotal ? data.total_blogs : undefined;
+    if (declaredTotal !== undefined) {
+      if (
+        !Number.isSafeInteger(declaredTotal) ||
+        (knownTotal !== undefined && declaredTotal !== knownTotal)
+      ) {
+        throw new Error(
+          'Public post catalog is incomplete: declared total changed or is invalid'
+        );
+      }
+      knownTotal = declaredTotal;
+    }
     const pagePosts = normalizePublicPosts(data);
     if (restricted) restricted.push(...normalizeRestrictedPostLocations(data));
     const rawCount = Array.isArray(data.blogs) ? data.blogs.length : 0;
@@ -98,10 +134,27 @@ async function collectPublicPosts(
       if (pages.has(pageKey))
         throw new Error('Public post catalog repeated a page without progress');
       pages.add(pageKey);
+      const rawIds = data.blogs
+        .map((post) => post?.blog_id)
+        .filter((id): id is string => typeof id === 'string' && !!id);
+      const pageIds = new Set(rawIds);
+      if (pageIds.size !== rawIds.length) {
+        throw new Error(
+          'Public post catalog is incomplete: duplicate IDs within a page'
+        );
+      }
+      if (Array.from(pageIds).some((id) => previousIds.has(id))) {
+        throw new Error('Public post catalog is incomplete: overlapping pages');
+      }
+      pageIds.forEach((id) => previousIds.add(id));
     }
     posts.push(...pagePosts);
-    const total = totalFrom(data, 'total_blogs') ?? knownTotal;
-    knownTotal = total;
+    const total = knownTotal;
+    if (total !== undefined && offset + rawCount > total) {
+      throw new Error(
+        'Public post catalog is incomplete: row count exceeds declared total'
+      );
+    }
     if (rawCount === 0 && total !== undefined && offset < total) {
       throw new Error(
         'Public post catalog is incomplete: remaining posts were not returned'

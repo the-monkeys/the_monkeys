@@ -9,18 +9,18 @@ import { TOPIC_ROUTE } from '@/constants/routeConstants';
 import { cn } from '@/lib/utils';
 
 const MAIN_TOPICS = [
-  { name: 'Business', slug: 'business' },
-  { name: 'Tech', slug: 'tech' },
+  { name: 'Business', slug: 'business', category: true },
+  { name: 'Tech', slug: 'tech', category: true },
   { name: 'Culture', slug: 'culture' },
-  { name: 'Science', slug: 'science' },
-  { name: 'Health', slug: 'health' },
+  { name: 'Science', slug: 'science', category: true },
+  { name: 'Health', slug: 'health', category: true },
   { name: 'Economy', slug: 'economy' },
-  { name: 'Art', slug: 'art' },
-  { name: 'Travel', slug: 'travel' },
-  { name: 'Sports', slug: 'sports' },
-  { name: 'Politics', slug: 'politics' },
-  { name: 'Fashion', slug: 'fashion' },
-  { name: 'Design', slug: 'design' },
+  { name: 'Art', slug: 'art', category: true },
+  { name: 'Travel', slug: 'travel', category: true },
+  { name: 'Sports', slug: 'sports', category: true },
+  { name: 'Politics', slug: 'politics', category: true },
+  { name: 'Fashion', slug: 'fashion', category: true },
+  { name: 'Design', slug: 'design', category: true },
 ];
 
 export const TopicBar = ({
@@ -90,8 +90,10 @@ export const TopicBar = ({
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {MAIN_TOPICS.map((topic, index) => {
-          const href = `${TOPIC_ROUTE}/${topic.slug}`;
-          const isActive = pathname === href;
+          const href =
+            `${TOPIC_ROUTE}/${topic.slug}` +
+            (topic.category ? '?view=category' : '');
+          const isActive = pathname === `${TOPIC_ROUTE}/${topic.slug}`;
           return (
             <Link
               key={`${topic.slug}-${index}`}

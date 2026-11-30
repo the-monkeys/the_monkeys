@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 
 import Container from '@/components/layout/Container';
 import { queryKeys } from '@/lib/queryKeys';
@@ -7,6 +7,7 @@ import { noIndexFollowRobots } from '@/lib/seo';
 import { getQueryClient } from '@/utils/get-query-client';
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 
+import { legacyPublicArticlePath } from './legacyPublicArticle';
 import { loadPublicProfile } from './profileData';
 import { buildProfileJsonLd, buildProfileMetadata } from './profileSeo';
 
@@ -29,6 +30,8 @@ export async function generateMetadata({
   const username = cleanUsername(params.username);
   const profile = await loadPublicProfile(username);
   if (profile === null) {
+    const legacyPath = await legacyPublicArticlePath(username);
+    if (legacyPath) permanentRedirect(legacyPath);
     return {
       title: { absolute: `@${username} | Monkeys` },
       description: `View @${username} on Monkeys.`,
@@ -62,7 +65,11 @@ export default async function ProfilePageLayout({
 
   const username = cleanUsername(params.username);
   const profile = await loadPublicProfile(username);
-  if (profile === null) notFound();
+  if (profile === null) {
+    const legacyPath = await legacyPublicArticlePath(username);
+    if (legacyPath) permanentRedirect(legacyPath);
+    notFound();
+  }
   const jsonLd = profile ? buildProfileJsonLd(profile) : null;
   const queryClient = getQueryClient();
   if (profile) {

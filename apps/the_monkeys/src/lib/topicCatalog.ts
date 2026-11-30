@@ -90,7 +90,34 @@ async function requestTopicCatalog(): Promise<GetAllCategoriesAPIResponse> {
       `Topic catalog request failed with status ${response.status}`
     );
   }
-  return normalizeCategoryCatalog(await response.json());
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch {
+    throw new Error('Invalid topic catalog response');
+  }
+  const category =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as { category?: unknown }).category
+      : null;
+  if (
+    !category ||
+    typeof category !== 'object' ||
+    Array.isArray(category) ||
+    Object.values(category).some(
+      (row) =>
+        !row ||
+        typeof row !== 'object' ||
+        Array.isArray(row) ||
+        !Array.isArray((row as { Topics?: unknown }).Topics) ||
+        (row as { Topics: unknown[] }).Topics.some(
+          (label) => typeof label !== 'string' || !label.trim()
+        )
+    )
+  ) {
+    throw new Error('Invalid topic catalog response');
+  }
+  return normalizeCategoryCatalog(value);
 }
 
 export async function fetchTopicCatalog(): Promise<GetAllCategoriesAPIResponse> {
@@ -105,13 +132,16 @@ export function fetchTopicCatalogStrict(): Promise<GetAllCategoriesAPIResponse> 
   return requestTopicCatalog();
 }
 
-export function buildTopicCatalogJsonLd(catalog: GetAllCategoriesAPIResponse) {
+export function buildTopicCatalogJsonLd(
+  catalog: GetAllCategoriesAPIResponse,
+  path = '/topics/explore'
+) {
   const topics = Array.from(
     new Set(
       Object.values(catalog.category).flatMap((category) => category.Topics)
     )
   ).slice(0, 100);
-  const url = absoluteUrl('/topics/explore');
+  const url = absoluteUrl(path);
 
   return {
     '@context': 'https://schema.org',

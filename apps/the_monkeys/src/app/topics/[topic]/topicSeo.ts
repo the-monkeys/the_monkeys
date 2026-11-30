@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { canonicalPostTitleSlug } from '@/lib/postUrl';
 import { isPublicContentSafe } from '@/lib/publicContentSafety';
+import { publicTopicIndex } from '@/lib/publicTopics';
 import {
   LEGAL_PUBLISHER_ID,
   MONKEYS_WEBSITE_ID,
@@ -15,12 +16,13 @@ import { topicToSlug } from '@/utils/topicUtils';
 
 export function findCatalogTopic(
   slug: string,
-  catalog: GetAllCategoriesAPIResponse
+  catalog: GetAllCategoriesAPIResponse,
+  posts: MetaBlog[] = []
 ): string | null {
   const topics = Object.values(catalog.category).flatMap(
     (category) => category.Topics
   );
-  return topics.find((topic) => topicToSlug(topic) === slug) || null;
+  return publicTopicIndex(topics, posts).get(slug)?.name ?? null;
 }
 
 export function relatedTopicLinks(
@@ -51,7 +53,8 @@ export function relatedTopicLinks(
 export function buildTopicMetadata(
   topic: string,
   slug: string,
-  posts: MetaBlog[]
+  posts: MetaBlog[],
+  path = `/topics/${slug}`
 ): Metadata {
   posts = posts.filter(isPublicContentSafe);
   const countText = posts.length
@@ -60,7 +63,7 @@ export function buildTopicMetadata(
   const metadata = pageMetadata({
     title: `${topic} Posts and Community | Monkeys`,
     description: `${countText} on Monkeys. Discover ideas, authors, and related communities.`,
-    path: `/topics/${slug}`,
+    path,
     keywords: [topic, `${topic} posts`, `${topic} community`],
   });
   return posts.length ? metadata : { ...metadata, robots: noIndexFollowRobots };
@@ -69,10 +72,11 @@ export function buildTopicMetadata(
 export function buildTopicJsonLd(
   topic: string,
   slug: string,
-  posts: MetaBlog[]
+  posts: MetaBlog[],
+  path = `/topics/${slug}`
 ) {
   posts = posts.filter(isPublicContentSafe);
-  const url = absoluteUrl(`/topics/${slug}`);
+  const url = absoluteUrl(path);
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',

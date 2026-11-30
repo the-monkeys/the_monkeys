@@ -33,7 +33,10 @@ const blog: Blog = {
 const mockedCookies = vi.mocked(cookies);
 
 describe('public post SEO loaders', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockedCookies.mockReturnValue({ get: vi.fn(() => undefined) } as never);
+  });
 
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -49,7 +52,11 @@ describe('public post SEO loaders', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
-      await expect(loader('id')).resolves.toBeUndefined();
+      if (_ === 'post') {
+        await expect(loader('id')).rejects.toThrow('temporarily unavailable');
+      } else {
+        await expect(loader('id')).resolves.toBeUndefined();
+      }
 
       fetchMock.mockResolvedValueOnce({ ok: false, status: 404 });
       await expect(loader('missing')).resolves.toBeNull();
@@ -72,6 +79,7 @@ describe('public post SEO loaders', () => {
       'https://api.example.test/v2/blog/123',
       {
         cache: 'no-store',
+        signal: expect.any(AbortSignal),
         headers: {
           Authorization: 'Bearer member-token',
           'Content-Type': 'application/json',
@@ -97,6 +105,7 @@ describe('public post SEO loaders', () => {
       'https://api.example.test/v2/blog/anonymous',
       {
         cache: 'no-store',
+        signal: expect.any(AbortSignal),
         headers: { 'Content-Type': 'application/json' },
       }
     );
@@ -113,6 +122,98 @@ describe('public post SEO loaders', () => {
     await expect(loadBlogForViewer('hidden')).resolves.toBeNull();
 
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
-    await expect(loadBlogForViewer('failed')).resolves.toBeUndefined();
+    await expect(loadBlogForViewer('failed')).rejects.toThrow(
+      'temporarily unavailable'
+    );
+  });
+});
+
+describe('article source failure classification', () => {
+  beforeEach(() => {
+    mockedCookies.mockReturnValue({ get: vi.fn(() => undefined) } as never);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['anonymous', loadPublicBlogForSeo],
+    ['viewer', loadBlogForViewer],
+  ] as const)(
+    'makes service failures retryable for %s reads',
+    async (_, loader) => {
+      for (const status of [429, 500, 502, 503, 504]) {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn().mockResolvedValue(new Response('', { status }))
+        );
+        await expect(loader('123')).rejects.toThrow('temporarily unavailable');
+      }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockRejectedValue(new Error('private network details'))
+      );
+      await expect(loader('123')).rejects.toThrow('temporarily unavailable');
+    }
+  );
+
+  it.each([
+    ['anonymous', loadPublicBlogForSeo],
+    ['viewer', loadBlogForViewer],
+  ] as const)(
+    'rejects malformed or wrong-identity %s data instead of a successful empty page',
+    async (_, loader) => {
+      for (const body of [
+        '{',
+        'null',
+        '{}',
+        JSON.stringify({ ...blog, blog_id: 'other' }),
+        JSON.stringify({ ...blog, blog: { blocks: {} } }),
+      ]) {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn().mockResolvedValue(new Response(body, { status: 200 }))
+        );
+        await expect(loader('123')).rejects.toThrow('temporarily unavailable');
+      }
+    }
+  );
+
+  it.each([401, 403])(
+    'preserves the client authentication refresh path for HTTP %i',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response('', { status }))
+      );
+      await expect(loadBlogForViewer('123')).resolves.toBeUndefined();
+      await expect(loadPublicBlogForSeo('123')).resolves.toBeUndefined();
+    }
+  );
+
+  it('retains unavailable placeholders without making their private body public', async () => {
+    const protectedPost = { ...blog, content_unavailable: true, is_nsfw: true };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(protectedPost)))
+    );
+    await expect(loadPublicBlogForSeo('123')).resolves.toEqual(protectedPost);
+  });
+
+  it('retains authorized members-only viewer reads without using anonymous data', async () => {
+    mockedCookies.mockReturnValue({
+      get: vi.fn(() => ({ value: 'member-token' })),
+    } as never);
+    const memberPost = { ...blog, audience: 'group_only' };
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(async (_, options) =>
+          options.headers.Authorization === 'Bearer member-token'
+            ? new Response(JSON.stringify(memberPost))
+            : new Response('', { status: 404 })
+        )
+    );
+    await expect(loadBlogForViewer('123')).resolves.toEqual(memberPost);
+    await expect(loadPublicBlogForSeo('123')).resolves.toBeNull();
   });
 });
