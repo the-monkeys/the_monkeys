@@ -41,8 +41,10 @@ Backend PR: https://github.com/the-monkeys/monkeys_brain/pull/453
 Deploy its matching discussions/groups/blog services and gateway before this
 frontend. Production follows the existing GitHub Actions image build after merge,
 then service-scoped Docker Compose pulls/restarts using the production .env.
-The frontend Compose service is app. PostgreSQL, Elasticsearch, MinIO and their
-volumes remain in place. Topics/categories are still PostgreSQL records.
+The frontend Compose service is app. Production PostgreSQL runs directly on the
+server, outside Docker; retain its existing connection and data directory. Keep
+the existing Elasticsearch/MinIO deployments and data unchanged. Topics/categories
+are still PostgreSQL records.
 
 Model activation remains optional and separate; keep TOPIC_SEMANTICS_ENABLED=false
 until the production pinned embedding endpoint and reviewed definitions are ready.
