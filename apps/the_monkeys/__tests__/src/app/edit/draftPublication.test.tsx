@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   editorMounts: 0,
   wsUrl: 'ws://unused.invalid' as string | undefined,
   getWsToken: vi.fn(),
+  waitForDraft: vi.fn(),
+  flushEditor: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => state.search,
@@ -31,10 +33,18 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/dynamic', () => ({
   default: () => {
-    return function EditorHarness({ data, onChange }: any) {
+    return function EditorHarness({
+      data,
+      onChange,
+      onFlushHandleChange,
+    }: any) {
       useEffect(() => {
         state.editorMounts++;
       }, []);
+      useEffect(() => {
+        onFlushHandleChange?.(() => state.flushEditor(data));
+        return () => onFlushHandleChange?.(null);
+      }, [data, onFlushHandleChange]);
       return (
         <button
           onClick={() =>
@@ -100,6 +110,7 @@ vi.mock('@/services/blog/blogApi', () => ({
   publishBlog: (...args: any[]) => state.publish(...args),
   scheduleBlog: (...args: any[]) => state.schedule(...args),
   getPublishedBlog: async () => ({}),
+  waitForDraftPublication: (...args: any[]) => state.waitForDraft(...args),
 }));
 vi.mock('@/components/blog/getBlogContent', () => ({
   isDocumentTitleBlock: () => true,
@@ -145,6 +156,7 @@ vi.mock('@/components/blog/actions/PublishBlogDrawer', () => ({
 class DraftSocket {
   static OPEN = 1;
   static instances: DraftSocket[] = [];
+  static autoAck = true;
   readyState = 1;
   onopen?: () => void;
   onmessage?: (event: any) => void;
@@ -156,6 +168,11 @@ class DraftSocket {
   }
   send(value: string) {
     this.messages.push(JSON.parse(value));
+    if (DraftSocket.autoAck) {
+      queueMicrotask(() =>
+        this.onmessage?.({ data: JSON.stringify({ type: 'success' }) })
+      );
+    }
   }
   close() {}
 }
@@ -203,6 +220,9 @@ describe('group draft publication', () => {
     state.publish.mockReset().mockResolvedValue({});
     state.schedule.mockReset().mockResolvedValue({});
     DraftSocket.instances = [];
+    DraftSocket.autoAck = true;
+    state.waitForDraft.mockReset().mockResolvedValue({});
+    state.flushEditor.mockReset().mockImplementation(async (data) => data);
     state.editorMounts = 0;
     state.wsUrl = 'ws://unused.invalid';
     state.getWsToken.mockReset().mockResolvedValue({ data: { token: 'test' } });
@@ -213,6 +233,190 @@ describe('group draft publication', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it.each(['Submit post', 'Submit schedule'])(
+    'waits for the latest save and draft access before %s',
+    async (action) => {
+      DraftSocket.autoAck = false;
+      state.draft = {
+        blog: { blog: content, tags: [], audience: 'public' },
+        isLoading: false,
+        isError: false,
+      };
+      let ready!: () => void;
+      state.waitForDraft.mockReturnValue(
+        new Promise<void>((resolve) => {
+          ready = resolve;
+        })
+      );
+      mount();
+      const socket = await openSocket();
+      const previousWrites = socket.messages.length;
+      fireEvent.click(screen.getByText(action));
+      const submit = action === 'Submit post' ? state.publish : state.schedule;
+      expect(submit).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(socket.messages.length).toBe(previousWrites + 1)
+      );
+      expect(socket.messages).toHaveLength(previousWrites + 1);
+      act(() => socket.onmessage?.({ data: JSON.stringify({ type: 'pong' }) }));
+      for (let i = 0; i < previousWrites; i++) {
+        act(() =>
+          socket.onmessage?.({ data: JSON.stringify({ type: 'success' }) })
+        );
+      }
+      expect(submit).not.toHaveBeenCalled();
+      expect(state.waitForDraft).not.toHaveBeenCalled();
+      await act(async () =>
+        socket.onmessage?.({ data: JSON.stringify({ type: 'success' }) })
+      );
+      expect(state.waitForDraft).toHaveBeenCalledWith('draft1');
+      expect(submit).not.toHaveBeenCalled();
+      await act(async () => ready());
+      expect(submit).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each(['Submit post', 'Submit schedule'])(
+    'does not %s while offline',
+    async (action) => {
+      state.draft = {
+        blog: { blog: content, tags: [], audience: 'public' },
+        isLoading: false,
+        isError: false,
+      };
+      mount();
+      await waitFor(() =>
+        expect(DraftSocket.instances.length).toBeGreaterThan(0)
+      );
+      DraftSocket.instances.at(-1)!.readyState = 3;
+      fireEvent.click(screen.getByText(action));
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({ variant: 'destructive' })
+        )
+      );
+      expect(state.publish).not.toHaveBeenCalled();
+      expect(state.schedule).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['disconnect', 'save error', 'access failure'])(
+    'preserves the draft without publishing after a %s',
+    async (failure) => {
+      DraftSocket.autoAck = false;
+      state.draft = {
+        blog: { blog: content, tags: [], audience: 'public' },
+        isLoading: false,
+        isError: false,
+      };
+      if (failure === 'access failure')
+        state.waitForDraft.mockRejectedValue(new Error('Access unavailable'));
+      mount();
+      const socket = await openSocket();
+      fireEvent.click(screen.getByText('Submit post'));
+      fireEvent.click(screen.getByText('Submit post'));
+      await waitFor(() => expect(state.flushEditor).toHaveBeenCalledOnce());
+      await act(async () => {});
+      if (failure === 'disconnect')
+        act(() => socket.onclose?.({ code: 1006, reason: '' }));
+      else if (failure === 'save error')
+        act(() =>
+          socket.onmessage?.({
+            data: JSON.stringify({ type: 'error', message: 'Save failed' }),
+          })
+        );
+      else {
+        for (const _ of socket.messages)
+          act(() =>
+            socket.onmessage?.({ data: JSON.stringify({ type: 'success' }) })
+          );
+      }
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Error Publishing Blog' })
+        )
+      );
+      expect(state.publish).not.toHaveBeenCalled();
+      expect(state.schedule).not.toHaveBeenCalled();
+      expect(socket.messages.at(-1).blog.blocks).toHaveLength(
+        content.blocks.length
+      );
+    }
+  );
+
+  it('captures debounced text and freezes later edits and reconnect writes until publication completes', async () => {
+    state.draft = {
+      blog: { blog: content, tags: [], audience: 'public' },
+      isLoading: false,
+      isError: false,
+    };
+    const latest = {
+      ...content,
+      blocks: [
+        ...content.blocks,
+        { type: 'paragraph', data: { text: 'Just typed before publishing' } },
+      ],
+    };
+    state.flushEditor.mockResolvedValue(latest);
+    let ready!: () => void;
+    state.waitForDraft.mockReturnValue(
+      new Promise<void>((resolve) => {
+        ready = resolve;
+      })
+    );
+    mount();
+    const socket = await openSocket();
+    fireEvent.click(screen.getByText('Submit post'));
+    await waitFor(() => expect(state.waitForDraft).toHaveBeenCalled());
+    expect(socket.messages.at(-1).blog.blocks.at(-1).data.text).toBe(
+      'Just typed before publishing'
+    );
+    const writes = socket.messages.length;
+    fireEvent.click(screen.getByText('Edit content'));
+    act(() => socket.onopen?.());
+    expect(socket.messages).toHaveLength(writes);
+    expect(state.publish).not.toHaveBeenCalled();
+    await act(async () => ready());
+    expect(state.publish).toHaveBeenCalledOnce();
+  });
+
+  it('reconnects after a failed publication when its reconnect timer expired during readiness', async () => {
+    state.draft = {
+      blog: { blog: content, tags: [], audience: 'public' },
+      isLoading: false,
+      isError: false,
+    };
+    let failReadiness!: (error: Error) => void;
+    state.waitForDraft.mockReturnValue(
+      new Promise<void>((_, reject) => {
+        failReadiness = reject;
+      })
+    );
+    mount();
+    const first = await openSocket();
+    fireEvent.click(screen.getByText('Submit post'));
+    await waitFor(() => expect(state.waitForDraft).toHaveBeenCalled());
+    vi.useFakeTimers();
+    try {
+      first.readyState = 3;
+      act(() => first.onclose?.({ code: 1006, reason: '' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(DraftSocket.instances).toHaveLength(1);
+      await act(async () => failReadiness(new Error('Readiness unavailable')));
+      expect(DraftSocket.instances).toHaveLength(2);
+      const restored = DraftSocket.instances.at(-1)!;
+      act(() => restored.onopen?.());
+      expect(restored.messages.at(-1).blog.blocks).toHaveLength(
+        content.blocks.length
+      );
+      expect(state.publish).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(['ws', 'wss'])(
@@ -641,6 +845,7 @@ describe('group draft publication', () => {
       };
       mount(qc);
       await openSocket();
+      qc.setQueryData(key, { blogs: [] });
       expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
       fireEvent.click(screen.getByText(action));
       await waitFor(() =>
@@ -653,6 +858,7 @@ describe('group draft publication', () => {
   );
 
   it('refreshes homepage eligibility after confirmed content/scope saves, but not sends or error messages', async () => {
+    DraftSocket.autoAck = false;
     const qc = new QueryClient();
     const key = homepageBlogQuery().queryKey;
     qc.setQueryData(key, { blogs: [] });
@@ -676,7 +882,7 @@ describe('group draft publication', () => {
       })
     );
     expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
-    act(() => socket.onmessage?.({ data: JSON.stringify({ type: 'error' }) }));
+    act(() => socket.onmessage?.({ data: JSON.stringify({ type: 'pong' }) }));
     expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
     act(() =>
       socket.onmessage?.({ data: JSON.stringify({ type: 'success' }) })
