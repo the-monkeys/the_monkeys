@@ -43,3 +43,9 @@ Production registered users (current/previous/increment), active/returning users
 ## Explicit operating bounds
 
 A discussion-export request stops with an error if moderation/services fail, its 30-second deadline expires or more than 10,000 candidates must be scanned. It never reports a partial scan as complete or emits a restricted continuation ID. The current sitemap capacity is 50,000 approved discussion IDs; beyond that, a separate sitemap-sharding change is required. Existing category creation, multiword topics and author publishing remain unchanged.
+
+## Local editor setup verified in the fresh smoke test
+
+Keep existing frontend signing configuration compatible with the backend JWT signer: the current `/api/v1/auth/ws-token` route verifies the login cookie using `NEXTAUTH_SECRET`. Do not rotate signing keys for this release or copy local keys into production. Configure the WebSocket bases to the actual gateway route families: the V2 editor uses `/api/v2/blog/draft/:id`, so its base ends at `/api/v2`, not `/api/v1/v2`. Local API/WSS origins were tested at 127.0.0.1:8081; retain the correct protected production origins in deployment. These are existing configuration requirements, not new credentials introduced by the discovery extension.
+
+Public taxonomy reads now fetch the current category registry on each server render so newly published multiword topics are not hidden behind an hour-old response. PostgreSQL remains the taxonomy source; this change neither rewrites topics nor changes creation during publishing. The normal new-topic consumer still assigns General. Only populated topics appear in the public directory.
