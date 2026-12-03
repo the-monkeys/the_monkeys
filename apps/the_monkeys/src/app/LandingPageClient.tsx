@@ -191,6 +191,7 @@ const LandingPageClient = () => {
         {!postQuery.isLoading && !postQuery.isError ? (
           <LandingMorePosts
             posts={[...postSlots.latest, ...postSlots.community]}
+            isAuthenticated={auth.isSuccess}
           />
         ) : null}
       </div>

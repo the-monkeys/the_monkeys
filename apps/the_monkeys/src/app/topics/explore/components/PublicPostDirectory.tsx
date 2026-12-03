@@ -12,8 +12,10 @@ import { Button } from '@the-monkeys/ui/atoms/button';
 
 export function PublicPostDirectory({
   directory,
+  pagePath = '/topics/explore',
 }: {
   directory: PublicPostDirectoryPage;
+  pagePath?: string;
 }) {
   const links = directory.posts.map((post) => ({
     post,
@@ -86,7 +88,7 @@ export function PublicPostDirectory({
             >
               <Link
                 prefetch={false}
-                href={publicPostPagePath(directory.page - 1)}
+                href={publicPostPagePath(directory.page - 1, pagePath)}
               >
                 Previous
               </Link>
@@ -111,7 +113,7 @@ export function PublicPostDirectory({
               >
                 <Link
                   prefetch={false}
-                  href={publicPostPagePath(number)}
+                  href={publicPostPagePath(number, pagePath)}
                   aria-label={`Public posts page ${number}`}
                 >
                   {number}
@@ -128,7 +130,7 @@ export function PublicPostDirectory({
             >
               <Link
                 prefetch={false}
-                href={publicPostPagePath(directory.page + 1)}
+                href={publicPostPagePath(directory.page + 1, pagePath)}
               >
                 Next
               </Link>

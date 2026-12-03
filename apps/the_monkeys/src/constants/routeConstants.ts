@@ -10,6 +10,7 @@ export const DRAFT_ROUTE = '/library?source=drafts';
 export const SCHEDULE_ROUTE = '/library?source=scheudle';
 export const BOOKMARK_ROUTE = '/library?source=bookmarks';
 export const BLOG_ROUTE = '/blog';
+export const PUBLIC_POSTS_ROUTE = '/posts';
 export const SNAPSHOT_ROUTE = '/snapshot';
 export const EXPLORE_TOPICS_ROUTE = '/topics/explore';
 export const TOPIC_ROUTE = '/topics';
