@@ -24,9 +24,25 @@ import {
 
 type Props = {
   params: { topic: string };
-  searchParams?: { view?: string | string[]; sense?: string | string[] };
+  searchParams?: {
+    view?: string | string[];
+    sense?: string | string[];
+    cursor?: string | string[];
+  };
 };
 
+function topicPath(
+  topic: string,
+  category: boolean,
+  sense?: unknown,
+  cursor?: unknown
+) {
+  const query = new URLSearchParams();
+  if (category) query.set('view', 'category');
+  else if (typeof sense === 'string') query.set('sense', sense);
+  if (typeof cursor === 'string') query.set('cursor', cursor);
+  return '/topics/' + topic + (query.size ? '?' + query : '');
+}
 export async function generateMetadata({
   params,
   searchParams,
@@ -34,18 +50,17 @@ export async function generateMetadata({
   if (searchParams?.sense !== undefined && Array.isArray(searchParams.view))
     notFound();
   const categoryView = searchParams?.view === 'category';
-  const path =
-    '/topics/' +
-    params.topic +
-    (categoryView
-      ? '?view=category'
-      : typeof searchParams?.sense === 'string'
-        ? '?sense=' + encodeURIComponent(searchParams.sense)
-        : '');
+  const path = topicPath(
+    params.topic,
+    categoryView,
+    searchParams?.sense,
+    searchParams?.cursor
+  );
   const topicData = await fetchTopicPage(
     params.topic,
     categoryView,
-    searchParams?.sense
+    searchParams?.sense,
+    searchParams?.cursor
   );
   const { topic } = topicData;
   if (!topic) {
@@ -66,18 +81,17 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
   if (searchParams?.sense !== undefined && Array.isArray(searchParams.view))
     notFound();
   const categoryView = searchParams?.view === 'category';
-  const path =
-    '/topics/' +
-    params.topic +
-    (categoryView
-      ? '?view=category'
-      : typeof searchParams?.sense === 'string'
-        ? '?sense=' + encodeURIComponent(searchParams.sense)
-        : '');
+  const path = topicPath(
+    params.topic,
+    categoryView,
+    searchParams?.sense,
+    searchParams?.cursor
+  );
   const topicData = await fetchTopicPage(
     params.topic,
     categoryView,
-    searchParams?.sense
+    searchParams?.sense,
+    searchParams?.cursor
   );
   const { topic, catalog } = topicData;
   if (!topic) notFound();
@@ -127,6 +141,9 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
           {blogCount > 0 && (
             <p className='text-center opacity-80 mt-2'>
               {blogCount} post{blogCount !== 1 ? 's' : ''} found
+              {topicData.nextCursor || searchParams?.cursor
+                ? ' on this page'
+                : ''}
             </p>
           )}
         </PageHeader>
@@ -183,6 +200,41 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
           </nav>
         )}
 
+        {(topicData.nextCursor || searchParams?.cursor) && (
+          <nav
+            className='mx-auto mb-6 flex max-w-4xl flex-wrap justify-between gap-3'
+            aria-label='Article pagination'
+          >
+            {searchParams?.cursor && (
+              <Button variant='outline' asChild>
+                <Link
+                  href={topicPath(
+                    params.topic,
+                    categoryView,
+                    searchParams?.sense
+                  )}
+                >
+                  First page
+                </Link>
+              </Button>
+            )}
+            {topicData.nextCursor && (
+              <Button variant='outline' className='ml-auto' asChild>
+                <Link
+                  rel='next'
+                  href={topicPath(
+                    params.topic,
+                    categoryView,
+                    searchParams?.sense,
+                    topicData.nextCursor
+                  )}
+                >
+                  Next page
+                </Link>
+              </Button>
+            )}
+          </nav>
+        )}
         <div className='mx-auto max-w-4xl'>
           {blogCount > 0 ? (
             <>
@@ -216,7 +268,11 @@ export default async function TopicBlogsPage({ params, searchParams }: Props) {
               aria-labelledby='empty-topic-heading'
             >
               <h2 id='empty-topic-heading' className='font-newsreader text-2xl'>
-                No public posts about {topic} yet
+                {searchParams?.cursor || topicData.nextCursor ? (
+                  'No public posts on this page'
+                ) : (
+                  <>No public posts about {topic} yet</>
+                )}
               </h2>
               <p className='mt-2 max-w-2xl text-foreground/70'>
                 Follow this topic to keep it in your interests. You can explore
