@@ -15,10 +15,11 @@ import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import {
   BLOG_ROUTE,
   EVENTS_ROUTE,
-  FEED_ROUTE,
   GROUPS_ROUTE,
+  PUBLIC_POSTS_ROUTE,
   TOPIC_ROUTE,
 } from '@/constants/routeConstants';
+import { loginHref } from '@/lib/authRedirect';
 import { getRelativeTime } from '@/lib/utils';
 import { MetaBlog } from '@/services/blog/blogTypes';
 import { fromMetaBlog } from '@/utils/blogCardAdapters';
@@ -222,16 +223,30 @@ function DeferredPostMeta({
   );
 }
 
-const discoveryLinks = [
-  { label: 'Explore all posts', href: FEED_ROUTE, icon: 'RiNewspaper' },
-  { label: 'Browse events', href: EVENTS_ROUTE, icon: 'RiCalendar' },
-  { label: 'Discover groups', href: GROUPS_ROUTE, icon: 'RiGroup' },
-] as const;
+const discoveryLinks = (postsHref: string) =>
+  [
+    {
+      label: 'Explore all posts',
+      href: postsHref,
+      icon: 'RiNewspaper',
+    },
+    { label: 'Browse events', href: EVENTS_ROUTE, icon: 'RiCalendar' },
+    { label: 'Discover groups', href: GROUPS_ROUTE, icon: 'RiGroup' },
+  ] as const;
 
-export function LandingMorePosts({ posts }: { posts: MetaBlog[] }) {
+export function LandingMorePosts({
+  posts,
+  isAuthenticated = false,
+}: {
+  posts: MetaBlog[];
+  isAuthenticated?: boolean;
+}) {
   const visiblePosts = posts.slice(0, 6);
   const prominentPosts = visiblePosts.slice(0, 2);
   const compactPosts = visiblePosts.slice(2);
+  const postsHref = isAuthenticated
+    ? PUBLIC_POSTS_ROUTE
+    : loginHref(PUBLIC_POSTS_ROUTE);
 
   if (!visiblePosts.length) return null;
 
@@ -253,7 +268,7 @@ export function LandingMorePosts({ posts }: { posts: MetaBlog[] }) {
           </h2>
         </div>
         <Link
-          href={FEED_ROUTE}
+          href={postsHref}
           className={`hidden min-h-11 items-center gap-2 font-inter text-sm font-semibold text-brand-orange hover:opacity-80 sm:inline-flex ${focusRing}`}
         >
           View all posts
@@ -281,7 +296,7 @@ export function LandingMorePosts({ posts }: { posts: MetaBlog[] }) {
         aria-label='Continue exploring'
         className='mt-5 grid overflow-hidden rounded-xl border border-border-light/70 bg-background-light dark:border-border-dark/40 dark:bg-background-dark sm:grid-cols-3'
       >
-        {discoveryLinks.map((item, index) => (
+        {discoveryLinks(postsHref).map((item, index) => (
           <Link
             key={item.href}
             href={item.href}

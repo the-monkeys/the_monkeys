@@ -10,12 +10,19 @@ export function publicPostPageNumber(value: unknown): number | null {
     : null;
 }
 
-export function publicPostPagePath(page: number): string {
-  return page === 1 ? '/topics/explore' : `/topics/explore?postsPage=${page}`;
+export function publicPostPagePath(
+  page: number,
+  basePath = '/topics/explore'
+): string {
+  return page === 1 ? basePath : `${basePath}?postsPage=${page}`;
 }
 
 /** No membership, tags or account are required for a public article's path. */
-export function publicPostDirectory(posts: MetaBlog[], page: number) {
+export function publicPostDirectory(
+  posts: MetaBlog[],
+  page: number,
+  basePath = '/topics/explore'
+) {
   const seen = new Set<string>();
   const eligible = normalizePublicPosts({ blogs: posts }).filter((post) => {
     if (seen.has(post.blog_id)) return false;
@@ -44,7 +51,7 @@ export function publicPostDirectory(posts: MetaBlog[], page: number) {
     total: eligible.length,
     start,
     posts: eligible.slice(start, start + PUBLIC_POSTS_PER_PAGE),
-    path: publicPostPagePath(page),
+    path: publicPostPagePath(page, basePath),
     numbers,
   };
 }

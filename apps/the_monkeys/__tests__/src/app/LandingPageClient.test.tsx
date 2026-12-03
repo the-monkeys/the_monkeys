@@ -357,7 +357,7 @@ describe('LandingPageClient', () => {
       within(morePosts)
         .getByRole('link', { name: 'Explore all posts' })
         .getAttribute('href')
-    ).toBe('/feed');
+    ).toBe('/posts');
     expect(
       within(morePosts)
         .getByRole('link', { name: 'Browse events' })
