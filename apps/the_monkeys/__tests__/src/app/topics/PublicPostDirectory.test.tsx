@@ -1,10 +1,13 @@
 import ExploreTopicsPage, { generateMetadata } from '@/app/topics/explore/page';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchPublicTopicPage } from '@/lib/publicTopicPage';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/constants/api', () => ({ LIVE_URL: 'https://monkeys.com.co' }));
-vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPosts: vi.fn() }));
+vi.mock('@/lib/publicTopicPage', async (original) => ({
+  ...(await original<typeof import('@/lib/publicTopicPage')>()),
+  fetchPublicTopicPage: vi.fn(),
+}));
 vi.mock('@/lib/topicCatalog', async (original) => ({
   ...(await original<typeof import('@/lib/topicCatalog')>()),
   fetchTopicCatalog: async () => ({
@@ -22,9 +25,9 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(fetchPublicPosts).mockResolvedValue([
-    { blog_id: 'article1', title: 'Authored article', tags: ['Go'] },
-  ] as never);
+  vi.mocked(fetchPublicTopicPage).mockResolvedValue({
+    posts: [{ blog_id: 'article1', title: 'Authored article', tags: ['Go'] }],
+  } as never);
 });
 
 describe('Topics landing page scope', () => {
@@ -41,12 +44,12 @@ describe('Topics landing page scope', () => {
   });
 
   it('generates the Topics canonical without fetching article metadata', async () => {
-    const metadata = await generateMetadata();
+    const metadata = await generateMetadata({});
     expect(metadata.title).toEqual({ absolute: 'Explore Topics | Monkeys' });
     expect(metadata.alternates?.canonical).toBe(
       'https://monkeys.com.co/topics/explore'
     );
-    expect(fetchPublicPosts).not.toHaveBeenCalled();
+    expect(fetchPublicTopicPage).not.toHaveBeenCalled();
   });
 
   it.each(['1', '2', '0', ['2', '3']])(
@@ -55,12 +58,12 @@ describe('Topics landing page scope', () => {
       await expect(
         ExploreTopicsPage({ searchParams: { postsPage } })
       ).rejects.toThrow('NEXT_REDIRECT:/topics/explore');
-      expect(fetchPublicPosts).not.toHaveBeenCalled();
+      expect(fetchPublicTopicPage).not.toHaveBeenCalled();
     }
   );
 
   it('does not disguise an article-source failure as an empty topic catalogue', async () => {
-    vi.mocked(fetchPublicPosts).mockRejectedValue(
+    vi.mocked(fetchPublicTopicPage).mockRejectedValue(
       new Error('catalogue unavailable')
     );
     await expect(ExploreTopicsPage({ searchParams: {} })).rejects.toThrow(

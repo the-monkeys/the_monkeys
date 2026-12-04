@@ -1,10 +1,10 @@
 import ProfileLayout, { generateMetadata } from '@/app/[username]/layout';
 import { loadPublicProfile } from '@/app/[username]/profileData';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchPublicPostById } from '@/lib/seoCatalog';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@/app/[username]/profileData', () => ({ loadPublicProfile: vi.fn() }));
-vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPosts: vi.fn() }));
+vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPostById: vi.fn() }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -26,7 +26,7 @@ const input = (username: string) => ({ children: null, params: { username } });
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadPublicProfile).mockResolvedValue(null);
-  vi.mocked(fetchPublicPosts).mockResolvedValue([article] as never);
+  vi.mocked(fetchPublicPostById).mockResolvedValue(article as never);
 });
 it('redirects only a currently eligible public article ID to its existing published canonical, in metadata and body', async () => {
   const props = input('old-title-with-nbsp-eligible123');
@@ -36,6 +36,7 @@ it('redirects only a currently eligible public article ID to its existing publis
   await expect(ProfileLayout(props)).rejects.toThrow(
     'REDIRECT_308:/blog/published-original-eligible123'
   );
+  expect(fetchPublicPostById).toHaveBeenCalledWith('eligible123');
 });
 it('preserves a real profile even when its username resembles an eligible article alias', async () => {
   const username = 'old-title-eligible123';
@@ -49,7 +50,7 @@ it('preserves a real profile even when its username resembles an eligible articl
     'https://monkeys.com.co/' + username
   );
   await expect(ProfileLayout(input(username))).resolves.toBeTruthy();
-  expect(fetchPublicPosts).not.toHaveBeenCalled();
+  expect(fetchPublicPostById).not.toHaveBeenCalled();
 });
 it('does not reinterpret a temporarily unavailable profile as an article', async () => {
   vi.mocked(loadPublicProfile).mockResolvedValue(undefined);
@@ -59,7 +60,7 @@ it('does not reinterpret a temporarily unavailable profile as an article', async
   await expect(
     ProfileLayout(input('old-title-eligible123'))
   ).resolves.toBeTruthy();
-  expect(fetchPublicPosts).not.toHaveBeenCalled();
+  expect(fetchPublicPostById).not.toHaveBeenCalled();
 });
 it.each([
   { content_unavailable: true },
@@ -70,9 +71,10 @@ it.each([
   { is_scheduled: true },
   { content_rating: { is_nsfw: true } },
 ])('preserves protected/unpublished article exclusions: %j', async (flags) => {
-  vi.mocked(fetchPublicPosts).mockResolvedValue([
-    { ...article, ...flags },
-  ] as never);
+  vi.mocked(fetchPublicPostById).mockResolvedValue({
+    ...article,
+    ...flags,
+  } as never);
   await expect(ProfileLayout(input('old-title-eligible123'))).rejects.toThrow(
     'NEXT_NOT_FOUND'
   );
@@ -81,7 +83,8 @@ it('keeps missing profiles, unknown article IDs and malformed aliases as not fou
   await expect(ProfileLayout(input('immigration_analyst'))).rejects.toThrow(
     'NEXT_NOT_FOUND'
   );
-  expect(fetchPublicPosts).not.toHaveBeenCalled();
+  expect(fetchPublicPostById).not.toHaveBeenCalled();
+  vi.mocked(fetchPublicPostById).mockResolvedValue(null);
   await expect(ProfileLayout(input('old-title-unknown123'))).rejects.toThrow(
     'NEXT_NOT_FOUND'
   );
@@ -90,7 +93,7 @@ it('keeps missing profiles, unknown article IDs and malformed aliases as not fou
   ).toMatchObject({ index: false });
 });
 it('does not convert an unavailable public catalogue into a permanent missing-article decision', async () => {
-  vi.mocked(fetchPublicPosts).mockRejectedValue(
+  vi.mocked(fetchPublicPostById).mockRejectedValue(
     new Error('catalogue unavailable')
   );
   await expect(

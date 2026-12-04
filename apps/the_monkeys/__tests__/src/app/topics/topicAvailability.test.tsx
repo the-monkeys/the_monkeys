@@ -45,7 +45,7 @@ describe('topic availability', () => {
           JSON.stringify({
             category: { Technology: { Topics: ['Technology'] } },
             blogs: [],
-            topic_page_version: '1',
+            topic_page_version: '2',
           }),
           { status: 200 }
         )

@@ -42,7 +42,7 @@ export const fetchTopicPage = requestCache(
     );
     if (
       cursor !== undefined &&
-      (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{1,2048}$/.test(cursor))
+      (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]{1,4096}$/.test(cursor))
     )
       notFound();
     const knownTopic = publicTopicIndex(labels, []).get(slug)?.name;
@@ -112,7 +112,14 @@ export const fetchTopicPage = requestCache(
       ...(sense ? { sense } : {}),
       ...(nextCursor ? { nextCursor } : {}),
       catalog,
-      topic: topic?.name ?? null,
+      // Sparse pages retain navigation using a validated category name or
+      // the public legacy route text, without adding a follow identity.
+      topic:
+        topic?.name ??
+        (!posts.length && nextCursor
+          ? categoryName ??
+            (!knownTopic && !categoryView ? slug.replace(/-/g, ' ') : null)
+          : null),
       blogs: senseSlug !== undefined ? sense?.posts ?? [] : topic?.posts ?? [],
       followTopic,
     };

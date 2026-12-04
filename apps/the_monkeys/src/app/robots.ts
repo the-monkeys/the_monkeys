@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next';
 
 import { baseUrl } from '@/constants/baseUrl';
+import { fetchPublicCatalogPartitions } from '@/lib/seoCatalog';
 
 const AI_BOTS = [
   'OAI-SearchBot',
@@ -29,7 +30,27 @@ const PRIVATE_PATHS = [
   '/cards/',
 ];
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const extraIndexes: string[] = [];
+  const deadline = Date.now() + 30000;
+  let after: string | undefined;
+  do {
+    if (Date.now() >= deadline)
+      throw new Error('Sitemap manifest discovery timed out');
+    const page = await fetchPublicCatalogPartitions(
+      after,
+      Math.max(1, deadline - Date.now())
+    );
+    if (Date.now() >= deadline)
+      throw new Error('Sitemap manifest discovery timed out');
+    if (after !== undefined) {
+      extraIndexes.push(`${baseUrl}/sitemap.xml?after_partition=${after}`);
+      extraIndexes.push(
+        `${baseUrl}/topics/sitemap.xml?after_partition=${after}`
+      );
+    }
+    after = page.nextPartition;
+  } while (after !== undefined);
   return {
     rules: [
       {
@@ -49,6 +70,7 @@ export default function robots(): MetadataRoute.Robots {
       `${baseUrl}/events/sitemap.xml`,
       `${baseUrl}/groups/sitemap.xml`,
       `${baseUrl}/discussions/sitemap.xml`,
+      ...extraIndexes,
     ],
   };
 }

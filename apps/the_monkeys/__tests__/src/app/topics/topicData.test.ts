@@ -46,7 +46,7 @@ describe('public topic post loading', () => {
               { blog_id: 'blank', title: '   ' },
             ],
             total_blogs: 4,
-            topic_page_version: '1',
+            topic_page_version: '2',
           }),
           { status: 200 }
         )
@@ -65,7 +65,7 @@ describe('public topic post loading', () => {
           JSON.stringify({
             blogs: [],
             total_blogs: 0,
-            topic_page_version: '1',
+            topic_page_version: '2',
           }),
           {
             status: 200,
@@ -84,14 +84,14 @@ describe('public topic post loading', () => {
 
 it('keeps spelling variants from one bounded response without collecting other pages', async () => {
   const fetcher = vi.fn(
-    async (_url: string) =>
+    async (_url: string, _options?: RequestInit) =>
       new Response(
         JSON.stringify({
           blogs: [
             { blog_id: 'a', title: 'A', tags: ['work life balance'] },
             { blog_id: 'b', title: 'B', tags: ['work-life balance'] },
           ],
-          topic_page_version: '1',
+          topic_page_version: '2',
         })
       )
   );
@@ -99,7 +99,7 @@ it('keeps spelling variants from one bounded response without collecting other p
   const result = await fetchTopicPage('work-life-balance');
   expect(result.blogs.map((post) => post.blog_id)).toEqual(['a', 'b']);
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(String(fetcher.mock.calls[0][0])).toContain('limit=24');
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).limit).toBe(24);
   vi.unstubAllGlobals();
 });
 it('does not offer following for a public tag absent from registered topics', async () => {
@@ -116,7 +116,7 @@ it('does not offer following for a public tag absent from registered topics', as
             },
           ],
           total_blogs: 1,
-          topic_page_version: '1',
+          topic_page_version: '2',
         }),
         { status: 200 }
       )
@@ -146,7 +146,7 @@ it('loads the declared broad category through its existing topic URL, without ch
               { blog_id: 'other', title: 'Other', tags: ['Books'] },
             ],
             total_blogs: 3,
-            topic_page_version: '1',
+            topic_page_version: '2',
           }),
           { status: 200 }
         )

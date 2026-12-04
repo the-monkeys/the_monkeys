@@ -1,6 +1,6 @@
 import TopicsExplorerClient from '@/app/topics/explore/TopicsExplorerClient';
 import ExploreTopicsPage from '@/app/topics/explore/page';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchPublicTopicPage } from '@/lib/publicTopicPage';
 import { buildTopicExplorerState } from '@/lib/topicCatalog';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -33,17 +33,19 @@ vi.mock('@/lib/topicCatalog', async (original) => ({
   ...(await original<typeof import('@/lib/topicCatalog')>()),
   fetchTopicCatalog: vi.fn(async () => catalog),
 }));
-vi.mock('@/lib/seoCatalog', () => ({
-  fetchPublicPosts: vi.fn(async () =>
-    Object.values(catalog.category)
+vi.mock('@/lib/publicTopicPage', async (original) => ({
+  ...(await original<typeof import('@/lib/publicTopicPage')>()),
+  fetchPublicTopicPage: vi.fn(async () => ({
+    posts: Object.values(catalog.category)
       .flatMap((value) => value.Topics)
       .map((tag, index) => ({
         blog_id: 'post' + index,
         title: tag,
         tags: [tag],
-      }))
-  ),
+      })),
+  })),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ isSuccess: false }),
 }));
@@ -61,16 +63,18 @@ vi.mock('@/app/topics/explore/components/AddTopicDialog', () => ({
 afterEach(() => {
   cleanup();
   clientCatalog.value = undefined;
-  vi.mocked(fetchPublicPosts).mockReset();
-  vi.mocked(fetchPublicPosts).mockImplementation(
+  vi.mocked(fetchPublicTopicPage).mockReset();
+  vi.mocked(fetchPublicTopicPage).mockImplementation(
     async () =>
-      Object.values(catalog.category)
-        .flatMap((value) => value.Topics)
-        .map((tag, index) => ({
-          blog_id: 'post' + index,
-          title: tag,
-          tags: [tag],
-        })) as never
+      ({
+        posts: Object.values(catalog.category)
+          .flatMap((value) => value.Topics)
+          .map((tag, index) => ({
+            blog_id: 'post' + index,
+            title: tag,
+            tags: [tag],
+          })),
+      }) as never
   );
 });
 
@@ -203,16 +207,18 @@ describe('topic directory crawlable continuation', () => {
 });
 
 it('hides topics without eligible public posts in server HTML and after the full taxonomy hydrates', async () => {
-  vi.mocked(fetchPublicPosts).mockResolvedValue([
-    { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
-    {
-      blog_id: 'hidden',
-      title: 'Hidden',
-      tags: ['AI'],
-      audience: 'group_only',
-    },
-    { blog_id: 'draft', title: 'Draft', tags: ['Art'], is_draft: true },
-  ] as never);
+  vi.mocked(fetchPublicTopicPage).mockResolvedValue({
+    posts: [
+      { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
+      {
+        blog_id: 'hidden',
+        title: 'Hidden',
+        tags: ['AI'],
+        audience: 'group_only',
+      },
+      { blog_id: 'draft', title: 'Draft', tags: ['Art'], is_draft: true },
+    ],
+  } as never);
   const page = await ExploreTopicsPage({ searchParams: {} });
   const html = renderToStaticMarkup(page);
   expect(html).toContain('href="/topics/go"');

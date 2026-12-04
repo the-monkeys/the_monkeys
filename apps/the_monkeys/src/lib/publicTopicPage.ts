@@ -8,22 +8,26 @@ export async function fetchPublicTopicPage(
   tags: string[],
   sense?: string,
   cursor?: string,
-  slug?: string
+  slug?: string,
+  catalog?: true,
+  search?: string
 ): Promise<{ posts: MetaBlog[]; nextCursor?: string; topic?: string }> {
-  const query = new URLSearchParams({ limit: String(TOPIC_PAGE_SIZE) });
-  tags.forEach((tag) => query.append('tag', tag));
-  if (sense) query.set('sense', sense);
-  if (cursor) query.set('cursor', cursor);
-  if (slug) query.set('slug', slug);
-  const useBody = query.toString().length > 4096;
-  if (useBody) query.delete('tag');
   const origin = (API_URL_V2 || 'https://monkeys.com.co/api/v2').replace(
     /\/$/,
     ''
   );
-  const response = await fetch(`${origin}/blog/topic-feed?${query}`, {
+  const response = await fetch(`${origin}/blog/topic-feed`, {
     cache: 'no-store',
-    ...(useBody ? { method: 'POST', body: JSON.stringify({ tags }) } : {}),
+    method: 'POST',
+    body: JSON.stringify({
+      tags,
+      sense,
+      cursor,
+      slug,
+      catalog,
+      search,
+      limit: TOPIC_PAGE_SIZE,
+    }),
     headers: { 'Content-Type': 'application/json' },
   });
   if (response.status === 400 && cursor)
@@ -35,12 +39,12 @@ export async function fetchPublicTopicPage(
   const data = await response.json();
   if (
     !data ||
-    data.topic_page_version !== '1' ||
+    data.topic_page_version !== '2' ||
     !Array.isArray(data.blogs) ||
     data.blogs.length > TOPIC_PAGE_SIZE ||
     (data.next_cursor !== undefined &&
       (typeof data.next_cursor !== 'string' ||
-        !/^[A-Za-z0-9_-]{1,2048}$/.test(data.next_cursor) ||
+        !/^[A-Za-z0-9_-]{1,4096}$/.test(data.next_cursor) ||
         data.next_cursor === cursor))
   ) {
     throw new Error('Public topic pagination is unavailable');

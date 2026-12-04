@@ -11,15 +11,21 @@ import { TopicButton } from './TopicButton';
 export const TopicsList = ({
   topics = [],
   followedTopics = [],
+  followableTopics,
   user,
   category,
+  directoryCursor,
+  directorySearch,
   topicCount,
   initiallyExpanded = false,
 }: {
   topics?: string[];
   followedTopics?: string[];
+  followableTopics?: string[];
   user?: GetPublicUserProfileApiResponse;
   category?: string;
+  directoryCursor?: string;
+  directorySearch?: string;
   topicCount?: number;
   initiallyExpanded?: boolean;
 }) => {
@@ -55,15 +61,16 @@ export const TopicsList = ({
               </Link>
             </div>
 
-            {user && (
-              <TopicButton
-                topic={topic}
-                isFollowed={followedTopics.includes(topic)}
-                loading={loading}
-                onSuccess={handleSuccess}
-                user={user}
-              />
-            )}
+            {user &&
+              (!followableTopics || followableTopics.includes(topic)) && (
+                <TopicButton
+                  topic={topic}
+                  isFollowed={followedTopics.includes(topic)}
+                  loading={loading}
+                  onSuccess={handleSuccess}
+                  user={user}
+                />
+              )}
           </li>
         ))}
       </ul>
@@ -80,10 +87,13 @@ export const TopicsList = ({
             <a
               href={
                 '/topics/explore' +
-                (showAll
-                  ? ''
-                  : '?' +
-                    new URLSearchParams({ expanded: category }).toString()) +
+                (() => {
+                  const query = new URLSearchParams();
+                  if (!showAll) query.set('expanded', category);
+                  if (directoryCursor) query.set('cursor', directoryCursor);
+                  if (directorySearch) query.set('q', directorySearch);
+                  return query.size ? '?' + query : '';
+                })() +
                 '#topic-category-' +
                 encodeURIComponent(category)
               }

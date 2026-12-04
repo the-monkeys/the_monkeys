@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import Icon from '@/components/icon';
 import { Loader } from '@/components/loader';
@@ -18,13 +19,17 @@ import { Input } from '@the-monkeys/ui/atoms/input';
 import { AddTopicForm } from './components/AddTopicDialog';
 import { TopicsList } from './components/TopicsList';
 
-export default function TopicsExplorerClient({
+function TopicsExplorer({
   initialCategories,
   topicCounts = {},
   expandedCategory,
   publicTopicLabels,
   categoryLinks = {},
   authorCategories,
+  directoryCategories,
+  directoryCursor,
+  initialSearch,
+  onSearch,
   topicMeanings = {},
 }: {
   initialCategories: GetAllCategoriesAPIResponse;
@@ -33,13 +38,48 @@ export default function TopicsExplorerClient({
   publicTopicLabels?: string[];
   categoryLinks?: Record<string, string>;
   authorCategories?: GetAllCategoriesAPIResponse;
+  directoryCategories?: GetAllCategoriesAPIResponse;
+  directoryCursor?: string;
+  initialSearch?: string;
+  onSearch?: (search: string) => void;
   topicMeanings?: Record<string, TopicMeaningLink[]>;
 }) {
   const { data: session, isSuccess } = useAuth();
   const { user } = useUser(session?.username);
   const { categories, isLoading } = useGetAllCategories();
   const [selectedLetter, setSelectedLetter] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch ?? '');
+  const searchValue = useRef(search);
+  searchValue.current = search;
+  const requestedSearch = useRef<string>();
+  const issuedSearches = useRef(new Set<string>());
+  useEffect(() => {
+    if (initialSearch === undefined) return;
+    const ownResponse = issuedSearches.current.delete(initialSearch);
+    if (requestedSearch.current === initialSearch)
+      requestedSearch.current = undefined;
+    // A response for an earlier keystroke must not replace newer input.
+    if (ownResponse && searchValue.current.trim() !== initialSearch) return;
+    setSearch(initialSearch);
+    setSelectedLetter('#');
+  }, [initialSearch]);
+  useEffect(() => {
+    if (!onSearch || initialSearch === undefined) return;
+    const value = search.trim();
+    if (
+      Array.from(search).length > 100 ||
+      /[\u0000-\u001f\u007f-\u009f]/.test(search) ||
+      (value === initialSearch && requestedSearch.current === undefined) ||
+      value === requestedSearch.current
+    )
+      return;
+    const timer = setTimeout(() => {
+      requestedSearch.current = value;
+      issuedSearches.current.add(value);
+      onSearch(value);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [search, initialSearch, onSearch]);
   const searchRef = useRef<HTMLInputElement>(null);
   const query = search.trim().toLocaleLowerCase();
   const meaningsByTopic = new Map(Object.entries(topicMeanings));
@@ -47,10 +87,32 @@ export default function TopicsExplorerClient({
     [meaning.topic, meaning.label, meaning.category].some((text) =>
       text.toLocaleLowerCase().includes(query)
     );
-  const sourceCategories =
+  const freshCategories =
     categories?.category ||
     (query ? authorCategories?.category : undefined) ||
     initialCategories.category;
+  // Keep page-local legacy tags and complete search labels when the author
+  // taxonomy hydrates; it need not contain every historical authored tag.
+  const sourceCategories = directoryCategories
+    ? Object.fromEntries(
+        Array.from(
+          new Set([
+            ...Object.keys(freshCategories),
+            ...Object.keys(directoryCategories.category),
+          ])
+        ).map((name) => [
+          name,
+          {
+            Topics: Array.from(
+              new Set([
+                ...(freshCategories[name]?.Topics ?? []),
+                ...(directoryCategories.category[name]?.Topics ?? []),
+              ])
+            ),
+          },
+        ])
+      )
+    : freshCategories;
   // A fresh client taxonomy must not restore empty/private-only topic links.
   const allowed = publicTopicLabels ? new Set(publicTopicLabels) : null;
   const publicCategories = allowed
@@ -61,6 +123,13 @@ export default function TopicsExplorerClient({
         })
       )
     : sourceCategories;
+  const matchingCategoryLabels = new Set(
+    query
+      ? Object.entries(authorCategories?.category ?? sourceCategories)
+          .filter(([name]) => name.toLocaleLowerCase().includes(query))
+          .flatMap(([, value]) => value.Topics)
+      : []
+  );
   const categoryData = Object.fromEntries(
     Object.entries(publicCategories).flatMap(([name, value]) => {
       const Topics =
@@ -69,6 +138,7 @@ export default function TopicsExplorerClient({
           : value.Topics.filter(
               (label) =>
                 label.toLocaleLowerCase().includes(query) ||
+                matchingCategoryLabels.has(label) ||
                 (meaningsByTopic.get(label) ?? []).some(meaningMatches)
             );
       return Topics.length ? [[name, { Topics }]] : [];
@@ -277,9 +347,18 @@ export default function TopicsExplorerClient({
                   key={query}
                   topics={categoryData[category].Topics}
                   category={category}
+                  directoryCursor={directoryCursor}
+                  directorySearch={initialSearch}
                   topicCount={counts[category]}
                   initiallyExpanded={
                     Boolean(query) || expandedCategory === category
+                  }
+                  followableTopics={
+                    authorCategories
+                      ? Object.values(authorCategories.category).flatMap(
+                          (row) => row.Topics
+                        )
+                      : undefined
                   }
                   followedTopics={user?.topics}
                   user={user}
@@ -303,5 +382,30 @@ export default function TopicsExplorerClient({
         )}
       </div>
     </div>
+  );
+}
+
+type ExplorerProps = Omit<Parameters<typeof TopicsExplorer>[0], 'onSearch'>;
+
+function GlobalTopicsExplorer(props: ExplorerProps) {
+  const { replace } = useRouter();
+  const updateSearch = useCallback(
+    (search: string) => {
+      const query = new URLSearchParams();
+      if (search) query.set('q', search);
+      replace('/topics/explore' + (query.size ? '?' + query : ''), {
+        scroll: false,
+      });
+    },
+    [replace]
+  );
+  return <TopicsExplorer {...props} onSearch={updateSearch} />;
+}
+
+export default function TopicsExplorerClient(props: ExplorerProps) {
+  return props.initialSearch === undefined ? (
+    <TopicsExplorer {...props} />
+  ) : (
+    <GlobalTopicsExplorer {...props} />
   );
 }

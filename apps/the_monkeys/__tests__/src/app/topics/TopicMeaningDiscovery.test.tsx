@@ -1,5 +1,5 @@
 import ExploreTopicsPage from '@/app/topics/explore/page';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchPublicTopicPage } from '@/lib/publicTopicPage';
 import { fetchTopicCatalog } from '@/lib/topicCatalog';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,11 @@ vi.mock('@/lib/topicCatalog', async (original) => ({
     },
   })),
 }));
-vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPosts: vi.fn() }));
+vi.mock('@/lib/publicTopicPage', async (original) => ({
+  ...(await original<typeof import('@/lib/publicTopicPage')>()),
+  fetchPublicTopicPage: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ isSuccess: false }),
 }));
@@ -54,12 +58,12 @@ const examples = () => [
   article('uncertain'),
 ];
 async function open(rows: unknown[] = examples()) {
-  vi.mocked(fetchPublicPosts).mockResolvedValue(rows as never);
+  vi.mocked(fetchPublicTopicPage).mockResolvedValue({ posts: rows } as never);
   return render(await ExploreTopicsPage({ searchParams: {} }));
 }
 afterEach(() => {
   cleanup();
-  vi.mocked(fetchPublicPosts).mockReset();
+  vi.mocked(fetchPublicTopicPage).mockReset();
 });
 describe('meaning discovery from the existing topic explorer', () => {
   it('searching model offers populated AI and fashion destinations and keeps the original topic and data', async () => {

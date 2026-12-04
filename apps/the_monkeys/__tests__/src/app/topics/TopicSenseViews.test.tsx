@@ -78,7 +78,7 @@ beforeEach(() => {
           JSON.stringify(
             String(url).includes('/user/category')
               ? catalog
-              : { blogs: raw, total_blogs: raw.length, topic_page_version: '1' }
+              : { blogs: raw, total_blogs: raw.length, topic_page_version: '2' }
           )
         )
     )
