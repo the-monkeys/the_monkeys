@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 
-import { LIVE_URL } from '@/constants/api';
 import { baseUrl } from '@/constants/baseUrl';
 
-export const SITE_URL = (LIVE_URL || baseUrl).replace(/\/$/, '');
+export const SITE_URL = baseUrl;
 export const SITE_NAME = 'Monkeys';
 export const OG_IMAGE = `${SITE_URL}/opengraph-image.png?b7ef6eff2b7766be`;
 export const TWITTER_SITE = '@monkeys_com_co';

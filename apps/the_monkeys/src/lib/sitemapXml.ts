@@ -37,6 +37,7 @@ function xmlResponse(
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'Netlify-Vary': 'query',
     },
   });
 }
@@ -74,7 +75,10 @@ export async function publicSitemapResponse(
     (staticPage !== null && (kind !== 'posts' || staticPage !== '1')) ||
     [partition, after, staticPage].filter((value) => value !== null).length > 1
   )
-    return new Response('Invalid sitemap selector', { status: 400 });
+    return new Response('Invalid sitemap selector', {
+      status: 400,
+      headers: { 'Cache-Control': 'no-store' },
+    });
   try {
     if (staticPage) return sitemapUrlsResponse(buildMainSitemap([]));
     if (partition !== null) {

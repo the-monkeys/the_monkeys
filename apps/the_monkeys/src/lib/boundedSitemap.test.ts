@@ -136,3 +136,60 @@ it('escapes URL query separators and refuses excessive URL sets without truncati
     )
   ).toThrow(/bounds/);
 });
+
+it.each([
+  ['/sitemap.xml', 'posts'],
+  ['/sitemap.xml?static=1', 'posts'],
+  ['/sitemap.xml?partition=10000', 'posts'],
+  ['/sitemap.xml?after_partition=10000', 'posts'],
+  ['/topics/sitemap.xml', 'topics'],
+  ['/topics/sitemap.xml?partition=10000', 'topics'],
+] as const)(
+  'varies the CDN cache by the full query for %s',
+  async (path, kind) => {
+    catalog();
+    const response = await publicSitemapResponse(
+      new Request(`https://monkeys.com.co${path}`),
+      kind
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Netlify-Vary')).toBe('query');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=300');
+  }
+);
+
+it('keeps a cached manifest separate from its static and article leaves', async () => {
+  catalog();
+  const cache = new Map<string, Response>();
+  let vary = '';
+  async function throughCdn(path: string) {
+    const url = new URL(path, 'https://monkeys.com.co');
+    const key = url.pathname + (vary === 'query' ? url.search : '');
+    if (!cache.has(key)) {
+      const response = await publicSitemapResponse(new Request(url), 'posts');
+      vary = response.headers.get('Netlify-Vary') ?? '';
+      cache.set(key, response);
+    }
+    return cache.get(key)!.clone();
+  }
+  expect(await (await throughCdn('/sitemap.xml')).text()).toContain(
+    '<sitemapindex'
+  );
+  expect(await (await throughCdn('/sitemap.xml?static=1')).text()).toContain(
+    '<urlset'
+  );
+  expect(
+    await (await throughCdn('/sitemap.xml?partition=10000')).text()
+  ).toContain('/blog/ai-learning-a');
+});
+
+it('does not cache rejected selectors', async () => {
+  const calls = catalog();
+  const response = await publicSitemapResponse(
+    new Request('https://monkeys.com.co/sitemap.xml?unexpected=1'),
+    'posts'
+  );
+  expect(response.status).toBe(400);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(calls).toHaveLength(0);
+});
