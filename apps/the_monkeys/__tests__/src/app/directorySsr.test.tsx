@@ -294,10 +294,12 @@ describe('crawlable continuation HTML', () => {
     async (kind, metadata) => {
       const second = await metadata({ searchParams: { page: '2' } });
       expect(second.alternates?.canonical).toBe(
-        `http://127.0.0.1:3000/${kind}?page=2`
+        `https://monkeys.com.co/${kind}?page=2`
       );
       const first = await metadata({ searchParams: { page: '1' } });
-      expect(first.alternates?.canonical).toBe(`http://127.0.0.1:3000/${kind}`);
+      expect(first.alternates?.canonical).toBe(
+        `https://monkeys.com.co/${kind}`
+      );
     }
   );
 });
@@ -363,7 +365,7 @@ describe('review: public archive bounds and indexing', () => {
         const result = await metadata({ searchParams });
         expect(result.robots).toMatchObject({ index: true, follow: true });
         expect(result.alternates?.canonical).toBe(
-          `http://127.0.0.1:3000/${kind}${'page' in searchParams ? '?page=2' : ''}`
+          `https://monkeys.com.co/${kind}${'page' in searchParams ? '?page=2' : ''}`
         );
       }
     }

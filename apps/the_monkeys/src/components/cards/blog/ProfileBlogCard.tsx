@@ -131,7 +131,7 @@ export const ProfileBlogCard = ({
 
             <div className='pt-3 w-full flex flex-wrap justify-between items-center gap-2'>
               <div className='min-w-0 flex flex-wrap items-center gap-[6px]'>
-                {blog?.tags.length ? (
+                {blog?.tags?.length ? (
                   <div className='w-fit flex items-center gap-1'>
                     <Link
                       href={`${TOPIC_ROUTE}/${topicToSlug(blog?.tags[0])}`}
