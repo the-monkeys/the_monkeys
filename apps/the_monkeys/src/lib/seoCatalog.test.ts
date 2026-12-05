@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  fetchPublicPosts,
+  fetchPublicCatalogPartition,
+  fetchPublicCatalogPartitions,
+  fetchPublicPostById,
   fetchRecentPublicPosts,
   normalizePublicEvents,
   normalizePublicGroups,
@@ -136,115 +138,6 @@ describe('SEO public catalogs', () => {
     expect(normalizePublicGroups({ groups: null })).toEqual([]);
   });
 
-  it('paginates the public post catalog until the reported total is loaded', async () => {
-    const responses = [
-      {
-        blogs: [{ blog_id: '1', title: 'First' }],
-        total_blogs: 2,
-      },
-      {
-        blogs: [{ blog_id: '2', title: 'Second' }],
-        total_blogs: 2,
-      },
-    ];
-    const fetchMock = vi.fn().mockImplementation(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => responses.shift(),
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const posts = await fetchPublicPosts(1);
-
-    expect(posts.map((post) => post.blog_id)).toEqual(['1', '2']);
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
-      expect.stringContaining('limit=1&offset=0'),
-      expect.stringContaining('limit=1&offset=1'),
-    ]);
-  });
-
-  it('continues after a server-capped page when the total says more posts exist', async () => {
-    const responses = [
-      { blogs: [{ blog_id: '1', title: 'First' }], total_blogs: 2 },
-      { blogs: [{ blog_id: '2', title: 'Second' }], total_blogs: 2 },
-    ];
-    const fetchMock = vi.fn().mockImplementation(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => responses.shift(),
-    }));
-    vi.stubGlobal('fetch', fetchMock);
-    expect((await fetchPublicPosts(500)).map((post) => post.blog_id)).toEqual([
-      '1',
-      '2',
-    ]);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('offset=1');
-  });
-
-  it('rejects overlapping pages instead of declaring a partial catalogue complete', async () => {
-    const pages = [
-      {
-        blogs: [
-          { blog_id: 'a', title: 'A' },
-          { blog_id: 'b', title: 'B' },
-        ],
-        total_blogs: 4,
-      },
-      {
-        blogs: [
-          { blog_id: 'b', title: 'B' },
-          { blog_id: 'c', title: 'C' },
-        ],
-        total_blogs: 4,
-      },
-    ];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        json: async () => pages.shift(),
-      }))
-    );
-    await expect(fetchPublicPosts(2)).rejects.toThrow(/overlap|incomplete/i);
-  });
-
-  it('rejects a repeated catalog page instead of silently claiming complete discovery', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          blogs: [{ blog_id: '1', title: 'Repeated' }],
-          total_blogs: 3,
-        }),
-      })
-    );
-    await expect(fetchPublicPosts(1)).rejects.toThrow(/progress|repeated/i);
-  });
-
-  it.each([[], null])(
-    'rejects a premature empty page (%j) while the API reports remaining posts',
-    async (empty) => {
-      const responses = [
-        { blogs: [{ blog_id: '1', title: 'First' }], total_blogs: 3 },
-        { blogs: empty, total_blogs: 3 },
-      ];
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockImplementation(async () => ({
-          ok: true,
-          status: 200,
-          json: async () => responses.shift(),
-        }))
-      );
-      await expect(fetchPublicPosts(1)).rejects.toThrow(
-        /incomplete|remaining/i
-      );
-    }
-  );
-
   it('excludes explicit drafts, archived, scheduled and unknown private audiences while preserving legacy public posts', () => {
     const blogs = [
       { blog_id: 'legacy', title: 'Legacy' },
@@ -260,114 +153,112 @@ describe('SEO public catalogs', () => {
   });
 });
 
-it('rejects duplicate IDs within one response instead of using raw rows to claim completeness', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        blogs: [
-          { blog_id: 'a', title: 'A' },
-          { blog_id: 'a', title: 'A duplicate' },
-        ],
-        total_blogs: 2,
-      }),
-    })
-  );
-  await expect(fetchPublicPosts()).rejects.toThrow(/duplicate|incomplete/i);
-  vi.unstubAllGlobals();
-});
-it.each([2, 4])(
-  'rejects a changing total during catalogue traversal: %s',
-  async (nextTotal) => {
-    const pages = [
-      { blogs: [{ blog_id: 'a', title: 'A' }], total_blogs: 3 },
-      ...['b', 'c', 'd'].map((id) => ({
-        blogs: [{ blog_id: id, title: id }],
-        total_blogs: nextTotal,
+describe('bounded public catalog', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const serve = (payload: unknown) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => payload });
+    vi.stubGlobal('fetch', fetcher);
+    return fetcher;
+  };
+  it('returns one manifest page and preserves the continuation without fetching every post', async () => {
+    const fetcher = serve({
+      catalog_version: '1',
+      partitions: ['60000', '60001'],
+      next_partition: '60001',
+    });
+    expect(await fetchPublicCatalogPartitions('59999')).toEqual({
+      partitions: ['60000', '60001'],
+      nextPartition: '60001',
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toContain(
+      '/blog/public-catalog?partitions=1&after_partition=59999'
+    );
+  });
+  it('loads only the selected partition and retains explicitly enabled restricted locations', async () => {
+    const restricted = {
+      path: '/blog/restricted-abc',
+      published_time: '2026-01-01T00:00:00Z',
+    };
+    const fetcher = serve({
+      catalog_version: '1',
+      blogs: [
+        { blog_id: 'public', title: 'Public' },
+        { blog_id: 'private', title: 'Private', audience: 'group_only' },
+      ],
+      restrictedPostLocations: [restricted],
+    });
+    const result = await fetchPublicCatalogPartition('100001', true);
+    expect(result.posts.map((post) => post.blog_id)).toEqual(['public']);
+    expect(result.restricted).toEqual([restricted]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toContain(
+      '/blog/public-catalog?partition=100001&include_restricted=1'
+    );
+    expect((await fetchPublicCatalogPartition('100001')).restricted).toEqual(
+      []
+    );
+  });
+  it('resolves a legacy ID through one metadata-only lookup', async () => {
+    const fetcher = serve({
+      catalog_version: '1',
+      blogs: [{ blog_id: 'old123', title: 'Current headline' }],
+    });
+    expect((await fetchPublicPostById('old123'))?.title).toBe(
+      'Current headline'
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toContain(
+      '/blog/public-catalog?blog_id=old123'
+    );
+  });
+  it('treats an explicit empty or protected ID lookup as missing', async () => {
+    serve({ catalog_version: '1', blogs: [] });
+    expect(await fetchPublicPostById('unknown')).toBeNull();
+    serve({
+      catalog_version: '1',
+      blogs: [{ blog_id: 'hidden', title: 'Hidden', is_nsfw: true }],
+    });
+    expect(await fetchPublicPostById('hidden')).toBeNull();
+  });
+  it.each([
+    { catalog_version: '0', partitions: [] },
+    { catalog_version: '1', partitions: ['2', '2'] },
+    { catalog_version: '1', partitions: ['2', '1'] },
+    { catalog_version: '1', partitions: ['01'] },
+    { catalog_version: '1', partitions: ['2'], next_partition: '1' },
+    {
+      catalog_version: '1',
+      partitions: Array.from({ length: 5001 }, (_, i) => String(i)),
+    },
+  ])('rejects invalid or non-progressing manifests', async (payload) => {
+    serve(payload);
+    await expect(fetchPublicCatalogPartitions()).rejects.toThrow(
+      /catalog|partition/i
+    );
+  });
+  it.each([
+    { catalog_version: '1', blogs: 'invalid' },
+    {
+      catalog_version: '1',
+      blogs: Array.from({ length: 501 }, (_, i) => ({
+        blog_id: String(i),
+        title: 'Post',
       })),
-    ];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        json: async () => pages.shift(),
-      }))
+    },
+    {
+      catalog_version: '1',
+      blogs: [
+        { blog_id: 'a', title: 'A' },
+        { blog_id: 'a', title: 'A' },
+      ],
+    },
+  ])('rejects malformed or oversized partition responses', async (payload) => {
+    serve(payload);
+    await expect(fetchPublicCatalogPartition('0')).rejects.toThrow(
+      /catalog|partition/i
     );
-    await expect(fetchPublicPosts(1)).rejects.toThrow(
-      /changed|inconsistent|incomplete/i
-    );
-    vi.unstubAllGlobals();
-  }
-);
-
-it.each([-1, '462', null, 1.5].map((total) => ({ total })))(
-  'rejects present invalid totals instead of silently treating them as omitted: $total',
-  async ({ total }) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          blogs: [{ blog_id: 'a', title: 'A' }],
-          total_blogs: total,
-        }),
-      })
-    );
-    try {
-      await expect(fetchPublicPosts()).rejects.toThrow(/invalid|incomplete/i);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  }
-);
-it.each(
-  [{}, null, { blog_id: null }, { blog_id: 9 }, { blog_id: '   ' }].map(
-    (row) => ({ row })
-  )
-)(
-  'rejects any unidentified raw row before counting it toward completeness: $row',
-  async ({ row }) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          blogs: [{ blog_id: 'a', title: 'A' }, row],
-          total_blogs: 2,
-        }),
-      })
-    );
-    try {
-      await expect(fetchPublicPosts()).rejects.toThrow(/invalid|incomplete/i);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  }
-);
-it('retains genuinely omitted legacy totals and masked entries with valid IDs', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        blogs: [
-          { blog_id: 'a', title: 'A' },
-          { blog_id: 'hidden', title: '', content_unavailable: true },
-        ],
-      }),
-    })
-  );
-  try {
-    expect((await fetchPublicPosts()).map((post) => post.blog_id)).toEqual([
-      'a',
-    ]);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  });
 });

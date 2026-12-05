@@ -24,6 +24,7 @@ export type EditorProps = {
   data: OutputData;
   onChange: (data: OutputData) => void;
   onUndoHandleChange?: (handle: PostUndoHandle | null) => void;
+  onFlushHandleChange?: (flush: (() => Promise<OutputData>) | null) => void;
 };
 
 const Editor: FC<EditorProps> = React.memo(function Editor({
@@ -31,14 +32,20 @@ const Editor: FC<EditorProps> = React.memo(function Editor({
   data,
   onChange,
   onUndoHandleChange,
+  onFlushHandleChange,
 }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<ReturnType<
     typeof createEditorHistorySession
   > | null>(null);
   const localDataRef = useRef(data);
-  const latest = useRef({ data, onChange, onUndoHandleChange });
-  latest.current = { data, onChange, onUndoHandleChange };
+  const latest = useRef({
+    data,
+    onChange,
+    onUndoHandleChange,
+    onFlushHandleChange,
+  });
+  latest.current = { data, onChange, onUndoHandleChange, onFlushHandleChange };
   const [ready, setReady] = useState(false);
   const reportError = (error: unknown) =>
     console.warn('Editor operation failed', error);
@@ -132,6 +139,10 @@ const Editor: FC<EditorProps> = React.memo(function Editor({
           publish,
         });
         sessionRef.current = session;
+        latest.current.onFlushHandleChange?.(async () => {
+          await session!.capture();
+          return localDataRef.current;
+        });
         setReady(true);
         publish(baseline);
       })
@@ -145,6 +156,7 @@ const Editor: FC<EditorProps> = React.memo(function Editor({
       session?.dispose();
       if (sessionRef.current === session) sessionRef.current = null;
       latest.current.onUndoHandleChange?.(null);
+      latest.current.onFlushHandleChange?.(null);
       if (session) {
         editor.destroy();
         dropEditorRoot(editor);

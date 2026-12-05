@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { type ReactNode, isValidElement } from 'react';
 
-import EventsPage from '@/app/events/page';
-import GroupsPage from '@/app/groups/page';
+import EventsPage, {
+  generateMetadata as eventsMetadata,
+} from '@/app/events/page';
+import GroupsPage, {
+  generateMetadata as groupsMetadata,
+} from '@/app/groups/page';
 import {
   HydrationBoundary,
   QueryClient,
@@ -28,10 +32,17 @@ vi.mock('@/hooks/useIPLocation', () => ({
     isLoading: true,
   }),
 }));
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  },
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => '/events',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => navigation.params,
 }));
 vi.mock('@/components/icon', () => ({ default: () => null }));
 vi.mock('@/services/events/eventsApi', () => ({
@@ -90,6 +101,7 @@ function schemas(html: string) {
 }
 
 beforeEach(() => {
+  navigation.params = new URLSearchParams();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
@@ -120,7 +132,7 @@ afterEach(() => {
 
 describe('directory HTML before browser effects', () => {
   it('renders real event and community card links while browser location is pending', async () => {
-    const html = render(await EventsPage());
+    const html = render(await EventsPage({}));
     expect(html).toContain('href="/events/public-workshop"');
     expect(html).toContain('href="/groups/public-community"');
     expect(html).not.toContain('href="/events/draft"');
@@ -129,7 +141,7 @@ describe('directory HTML before browser effects', () => {
   });
 
   it('renders public groups in the existing directory card layout', async () => {
-    const html = render(await GroupsPage());
+    const html = render(await GroupsPage({}));
     expect(html).toContain('href="/groups/public-community"');
     expect(html).toContain('A public community for local makers.');
     expect(html).not.toContain('href="/groups/hidden"');
@@ -138,7 +150,7 @@ describe('directory HTML before browser effects', () => {
   });
 
   it('uses exactly the visible event FAQ questions and answers in JSON-LD', async () => {
-    const html = render(await EventsPage());
+    const html = render(await EventsPage({}));
     const faq = schemas(html).filter((item) => item['@type'] === 'FAQPage');
     expect(faq).toHaveLength(1);
     const visible = Array.from(
@@ -162,14 +174,14 @@ describe('directory HTML before browser effects', () => {
 
   it('does not emit FAQ schema on groups where no FAQ is displayed', async () => {
     expect(
-      schemas(render(await GroupsPage())).some(
+      schemas(render(await GroupsPage({}))).some(
         (item) => item['@type'] === 'FAQPage'
       )
     ).toBe(false);
   });
 
   it('omits credentials, disables shared response caching, and strips non-public hydration fields', async () => {
-    const pages = [await EventsPage(), await GroupsPage()];
+    const pages = [await EventsPage({}), await GroupsPage({})];
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0);
     for (const [url, init] of vi.mocked(fetch).mock.calls) {
       expect(String(url)).toMatch(
@@ -198,10 +210,178 @@ describe('directory HTML before browser effects', () => {
       vi.fn().mockRejectedValue(new Error('Local API unavailable'))
     );
     for (const page of [EventsPage, GroupsPage]) {
-      const html = render(await page());
+      const html = render(await page({}));
       expect(html).not.toContain('href="/events/public-workshop"');
       expect(html).not.toContain('href="/groups/public-community"');
       expect(html).toContain('Search');
     }
   });
+});
+
+describe('crawlable continuation HTML', () => {
+  it.each([
+    ['events', EventsPage, 12, 25],
+    ['groups', GroupsPage, 30, 61],
+  ] as const)(
+    'renders %s page two before browser effects with previous and next anchors',
+    async (kind, page, size, total) => {
+      navigation.params = new URLSearchParams('page=2');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+          const u = new URL(url);
+          const isEvents = u.pathname.endsWith('/events');
+          const offset = Number(u.searchParams.get('offset'));
+          const limit = Number(u.searchParams.get('limit'));
+          const items = Array.from({ length: isEvents ? 25 : 61 }, (_, i) => ({
+            ...(isEvents ? event : group),
+            id: i + 1,
+            slug: `${isEvents ? 'event' : 'group'}-${i + 1}`,
+            title: `Event ${i + 1}`,
+            name: `Group ${i + 1}`,
+          }));
+          return Response.json({
+            [isEvents ? 'events' : 'groups']: items.slice(
+              offset,
+              offset + limit
+            ),
+            total: isEvents ? 25 : 61,
+          });
+        })
+      );
+      const node = await page({ searchParams: { page: '2' } });
+      const html = render(node);
+      expect(html).toContain(
+        `href="/${kind}/${kind === 'events' ? 'event' : 'group'}-${size + 1}"`
+      );
+      expect(html).toContain(`href="/${kind}?scope=everywhere"`);
+      expect(html).toContain(`href="/${kind}?scope=everywhere&amp;page=3"`);
+      expect(html).not.toContain('page=1');
+      expect(JSON.stringify(snapshots(node))).toContain(`"total":${total}`);
+    }
+  );
+
+  it.each([EventsPage, GroupsPage])(
+    'rejects invalid/out-of-range pages and normalizes explicit page one',
+    async (page) => {
+      await expect(page({ searchParams: { page: 'bogus' } })).rejects.toThrow(
+        'NOT_FOUND'
+      );
+      await expect(
+        page({ searchParams: { page: '1', q: 'makers' } })
+      ).rejects.toThrow('REDIRECT:');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          Response.json(
+            url.includes('/events?')
+              ? { events: [], total: 0 }
+              : { groups: [], total: 0 }
+          )
+        )
+      );
+      await expect(page({ searchParams: { page: '2' } })).rejects.toThrow(
+        'NOT_FOUND'
+      );
+    }
+  );
+
+  it.each([
+    ['events', eventsMetadata],
+    ['groups', groupsMetadata],
+  ] as const)(
+    'self-canonicalizes %s continuation without duplicate page one',
+    async (kind, metadata) => {
+      const second = await metadata({ searchParams: { page: '2' } });
+      expect(second.alternates?.canonical).toBe(
+        `https://monkeys.com.co/${kind}?page=2`
+      );
+      const first = await metadata({ searchParams: { page: '1' } });
+      expect(first.alternates?.canonical).toBe(
+        `https://monkeys.com.co/${kind}`
+      );
+    }
+  );
+});
+
+describe('review: public archive bounds and indexing', () => {
+  it.each(['hosting', 'going', 'groups'])(
+    'does not apply anonymous event bounds to the %s tab',
+    async (tab) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          Response.json(
+            url.includes('/events?')
+              ? { events: [], total: 0 }
+              : { groups: [], total: 0 }
+          )
+        )
+      );
+      for (const page of ['2', 'bogus', '1']) {
+        await expect(
+          EventsPage({ searchParams: { tab, page } })
+        ).resolves.toBeDefined();
+      }
+    }
+  );
+
+  it.each([
+    ['events', eventsMetadata],
+    ['groups', groupsMetadata],
+  ] as const)(
+    'noindex/follows %s noncurated filters while ordinary archives stay indexable',
+    async (kind, metadata) => {
+      for (const searchParams of [
+        { page: '2', q: 'arbitrary search' },
+        { page: '2', [kind === 'events' ? 'location' : 'city']: 'Pune' },
+        {
+          page: '2',
+          [kind === 'events' ? 'tags' : 'topics']: 'arbitrary-topic',
+        },
+        { page: '2', sort: 'popular' },
+        { page: '2', date: 'this-week' },
+        { page: '2', type: 'virtual' },
+        {
+          page: '2',
+          user_lat: '18.5204303',
+          user_lng: '73.8567437',
+          radius: '25',
+        },
+      ]) {
+        const result = await metadata({ searchParams });
+        expect(result.robots).toMatchObject({
+          index: false,
+          follow: true,
+          googleBot: { index: false, follow: true },
+        });
+      }
+      for (const searchParams of [
+        {},
+        { page: '2' },
+        { scope: 'everywhere' },
+        { scope: 'everywhere', page: '2' },
+      ]) {
+        const result = await metadata({ searchParams });
+        expect(result.robots).toMatchObject({ index: true, follow: true });
+        expect(result.alternates?.canonical).toBe(
+          `https://monkeys.com.co/${kind}${'page' in searchParams ? '?page=2' : ''}`
+        );
+      }
+    }
+  );
+
+  it.each(['hosting', 'going'])(
+    'keeps the private %s tab noindex/nofollow with a public filter in its URL',
+    async (tab) => {
+      const result = await eventsMetadata({
+        searchParams: { tab, page: '2', q: 'workshop' },
+      });
+      expect(result.robots).toMatchObject({
+        index: false,
+        follow: false,
+        googleBot: { index: false, follow: false },
+      });
+    }
+  );
 });

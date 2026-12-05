@@ -231,3 +231,22 @@ describe('event offer registration opening dates', () => {
     }
   );
 });
+
+it('retains the event organizer without inventing a performer', () => {
+  const schema = eventJsonLd({
+    id: 40,
+    title: 'Hosted meetup',
+    slug: 'hosted-meetup',
+    event_type: 'virtual',
+    status: 'published',
+    organizer_username: 'host',
+    meeting_link: 'https://meeting.test/private',
+  });
+  expect(schema?.organizer).toEqual({
+    '@type': 'Person',
+    name: 'host',
+    url: 'https://monkeys.com.co/host',
+  });
+  expect(schema).not.toHaveProperty('performer');
+  expect(JSON.stringify(schema)).not.toContain('https://meeting.test/private');
+});

@@ -4,9 +4,7 @@ import { postModificationTime } from '@/lib/postModificationTime';
 import { canonicalPostTitleSlug } from '@/lib/postUrl';
 import { isPublicContentSafe } from '@/lib/publicContentSafety';
 import type { RestrictedPostLocation } from '@/lib/restrictedPostLocations';
-import { nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { SITE_URL } from '@/lib/seo';
-import { fetchSitemapPostCatalog } from '@/lib/seoCatalog';
 import { MetaBlog } from '@/services/blog/blogTypes';
 
 const STATIC_PATHS: Array<{
@@ -67,11 +65,4 @@ export function buildMainSitemap(
       return true;
     }
   );
-}
-
-export const revalidate = 0;
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { posts, restricted } = await fetchSitemapPostCatalog(nsfwSeoEnabled());
-  return buildMainSitemap(posts, restricted);
 }

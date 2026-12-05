@@ -225,33 +225,139 @@ describe('discussionPageData', () => {
     expect(init?.cache).toBe('no-store');
   });
 
-  it('collects only visible public ids and skips a failed group', async () => {
+  it('supports an older backend without the additive ID export', async () => {
     vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            discussions: [{ public_id: 's1', status: 'visible' }],
-          }),
-          { status: 200 }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            groups: [
+            discussions: [
+              { public_id: 's1', status: 'visible' },
               {
-                slug: 'tea',
-                visibility: 'public',
-                status: 'published',
-                id: 1,
-                name: 'Tea',
+                public_id: 'private',
+                status: 'visible',
+                audience: 'group_only',
               },
             ],
           }),
           { status: 200 }
         )
-      )
-      .mockResolvedValueOnce(new Response('', { status: 404 }));
+      );
     await expect(loadPublicDiscussionIds(20)).resolves.toEqual(['s1']);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).includes('/groups'))
+    ).toBe(false);
   });
+});
+
+describe('complete anonymous discussion discovery on older backends', () => {
+  const page = (prefix: string) =>
+    Array.from({ length: 20 }, (_, i) => ({
+      public_id: `${prefix}${i}`,
+      status: 'visible',
+    }));
+  const response = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), { status });
+  beforeEach(() => {
+    api.url = 'http://api.test';
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  it('follows the site cursor for standalone and public-group posts without a redundant group scan', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/discussions/public-catalog')
+        return response({}, 404);
+      if (url.pathname !== '/discussions') return response({}, 500);
+      return response({
+        discussions: url.searchParams.has('before_id')
+          ? [
+              { public_id: 'older-site', status: 'visible' },
+              {
+                public_id: 'older-group',
+                status: 'visible',
+                group_slug: 'research',
+                audience: 'public',
+              },
+              {
+                public_id: 'secret',
+                status: 'visible',
+                audience: 'group_only',
+              },
+              {
+                public_id: 'unknown-audience',
+                status: 'visible',
+                audience: 'members',
+              },
+            ]
+          : page('site'),
+      });
+    });
+    const ids = await loadPublicDiscussionIds(100);
+    expect(ids).toContain('older-site');
+    expect(ids).toContain('older-group');
+    expect(ids).not.toContain('secret');
+    expect(ids).not.toContain('unknown-audience');
+    expect(ids).toHaveLength(22);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).includes('before_id=site19'))
+    ).toBe(true);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).includes('/groups'))
+    ).toBe(false);
+    for (const [, init] of vi.mocked(fetch).mock.calls)
+      expect(new Headers(init?.headers).has('Cookie')).toBe(false);
+  });
+
+  it('rejects repeated cursor pages rather than publishing a partial sitemap', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      response(
+        String(input).includes('public-catalog')
+          ? {}
+          : { discussions: page('site') },
+        String(input).includes('public-catalog') ? 404 : 200
+      )
+    );
+    await expect(loadPublicDiscussionIds(100)).rejects.toThrow(
+      /repeated|cursor|incomplete/i
+    );
+  });
+
+  it('rejects service outages after a successful first page', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response({ discussions: page('site') }))
+      .mockResolvedValueOnce(response({}, 503));
+    await expect(loadPublicDiscussionIds(100)).rejects.toThrow(
+      /unavailable|failed/i
+    );
+  });
+
+  it('does not silently truncate when the sitemap capacity is exceeded', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response({ discussions: page('site') }));
+    await expect(loadPublicDiscussionIds(10)).rejects.toThrow(
+      /capacity|limit/i
+    );
+  });
+});
+
+it('accepts an omitted empty discussion list from an older protobuf backend', async () => {
+  api.url = 'http://api.test';
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+  );
+  expect(await loadPublicDiscussionIds()).toEqual([]);
 });

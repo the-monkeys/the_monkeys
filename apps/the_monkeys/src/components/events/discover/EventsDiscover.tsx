@@ -3,6 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import { EventGridCard } from '@/components/events/EventGridCard';
 import { CategoryChips } from '@/components/geo/CategoryChips';
@@ -18,6 +19,13 @@ import {
 import { useEventList } from '@/hooks/events/useEventQueries';
 import { useGroupList } from '@/hooks/groups/useGroupQueries';
 import { useIPLocation } from '@/hooks/useIPLocation';
+import {
+  directoryFilters,
+  directoryHasNext,
+  directoryHref,
+  directoryPage,
+  directorySnapshot,
+} from '@/lib/directoryPageData';
 import { uniqueSeriesEvents } from '@/lib/eventTime';
 import {
   defaultRadiusStepIndex,
@@ -138,38 +146,71 @@ const EventGrid = memo(function EventGrid({
 // -----------------------------------------------------------------------------
 
 export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
-  const [qLive, setQLive] = useState('');
-  const [q, setQ] = useState('');
+  const search = useSearchParams().toString();
+  return (
+    <EventsDiscoverDirectory key={search} signedIn={signedIn} search={search} />
+  );
+}
 
-  const [locationLive, setLocationLive] = useState('');
-  const [location, setLocation] = useState('');
+function EventsDiscoverDirectory({
+  signedIn,
+  search,
+}: {
+  signedIn: boolean;
+  search: string;
+}) {
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const initial = useMemo(() => directoryFilters('events', params), [params]);
+  const snapshot = directorySnapshot(params);
+  const [restoreLocation, setRestoreLocation] = useState(snapshot);
+  const detectedLocation = useIPLocation();
+  const ipLocation = restoreLocation
+    ? {
+        ...detectedLocation,
+        isLoading: false,
+        city: initial.location || '',
+        countryName: '',
+        latitude: initial.user_lat || 0,
+        longitude: initial.user_lng || 0,
+      }
+    : detectedLocation;
+  const [qLive, setQLive] = useState(initial.q || '');
+  const [q, setQ] = useState(initial.q || '');
+
+  const [locationLive, setLocationLive] = useState(initial.location || '');
+  const [location, setLocation] = useState(initial.location || '');
 
   // Track whether the user has manually typed a location (disables auto-radius)
-  const [manualOverride, setManualOverride] = useState(false);
-  const ipLocation = useIPLocation();
+  const [manualOverride, setManualOverride] = useState(
+    snapshot && !!initial.location && !initial.radius
+  );
 
-  const [activeTag, setActiveTag] = useState('');
+  const [activeTag, setActiveTag] = useState(initial.tags || '');
   const [moreOpen, setMoreOpen] = useState(false);
   const [customTagLive, setCustomTagLive] = useState('');
   const [dateFilter, setDateFilter] = useState<
     'upcoming' | 'this-week' | 'this-month'
-  >('upcoming');
+  >(initial.date as 'upcoming' | 'this-week' | 'this-month');
   const [typeFilter, setTypeFilter] = useState<
-    'all' | 'in-person' | 'online' | 'hybrid'
-  >('all');
+    'all' | 'in-person' | 'virtual' | 'hybrid'
+  >(initial.type === 'in_person' ? 'in-person' : initial.type || 'all');
   const [sortBy, setSortBy] = useState<
     'soonest' | 'popular' | 'newest' | 'nearest'
-  >('soonest');
+  >(initial.sort || 'soonest');
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const locationInputRef = useRef<HTMLInputElement | null>(null);
 
   const radiusSteps = useMemo(() => geoRadiusSteps(), []);
   const [radiusIndex, setRadiusIndex] = useState(() =>
-    defaultRadiusStepIndex()
+    initial.radius
+      ? radiusSteps.indexOf(initial.radius)
+      : defaultRadiusStepIndex()
   );
-  const [radiusLocked, setRadiusLocked] = useState(false);
-  const [nationwide, setNationwide] = useState(false);
+  const [radiusLocked, setRadiusLocked] = useState(snapshot);
+  const [nationwide, setNationwide] = useState(
+    snapshot && !initial.location && !initial.radius
+  );
   const currentRadius =
     radiusSteps[Math.min(radiusIndex, radiusSteps.length - 1)];
 
@@ -204,7 +245,7 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
 
   const hasCoords = ipLocation.latitude !== 0 && ipLocation.longitude !== 0;
   const pinActive = !manualOverride && !nationwide && hasCoords;
-  const filters: ListFilters = useMemo(() => {
+  const baseFilters: ListFilters = useMemo(() => {
     const geo = nearMeQuery({
       lat: ipLocation.latitude,
       lng: ipLocation.longitude,
@@ -224,9 +265,7 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
           ? undefined
           : ((typeFilter === 'in-person'
               ? 'in_person'
-              : typeFilter === 'online'
-                ? 'virtual'
-                : typeFilter) as ListFilters['type']),
+              : typeFilter) as ListFilters['type']),
       date: dateFilter,
       sort:
         sortBy === 'soonest'
@@ -251,6 +290,17 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
     ipLocation.latitude,
     ipLocation.longitude,
   ]);
+
+  const scope = directoryHref('events', baseFilters, 1);
+  const [pagination, setPagination] = useState({
+    scope,
+    page: directoryPage(params) ?? 1,
+  });
+  // Derive the reset in this render, before the query hook can see a new filter
+  // paired with the old offset. Remember it so reverting a filter stays on one.
+  const page = pagination.scope === scope ? pagination.page : 1;
+  if (pagination.scope !== scope) setPagination({ scope, page: 1 });
+  const filters = { ...baseFilters, offset: (page - 1) * 12 };
 
   const geoReady = !ipLocation.isLoading || nationwide || manualOverride;
   const popular = useEventList(filters, geoReady);
@@ -343,6 +393,7 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
   const displayLocation = nationwide ? 'everywhere' : location.trim() || 'you';
 
   const applyRadius = (v: RadiusChoice) => {
+    setRestoreLocation(false);
     setRadiusLocked(true);
     setManualOverride(false);
     if (v === 'everywhere') {
@@ -479,6 +530,7 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
                 <button
                   type='button'
                   onClick={() => {
+                    setRestoreLocation(false);
                     setActiveTag('');
                     setMoreOpen(false);
                     setCustomTagLive('');
@@ -605,6 +657,68 @@ export function EventsDiscover({ signedIn }: { signedIn: boolean }) {
             updating={popular.isFetching && !popular.isLoading}
           />
         )}
+        {qLive.trim() === q.trim() &&
+          locationLive.trim() === location.trim() &&
+          !(
+            moreOpen &&
+            customTagLive.trim() &&
+            customTagLive.trim().toLowerCase() !== activeTag
+          ) &&
+          popular.isSuccess &&
+          !popular.isPlaceholderData &&
+          (page > 1 ||
+            directoryHasNext(
+              popularEvents.length,
+              12,
+              page,
+              popular.data?.total
+            )) && (
+            <nav
+              aria-label='Event pages'
+              className='mt-6 flex items-center justify-center gap-3'
+            >
+              {page > 1 && (
+                <Button asChild variant='outline'>
+                  <Link
+                    prefetch={false}
+                    rel='prev'
+                    href={directoryHref(
+                      'events',
+                      filters,
+                      page - 1,
+                      nationwide
+                    )}
+                  >
+                    Previous
+                  </Link>
+                </Button>
+              )}
+              <span className='font-inter text-sm text-gray-500'>
+                Page {page}
+              </span>
+              {directoryHasNext(
+                popularEvents.length,
+                12,
+                page,
+                popular.data?.total
+              ) && (
+                <Button asChild variant='outline'>
+                  <Link
+                    prefetch={false}
+                    rel='next'
+                    href={directoryHref(
+                      'events',
+                      filters,
+                      page + 1,
+                      nationwide
+                    )}
+                  >
+                    Next
+                  </Link>
+                </Button>
+              )}
+            </nav>
+          )}
       </section>
 
       {/* ---- Bottom Feature Strip ---- */}

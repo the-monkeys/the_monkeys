@@ -1,11 +1,6 @@
 import type { Metadata } from 'next';
 
 import Container from '@/components/layout/Container';
-import {
-  PageHeader,
-  PageHeading,
-  PageSubheading,
-} from '@/components/layout/pageHeading';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,14 +18,12 @@ const ExploreTopicsPageLayout = ({
   children: React.ReactNode;
 }>) => {
   return (
-    <Container className='pb-12 min-h-screen space-y-8'>
-      <PageHeader>
-        <PageHeading heading='Explore Topics' />
-        <PageSubheading
-          subheading='Explore wide variety of topics, from Business, Sports, Technology and much more.'
-          className='text-center'
-        />
-      </PageHeader>
+    <Container className='max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8 space-y-6'>
+      <header className='flex flex-wrap items-end justify-between gap-4'>
+        <h1 className='font-newsreader text-4xl font-medium tracking-tight sm:text-5xl'>
+          Explore topics
+        </h1>
+      </header>
 
       {children}
     </Container>
