@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { CategoryChips } from '@/components/geo/CategoryChips';
 import { RadiusChips, RadiusChoice } from '@/components/geo/RadiusChips';
@@ -13,6 +13,13 @@ import { GROUPS_ROUTE, LOGIN_ROUTE } from '@/constants/routeConstants';
 import useAuth from '@/hooks/auth/useAuth';
 import { useGroupList, useUserGroups } from '@/hooks/groups/useGroupQueries';
 import { useIPLocation } from '@/hooks/useIPLocation';
+import {
+  directoryFilters,
+  directoryHasNext,
+  directoryHref,
+  directoryPage,
+  directorySnapshot,
+} from '@/lib/directoryPageData';
 import {
   defaultRadiusStepIndex,
   geoRadiusSteps,
@@ -25,21 +32,45 @@ import { Input } from '@the-monkeys/ui/atoms/input';
 type Tab = 'discover' | 'mine';
 
 export default function GroupsPageClient() {
+  const search = useSearchParams().toString();
+  return <GroupsDirectory key={search} search={search} />;
+}
+
+function GroupsDirectory({ search }: { search: string }) {
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const initial = useMemo(() => directoryFilters('groups', params), [params]);
+  const snapshot = directorySnapshot(params);
+  const [restoreLocation, setRestoreLocation] = useState(snapshot);
+  const detectedLocation = useIPLocation();
+  const ipLocation = restoreLocation
+    ? {
+        ...detectedLocation,
+        isLoading: false,
+        city: initial.city || '',
+        latitude: initial.user_lat || 0,
+        longitude: initial.user_lng || 0,
+      }
+    : detectedLocation;
   const { data: session } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>('discover');
-  const [qLive, setQLive] = useState('');
-  const [cityLive, setCityLive] = useState('');
-  const [topicLive, setTopicLive] = useState('');
-  const [q, setQ] = useState('');
-  const [city, setCity] = useState('');
-  const [topic, setTopic] = useState('');
-  const ipLocation = useIPLocation();
+  const [qLive, setQLive] = useState(initial.q || '');
+  const [cityLive, setCityLive] = useState(
+    initial.radius ? '' : initial.city || ''
+  );
+  const [topicLive, setTopicLive] = useState(initial.topics?.[0] || '');
+  const [q, setQ] = useState(initial.q || '');
+  const [city, setCity] = useState(initial.radius ? '' : initial.city || '');
+  const [topic, setTopic] = useState(initial.topics?.[0] || '');
   const radiusSteps = useMemo(() => geoRadiusSteps(), []);
   const [radiusIndex, setRadiusIndex] = useState(() =>
-    defaultRadiusStepIndex()
+    initial.radius
+      ? radiusSteps.indexOf(initial.radius)
+      : defaultRadiusStepIndex()
   );
-  const [nationwide, setNationwide] = useState(false);
+  const [nationwide, setNationwide] = useState(
+    snapshot && !initial.city && !initial.radius
+  );
   const currentRadius =
     radiusSteps[Math.min(radiusIndex, radiusSteps.length - 1)];
 
@@ -47,14 +78,15 @@ export default function GroupsPageClient() {
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(qLive);
+      if (cityLive !== city) setRestoreLocation(false);
       setCity(cityLive);
       setTopic(topicLive);
     }, 300);
     return () => clearTimeout(t);
-  }, [qLive, cityLive, topicLive]);
+  }, [qLive, cityLive, topicLive, city]);
 
   const typedCity = city.trim();
-  const filters: GroupListFilters = useMemo(() => {
+  const baseFilters: GroupListFilters = useMemo(() => {
     const base: GroupListFilters = {
       limit: 30,
       offset: 0,
@@ -85,7 +117,17 @@ export default function GroupsPageClient() {
     ipLocation.longitude,
   ]);
 
+  const scope = directoryHref('groups', baseFilters, 1);
+  const [pagination, setPagination] = useState({
+    scope,
+    page: directoryPage(params) ?? 1,
+  });
+  const page = pagination.scope === scope ? pagination.page : 1;
+  if (pagination.scope !== scope) setPagination({ scope, page: 1 });
+  const filters = { ...baseFilters, offset: (page - 1) * 30 };
+
   const applyRadius = (v: RadiusChoice) => {
+    setRestoreLocation(false);
     setCity('');
     setCityLive('');
     if (v === 'everywhere') {
@@ -102,7 +144,7 @@ export default function GroupsPageClient() {
   const discover = useGroupList(filters, tab === 'discover' && !waitingGeo);
   const mine = useUserGroups(
     session?.username,
-    filters,
+    { ...baseFilters, offset: 0 },
     tab === 'mine' && !!session
   );
 
@@ -239,6 +281,50 @@ export default function GroupsPageClient() {
       {groups.map((group) => (
         <GroupCard key={group.id || group.slug} group={group} />
       ))}
+      {tab === 'discover' &&
+        qLive.trim() === q.trim() &&
+        cityLive.trim() === city.trim() &&
+        topicLive.trim() === topic.trim() &&
+        discover.isSuccess &&
+        !discover.isPlaceholderData &&
+        (page > 1 ||
+          directoryHasNext(groups.length, 30, page, discover.data?.total)) && (
+          <nav
+            aria-label='Group pages'
+            className='mt-6 flex items-center justify-center gap-3'
+          >
+            {page > 1 && (
+              <Button asChild variant='outline'>
+                <Link
+                  prefetch={false}
+                  rel='prev'
+                  href={directoryHref('groups', filters, page - 1, nationwide)}
+                >
+                  Previous
+                </Link>
+              </Button>
+            )}
+            <span className='font-inter text-sm text-gray-500'>
+              Page {page}
+            </span>
+            {directoryHasNext(
+              groups.length,
+              30,
+              page,
+              discover.data?.total
+            ) && (
+              <Button asChild variant='outline'>
+                <Link
+                  prefetch={false}
+                  rel='next'
+                  href={directoryHref('groups', filters, page + 1, nationwide)}
+                >
+                  Next
+                </Link>
+              </Button>
+            )}
+          </nav>
+        )}
       {tab === 'discover' &&
         discover.isFetching &&
         !discover.isLoading &&

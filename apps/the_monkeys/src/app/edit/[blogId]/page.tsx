@@ -26,11 +26,13 @@ import {
   getPublishedBlog,
   publishBlog,
   scheduleBlog,
+  waitForDraftPublication,
 } from '@/services/blog/blogApi';
 import {
   blogApiError,
   publicationScope,
 } from '@/services/blog/blogPublication';
+import { DraftSaveBarrier } from '@/services/blog/draftSaveBarrier';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@the-monkeys/ui/hooks/use-toast';
 import { OutputData } from '@themonkeys/monkeys-editor';
@@ -83,7 +85,21 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
   const accountIdRef = useRef<string | undefined>();
   const blogTopicsRef = useRef<string[]>([]);
   const webSocketRef = useRef<WebSocket | null>(null);
+  const draftSaveRef = useRef<DraftSaveBarrier | null>(null);
+  const submittingRef = useRef(false);
+  const submittedRef = useRef(false);
+  const editorFlushRef = useRef<(() => Promise<OutputData>) | null>(null);
+  const setEditorFlush = useCallback(
+    (flush: (() => Promise<OutputData>) | null) => {
+      editorFlushRef.current = flush;
+    },
+    []
+  );
+  const onEditorChange = useCallback((next: OutputData) => {
+    if (!submittingRef.current && !submittedRef.current) setData(next);
+  }, []);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectDraftRef = useRef<(() => void) | null>(null);
   const isConnectedRef = useRef(false);
 
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -91,6 +107,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
   const [blogPublishLoading, setBlogPublishLoading] = useState(false);
   const [blogTopics, setBlogTopics] = useState<string[]>([]);
   const [token, setToken] = useState<string | null>(null);
+  const [useCookieAuth, setUseCookieAuth] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('Connecting...');
   isConnectedRef.current = isConnected;
@@ -133,7 +150,30 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       try {
         const response = await axiosInstance.get('/auth/ws-token');
         setToken(response.data.token);
+        setUseCookieAuth(false);
       } catch (error) {
+        // Older gateways authenticate the browser's HttpOnly cookie directly.
+        // Only an explicitly configured same-host WebSocket may use that path.
+        if (
+          (error as { response?: { status?: number } })?.response?.status ===
+            404 &&
+          WSS_URL_V2
+        ) {
+          try {
+            const endpoint = new URL(WSS_URL_V2);
+            if (
+              (endpoint.protocol === 'ws:' || endpoint.protocol === 'wss:') &&
+              endpoint.hostname === window.location.hostname
+            ) {
+              setToken(null);
+              setUseCookieAuth(true);
+              return;
+            }
+          } catch {
+            // Missing/relative/invalid configuration retains the existing error UI.
+          }
+        }
+        setUseCookieAuth(false);
         console.error('Failed to get WebSocket token:', error);
         toast({
           variant: 'destructive',
@@ -182,14 +222,17 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
 
   // WebSocket management
   useEffect(() => {
-    if (!token || !blogId) return;
+    if ((!token && !useCookieAuth) || !blogId) return;
 
     let isMounted = true;
     const MAX_RETRIES = 5;
     let retryCount = 0;
 
     const connectWebSocket = () => {
-      if (!isMounted) return;
+      if (!isMounted || submittingRef.current || submittedRef.current) return;
+      if (webSocketRef.current?.readyState === 0) return;
+      if (reconnectTimeoutRef.current)
+        clearTimeout(reconnectTimeoutRef.current);
 
       if (webSocketRef.current) {
         webSocketRef.current.close();
@@ -197,34 +240,49 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
 
       setConnectionStatus('Connecting...');
       const ws = new WebSocket(
-        `${WSS_URL_V2}/blog/draft/${blogId}?token=${token}`
+        `${WSS_URL_V2}/blog/draft/${encodeURIComponent(blogId)}${token ? `?token=${encodeURIComponent(token)}` : ''}`
       );
+      const saves = new DraftSaveBarrier(ws);
+      draftSaveRef.current = saves;
 
       ws.onopen = () => {
-        if (!isMounted) return;
+        if (!isMounted || webSocketRef.current !== ws) return;
         console.log('WebSocket connected \uD83D\uDFE2');
         setIsConnected(true);
         setConnectionStatus('Connected');
         retryCount = 0;
 
         // Send latest data on reconnect
-        if (dataRef.current && publicationScopeRef.current) {
+        if (
+          !submittingRef.current &&
+          !submittedRef.current &&
+          dataRef.current &&
+          publicationScopeRef.current
+        ) {
           const formattedData = formatData(
             dataRef.current,
             accountIdRef.current,
             blogTopicsRef.current
           );
-          ws.send(JSON.stringify(formattedData));
+          saves.send(formattedData);
           setIsSaving(true);
         }
       };
 
       ws.onmessage = (event) => {
-        setIsSaving(false);
         try {
           // The gateway acknowledges persisted content/scope saves with type=success.
-          if (JSON.parse(event.data)?.type === 'success') {
+          const message = JSON.parse(event.data);
+          if (message?.type === 'success') {
+            if (!saves.acknowledge()) return;
+            setIsSaving(saves.pending);
             void invalidateAfterArticleWrite(queryClient);
+          } else if (message?.type === 'error') {
+            saves.fail(
+              new Error(message.message || 'Your changes could not be saved.')
+            );
+            setIsSaving(false);
+            ws.close();
           }
         } catch {
           // Connection, control and unrecognised messages are not write acknowledgements.
@@ -232,7 +290,12 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       };
 
       ws.onclose = (event) => {
-        if (!isMounted) return;
+        saves.fail(
+          new Error(
+            'The connection closed before your post was saved. Please reconnect and try again.'
+          )
+        );
+        if (!isMounted || webSocketRef.current !== ws) return;
         console.log('WebSocket closed \uD83D\uDD34', event.code, event.reason);
         setIsConnected(false);
         setIsSaving(false);
@@ -260,6 +323,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       webSocketRef.current = ws;
     };
 
+    reconnectDraftRef.current = connectWebSocket;
     connectWebSocket();
 
     // Handle tab visibility changes
@@ -267,7 +331,7 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       if (
         document.visibilityState === 'visible' &&
         !isConnectedRef.current &&
-        token
+        (token || useCookieAuth)
       ) {
         // Reconnect immediately when tab becomes visible
         if (reconnectTimeoutRef.current) {
@@ -281,6 +345,13 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
 
     return () => {
       isMounted = false;
+      if (reconnectDraftRef.current === connectWebSocket)
+        reconnectDraftRef.current = null;
+      draftSaveRef.current?.fail(
+        new Error(
+          'The editor connection changed before saving finished. Please try again.'
+        )
+      );
       if (webSocketRef.current) {
         webSocketRef.current.close();
       }
@@ -289,17 +360,24 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [token, blogId, formatData, queryClient]);
+  }, [token, useCookieAuth, blogId, formatData, queryClient]);
 
   // Auto-save when data changes
   useEffect(() => {
-    if (!data || !isConnected || !publicationScopeRef.current) return;
+    if (
+      submittingRef.current ||
+      submittedRef.current ||
+      !data ||
+      !isConnected ||
+      !publicationScopeRef.current
+    )
+      return;
 
     const formattedData = formatData(data, accountId, blogTopics);
 
     try {
       if (webSocketRef.current?.readyState === WebSocket.OPEN) {
-        webSocketRef.current.send(JSON.stringify(formattedData));
+        draftSaveRef.current?.send(formattedData);
         setIsSaving(true);
       }
     } catch (error) {
@@ -314,45 +392,35 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
     formatData,
     publication.draftScope?.group_slug,
     publication.draftScope?.audience,
+    blogPublishLoading,
   ]);
 
   // Handle blog publishing
   const handlePublishStep = useCallback(async () => {
+    if (submittingRef.current || submittedRef.current) return;
     if (!publication.canPublish || !publication.selection) return;
-    if (!data || data.blocks.length <= 2) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Post must contain at least 3 content blocks.',
-      });
-      return;
-    }
-
-    if (!isDocumentTitleBlock(data.blocks[0])) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Post should start with title (Heading 1).',
-      });
-      return;
-    }
-
-    const titleBlockCount = data.blocks.filter(
-      (block) => block.type === 'title'
-    ).length;
-    if (titleBlockCount > 1) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Only one title block (Heading 1) is allowed in the post.',
-      });
-      return;
-    }
-
+    submittingRef.current = true;
     setBlogPublishLoading(true);
 
     try {
-      const formatted = formatData(data, accountId, blogTopics);
+      const latest = editorFlushRef.current
+        ? await editorFlushRef.current()
+        : data;
+      if (!latest || latest.blocks.length <= 2)
+        throw new Error('Post must contain at least 3 content blocks.');
+      if (!isDocumentTitleBlock(latest.blocks[0]))
+        throw new Error('Post should start with title (Heading 1).');
+      if (latest.blocks.filter((block) => block.type === 'title').length > 1)
+        throw new Error(
+          'Only one title block (Heading 1) is allowed in the post.'
+        );
+      setData(latest);
+      const formatted = formatData(latest, accountId, blogTopics);
+      if (!draftSaveRef.current)
+        throw new Error('Connect to save your post before publishing.');
+      setIsSaving(true);
+      await draftSaveRef.current.flush(formatted);
+      await waitForDraftPublication(blogId);
       const scope = publicationScope(
         publication.selection.group,
         publication.selection.audience
@@ -363,6 +431,8 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
         ...scope,
       });
 
+      submittedRef.current = true;
+      webSocketRef.current?.close();
       void invalidateAfterArticleWrite(queryClient);
 
       let successDescription = 'Your post was published.';
@@ -400,7 +470,12 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
         description: blogApiError(error),
       });
     } finally {
-      setBlogPublishLoading(false);
+      submittingRef.current = false;
+      if (!submittedRef.current) {
+        setBlogPublishLoading(false);
+        if (webSocketRef.current?.readyState !== WebSocket.OPEN)
+          reconnectDraftRef.current?.();
+      }
     }
   }, [
     data,
@@ -440,47 +515,36 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
   // Handle blog scheduling
   const handleScheduleStep = useCallback(
     async (scheduleTime: string, timezone: string) => {
-      if (!publication.canPublish || !publication.selection) return;
-      if (!data || data.blocks.length <= 2) {
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Post must contain at least 3 content blocks.',
-        });
+      if (
+        submittingRef.current ||
+        submittedRef.current ||
+        !publication.canPublish ||
+        !publication.selection
+      )
         return;
-      }
-
-      if (!isDocumentTitleBlock(data.blocks[0])) {
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Post should start with title (Heading 1).',
-        });
-        return;
-      }
-
-      const titleBlockCount = data.blocks.filter(
-        (block) => block.type === 'title'
-      ).length;
-      if (titleBlockCount > 1) {
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description:
-            'Only one title block (Heading 1) is allowed in the post.',
-        });
-        return;
-      }
-
+      submittingRef.current = true;
       setBlogPublishLoading(true);
 
       try {
-        const formatted = formatData(data, accountId, blogTopics);
+        const latest = editorFlushRef.current
+          ? await editorFlushRef.current()
+          : data;
+        if (!latest || latest.blocks.length <= 2)
+          throw new Error('Post must contain at least 3 content blocks.');
+        if (!isDocumentTitleBlock(latest.blocks[0]))
+          throw new Error('Post should start with title (Heading 1).');
+        if (latest.blocks.filter((block) => block.type === 'title').length > 1)
+          throw new Error(
+            'Only one title block (Heading 1) is allowed in the post.'
+          );
+        setData(latest);
+        const formatted = formatData(latest, accountId, blogTopics);
 
-        // Attempt to save latest changes via WS before scheduling
-        if (webSocketRef.current?.readyState === WebSocket.OPEN) {
-          webSocketRef.current.send(JSON.stringify(formatted));
-        }
+        if (!draftSaveRef.current)
+          throw new Error('Connect to save your post before publishing.');
+        setIsSaving(true);
+        await draftSaveRef.current.flush(formatted);
+        await waitForDraftPublication(blogId);
 
         const scope = publicationScope(
           publication.selection.group,
@@ -495,6 +559,8 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
         };
 
         await scheduleBlog(blogId, payload);
+        submittedRef.current = true;
+        webSocketRef.current?.close();
         void invalidateAfterArticleWrite(queryClient);
 
         toast({
@@ -516,7 +582,12 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
           description: blogApiError(error),
         });
       } finally {
-        setBlogPublishLoading(false);
+        submittingRef.current = false;
+        if (!submittedRef.current) {
+          setBlogPublishLoading(false);
+          if (webSocketRef.current?.readyState !== WebSocket.OPEN)
+            reconnectDraftRef.current?.();
+        }
       }
     },
     [
@@ -593,7 +664,12 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
             }
           />
 
-          <div className='py-3'>
+          <div
+            className='py-3'
+            ref={(element) => {
+              if (element) element.inert = blogPublishLoading;
+            }}
+          >
             <Suspense
               fallback={
                 <div className='p-6 flex itemx-center'>
@@ -605,7 +681,12 @@ const EditPage = ({ params }: { params: { blogId: string } }) => {
                 <BlogPreview urlBlogId={blogId} data={data} />
               ) : (
                 data && (
-                  <Editor data={data} onChange={setData} blogId={blogId} />
+                  <Editor
+                    data={data}
+                    onChange={onEditorChange}
+                    blogId={blogId}
+                    onFlushHandleChange={setEditorFlush}
+                  />
                 )
               )}
             </Suspense>

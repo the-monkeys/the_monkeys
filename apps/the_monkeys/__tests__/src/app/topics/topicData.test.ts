@@ -46,6 +46,7 @@ describe('public topic post loading', () => {
               { blog_id: 'blank', title: '   ' },
             ],
             total_blogs: 4,
+            topic_page_version: '2',
           }),
           { status: 200 }
         )
@@ -56,13 +57,20 @@ describe('public topic post loading', () => {
     ).toEqual(['old']);
   });
 
-  it('accepts the legacy null list as a genuinely empty topic', async () => {
+  it('accepts a successful empty page as a genuinely empty topic', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ blogs: null, total_blogs: 0 }), {
-          status: 200,
-        })
+        new Response(
+          JSON.stringify({
+            blogs: [],
+            total_blogs: 0,
+            topic_page_version: '2',
+          }),
+          {
+            status: 200,
+          }
+        )
       )
     );
     expect(await fetchTopicPage('empty')).toEqual({
@@ -74,31 +82,26 @@ describe('public topic post loading', () => {
   });
 });
 
-it('loads every public catalogue page before resolving tag variants', async () => {
-  const response = (blogs: unknown[], total: number) =>
-    new Response(JSON.stringify({ blogs, total_blogs: total }), {
-      status: 200,
-    });
-  const fetcher = vi
-    .fn()
-    .mockResolvedValueOnce(
-      response([{ blog_id: 'a', title: 'A', tags: ['work life balance'] }], 2)
-    )
-    .mockResolvedValueOnce(
-      response([{ blog_id: 'b', title: 'B', tags: ['work-life balance'] }], 2)
-    );
+it('keeps spelling variants from one bounded response without collecting other pages', async () => {
+  const fetcher = vi.fn(
+    async (_url: string, _options?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          blogs: [
+            { blog_id: 'a', title: 'A', tags: ['work life balance'] },
+            { blog_id: 'b', title: 'B', tags: ['work-life balance'] },
+          ],
+          topic_page_version: '2',
+        })
+      )
+  );
   vi.stubGlobal('fetch', fetcher);
   const result = await fetchTopicPage('work-life-balance');
   expect(result.blogs.map((post) => post.blog_id)).toEqual(['a', 'b']);
-  expect(fetcher.mock.calls[1][0]).toContain('offset=1');
-  expect(
-    fetcher.mock.calls.every(
-      ([, options]) => !options?.method || options.method === 'GET'
-    )
-  ).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).limit).toBe(24);
   vi.unstubAllGlobals();
 });
-
 it('does not offer following for a public tag absent from registered topics', async () => {
   vi.stubGlobal(
     'fetch',
@@ -113,6 +116,7 @@ it('does not offer following for a public tag absent from registered topics', as
             },
           ],
           total_blogs: 1,
+          topic_page_version: '2',
         }),
         { status: 200 }
       )
@@ -142,6 +146,7 @@ it('loads the declared broad category through its existing topic URL, without ch
               { blog_id: 'other', title: 'Other', tags: ['Books'] },
             ],
             total_blogs: 3,
+            topic_page_version: '2',
           }),
           { status: 200 }
         )

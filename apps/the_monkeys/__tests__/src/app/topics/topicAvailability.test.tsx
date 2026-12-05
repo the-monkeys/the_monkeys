@@ -8,6 +8,7 @@ const { notFound } = vi.hoisted(() => ({
 }));
 vi.mock('@/constants/api', () => ({
   API_URL: 'http://127.0.0.1:9/api/v1',
+  API_URL_V2: 'http://127.0.0.1:9/api/v2',
   LIVE_URL: 'https://monkeys.com.co',
 }));
 vi.mock('next/navigation', () => ({ notFound }));
@@ -26,7 +27,9 @@ describe('topic availability', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
   it('preserves an upstream outage as an error rather than a false not-found result', async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }));
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response('', { status: 503 })
+    );
     await expect(
       TopicPage({ params: { topic: 'technology' } })
     ).rejects.toThrow('503');
@@ -36,13 +39,16 @@ describe('topic availability', () => {
     ).rejects.toThrow('503');
   });
   it('still returns not-found when a successful catalog does not contain the topic', async () => {
-    vi.mocked(fetch).mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          category: { Technology: { Topics: ['Technology'] } },
-        }),
-        { status: 200 }
-      )
+    vi.mocked(fetch).mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            category: { Technology: { Topics: ['Technology'] } },
+            blogs: [],
+            topic_page_version: '2',
+          }),
+          { status: 200 }
+        )
     );
     await expect(
       TopicPage({ params: { topic: 'does-not-exist' } })

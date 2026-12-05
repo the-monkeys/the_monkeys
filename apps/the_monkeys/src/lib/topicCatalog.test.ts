@@ -135,3 +135,27 @@ it('accepts a genuinely empty strict taxonomy', async () => {
     global.fetch = original;
   }
 });
+
+it('reads a newly published multiword topic after an earlier taxonomy request', async () => {
+  const original = global.fetch;
+  let live = { category: { General: { Topics: ['Model notes'] } } };
+  let cached: typeof live | undefined;
+  try {
+    // Model the Next server data cache: a successful cached taxonomy otherwise
+    // survives a later public article write, even on a fresh page request.
+    global.fetch = async (_input, options) => {
+      const value = options?.cache === 'no-store' ? live : (cached ??= live);
+      return new Response(JSON.stringify(value));
+    };
+    await expect(fetchTopicCatalogStrict()).resolves.toEqual(live);
+    live = {
+      category: {
+        General: { Topics: ['Model notes', 'Cedarbridge reading circle'] },
+      },
+    };
+    await expect(fetchTopicCatalogStrict()).resolves.toEqual(live);
+    await expect(fetchTopicCatalog()).resolves.toEqual(live);
+  } finally {
+    global.fetch = original;
+  }
+});

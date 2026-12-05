@@ -1,0 +1,58 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`optional current public topic senses > preserves the byte-level legacy fixture when metadata is absent 1`] = `
+{
+  "html": "<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","@id":"https://monkeys.com.co/topics/model#collection","name":"Model Posts and Community","description":"Public posts and community conversations about Model on Monkeys.","url":"https://monkeys.com.co/topics/model","isPartOf":{"@id":"https://monkeys.com.co/#website"},"publisher":{"@id":"https://buddhicintaka.com/#organization"},"mainEntity":{"@type":"ItemList","numberOfItems":3,"itemListElement":[{"@type":"ListItem","position":1,"name":"AI article","url":"https://monkeys.com.co/blog/ai-article-a"},{"@type":"ListItem","position":2,"name":"Fashion article","url":"https://monkeys.com.co/blog/fashion-article-b"},{"@type":"ListItem","position":3,"name":"Unclassified article","url":"https://monkeys.com.co/blog/unclassified-article-u"}]},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://monkeys.com.co/"},{"@type":"ListItem","position":2,"name":"Topics","item":"https://monkeys.com.co/topics/explore"},{"@type":"ListItem","position":3,"name":"Model","item":"https://monkeys.com.co/topics/model"}]}}</script><div class="mx-auto max-w-[1400px] pb-12 px-4 min-h-[800px]"><nav class="my-6" aria-label="Breadcrumb"><ol class="flex items-center space-x-1 text-sm"><li><a class="opacity-80 hover:opacity-100" href="/">Home</a></li><li class="flex items-center"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="remixicon mx-2"><path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"></path></svg><a class="opacity-80 hover:opacity-100" href="/topics/explore">Topics</a></li><li class="flex items-center"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="remixicon mx-2"><path d="M16.1716 10.9999L10.8076 5.63589L12.2218 4.22168L20 11.9999L12.2218 19.778L10.8076 18.3638L16.1716 12.9999H4V10.9999H16.1716Z"></path></svg><span class="font-medium">Model</span></li></ol></nav><div class="px-4 py-8 flex flex-col items-center space-y-2"><p class="text-sm opacity-90">Explore more about</p><h1 class="text-center pb-1 font-dm_sans font-semibold text-3xl md:text-4xl">Model</h1><p class="text-center opacity-80 mt-2">3 posts found</p></div><div class="pb-12 md:pb-16 flex justify-center gap-2 flex-wrap"><button>Follow Model</button><a class="inline-flex items-center justify-center whitespace-nowrap font-dm_sans disabled:pointer-events-none disabled:opacity-70 bg-foreground-light text-text-light dark:bg-foreground-dark dark:text-text-dark border-2 border-foreground-light dark:border-foreground-dark hover:bg-foreground-light dark:hover:bg-foreground-dark hover:text-text-light dark:hover:text-text-dark hover:bg-opacity-0 dark:hover:bg-opacity-0 h-8 px-4 text-sm rounded-full" href="/topics/explore"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="remixicon mr-1"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20ZM15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5L15.5 8.5Z"></path></svg>Explore Topics</a></div><div class="mx-auto max-w-4xl"><ul><li>AI article</li><li>Fashion article</li><li>Unclassified article</li></ul></div></div>",
+  "metadata": {
+    "alternates": {
+      "canonical": "https://monkeys.com.co/topics/model",
+    },
+    "description": "Explore 3 public posts about Model on Monkeys. Discover ideas, authors, and related communities.",
+    "keywords": [
+      "Model",
+      "Model posts",
+      "Model community",
+    ],
+    "openGraph": {
+      "description": "Explore 3 public posts about Model on Monkeys. Discover ideas, authors, and related communities.",
+      "images": [
+        {
+          "alt": "Model Posts and Community | Monkeys",
+          "height": 630,
+          "url": "https://monkeys.com.co/opengraph-image.png?b7ef6eff2b7766be",
+          "width": 1200,
+        },
+      ],
+      "siteName": "Monkeys",
+      "title": "Model Posts and Community | Monkeys",
+      "type": "website",
+      "url": "https://monkeys.com.co/topics/model",
+    },
+    "robots": {
+      "follow": true,
+      "googleBot": {
+        "follow": true,
+        "index": true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+        "noimageindex": false,
+      },
+      "index": true,
+      "nocache": false,
+    },
+    "title": {
+      "absolute": "Model Posts and Community | Monkeys",
+    },
+    "twitter": {
+      "card": "summary_large_image",
+      "description": "Explore 3 public posts about Model on Monkeys. Discover ideas, authors, and related communities.",
+      "images": [
+        "https://monkeys.com.co/opengraph-image.png?b7ef6eff2b7766be",
+      ],
+      "site": "@monkeys_com_co",
+      "title": "Model Posts and Community | Monkeys",
+    },
+  },
+}
+`;
