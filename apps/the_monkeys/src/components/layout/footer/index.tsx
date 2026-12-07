@@ -104,6 +104,23 @@ const Footer = () => {
                 return <FooterSocialLink key={index} social={val} />;
               })}
             </div>
+            <a
+              href='https://postyourstartup.com/startup/monkeys?ref=badge'
+              target='_blank'
+              rel='noopener noreferrer'
+              className='inline-block max-w-full rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-orange'
+            >
+              {/* Keep the directory badge URL intact for free-listing verification. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src='https://postyourstartup.com/api/badge/monkeys?theme=light'
+                alt='Featured on PostYourStartup'
+                width={212}
+                height={55}
+                loading='lazy'
+                className='h-auto max-w-full'
+              />
+            </a>
           </div>
 
           <div className='col-span-3 lg:col-span-2 flex gap-12 justify-between lg:justify-end items-start flex-wrap'>
