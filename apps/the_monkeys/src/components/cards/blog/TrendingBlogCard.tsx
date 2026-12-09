@@ -76,7 +76,7 @@ export const TrendingBlogCardLarge = ({ blog }: { blog: MetaBlog }) => {
 
             <div className='mt-6 w-full flex items-center justify-between'>
               <div className='flex items-center gap-2'>
-                {blog?.tags.length ? (
+                {blog?.tags?.length ? (
                   <Link
                     href={`${TOPIC_ROUTE}/${topicToSlug(blog?.tags[0])}`}
                     target='_blank'
@@ -176,7 +176,7 @@ export const TrendingBlogCardSmall = ({
 
             <div className='mt-4 w-full flex items-center justify-between'>
               <div className='flex items-center gap-2'>
-                {blog?.tags.length ? (
+                {blog?.tags?.length ? (
                   <Link
                     href={`${TOPIC_ROUTE}/${topicToSlug(blog?.tags[0])}`}
                     target='_blank'

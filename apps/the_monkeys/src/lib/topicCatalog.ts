@@ -83,7 +83,9 @@ export function buildTopicExplorerState(
 async function requestTopicCatalog(): Promise<GetAllCategoriesAPIResponse> {
   const response = await fetch(`${topicCatalogOrigin()}/user/category`, {
     headers: { 'Content-Type': 'application/json' },
-    next: { revalidate: 3600 },
+    // New multiword topics are created asynchronously when articles publish.
+    // Read the current registry so a previous visit cannot hide them for an hour.
+    cache: 'no-store',
   });
   if (!response.ok) {
     throw new Error(

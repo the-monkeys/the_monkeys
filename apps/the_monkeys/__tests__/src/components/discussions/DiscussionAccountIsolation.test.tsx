@@ -66,7 +66,7 @@ it('ignores an older page that finishes after the viewer switches accounts', asy
   );
   const initial = Array.from({ length: 20 }, (_, i) => post(`adult-${i}`));
   const { rerender } = render(<DiscussionListClient initial={initial} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Older discussions' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Older discussions' }));
   mocks.session = { account_id: 'minor', username: 'minor' };
   rerender(<DiscussionListClient initial={initial} />);
   await screen.findByText('fresh viewer post');

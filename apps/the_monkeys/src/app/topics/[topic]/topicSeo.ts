@@ -30,22 +30,29 @@ export function relatedTopicLinks(
   posts: MetaBlog[],
   catalog: GetAllCategoriesAPIResponse
 ): Array<{ name: string; href: string }> {
-  const catalogTopics = new Map(
-    Object.values(catalog.category).flatMap((category) =>
-      category.Topics.map((name) => [topicToSlug(name), name] as const)
-    )
+  const catalogTopics = Object.values(catalog.category).flatMap(
+    (category) => category.Topics
   );
+  const registered = new Set(catalogTopics.map(topicToSlug));
+  const publicPosts = posts.filter(isPublicContentSafe);
+  // Use the same symbol-preserving destination lookup as the topic page.
+  // A last-wins slug map can label the C++ destination as C# (or vice versa).
+  const destinations = publicTopicIndex(catalogTopics, publicPosts);
   const current = topicToSlug(topic);
   const slugs = new Set(
-    posts
-      .filter(isPublicContentSafe)
-      .flatMap((post) => post.tags.map(topicToSlug))
+    publicPosts.flatMap((post) => post.tags.map(topicToSlug))
   );
   return Array.from(slugs)
-    .filter((slug) => slug && slug !== current && catalogTopics.has(slug))
+    .filter(
+      (slug) =>
+        slug &&
+        slug !== current &&
+        registered.has(slug) &&
+        !!destinations.get(slug)?.posts.length
+    )
     .slice(0, 6)
     .map((slug) => ({
-      name: catalogTopics.get(slug)!,
+      name: destinations.get(slug)!.name,
       href: `/topics/${slug}`,
     }));
 }

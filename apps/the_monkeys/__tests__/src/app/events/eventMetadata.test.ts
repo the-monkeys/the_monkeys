@@ -206,7 +206,7 @@ describe('loadEventForMetadata', () => {
     expect(event.offers.validFrom).toBe('2026-11-20T09:00:00.000Z');
     expect(event.offers.price).toBe('0');
     expect(event.location.url).toBe(
-      'https://monkeys.example.test/events/local-dated-event'
+      'https://monkeys.com.co/events/local-dated-event'
     );
     expect(markup).not.toContain('attendees-only');
   });

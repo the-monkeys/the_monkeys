@@ -1,14 +1,11 @@
 import { API_URL, API_URL_V2 } from '@/constants/api';
 import { isPublicContentSafe } from '@/lib/publicContentSafety';
 import { normalizePublicPosts } from '@/lib/publicPostMetadata';
-import {
-  type RestrictedPostLocation,
-  normalizeRestrictedPostLocations,
-} from '@/lib/restrictedPostLocations';
+import { type RestrictedPostLocation } from '@/lib/restrictedPostLocations';
 import { fetchTopicCatalogStrict } from '@/lib/topicCatalog';
 import { GetMetaFeedBlogs, MetaBlog } from '@/services/blog/blogTypes';
-import { EventItem, ListEventsResp } from '@/services/events/eventTypes';
-import { GroupItem, ListGroupsResp } from '@/services/groups/groupsTypes';
+import { EventItem } from '@/services/events/eventTypes';
+import { GroupItem } from '@/services/groups/groupsTypes';
 
 export { normalizePublicPosts } from '@/lib/publicPostMetadata';
 
@@ -23,11 +20,16 @@ function catalogOriginV2(): string {
   return (API_URL_V2 || PRODUCTION_API_V2).replace(/\/$/, '');
 }
 
-async function getJson<T>(origin: string, path: string): Promise<T | null> {
+async function getJson<T>(
+  origin: string,
+  path: string,
+  signal?: AbortSignal
+): Promise<T | null> {
   const url = `${origin}${path}`;
   const res = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
+    ...(signal ? { signal } : {}),
   });
   if (res.status === 404) return null;
   if (!res.ok) {
@@ -72,120 +74,157 @@ export async function fetchRecentPublicPosts(): Promise<MetaBlog[]> {
   );
 }
 
-async function collectPublicPosts(
-  pageSize = 500,
-  restricted?: RestrictedPostLocation[]
-): Promise<MetaBlog[]> {
-  const posts: MetaBlog[] = [];
-  let offset = 0;
-  let knownTotal: number | undefined;
-  const pages = new Set<string>();
-  const previousIds = new Set<string>();
-
-  for (let page = 0; page < 100; page += 1) {
-    const data = await getJson<GetMetaFeedBlogs>(
-      catalogOriginV2(),
-      `/blog/meta-feed?limit=${pageSize}&offset=${offset}`
-    );
-    if (!data) throw new Error('Public post catalog is unavailable');
-    if (data.blogs !== null && !Array.isArray(data.blogs)) {
-      throw new Error('Public post catalog returned an invalid post list');
-    }
-    const hasTotal = Object.prototype.hasOwnProperty.call(data, 'total_blogs');
-    if (
-      hasTotal &&
-      (typeof data.total_blogs !== 'number' ||
-        !Number.isSafeInteger(data.total_blogs) ||
-        data.total_blogs < 0)
-    ) {
-      throw new Error(
-        'Public post catalog is incomplete: invalid declared total'
-      );
-    }
-    for (const row of data.blogs ?? []) {
-      if (
-        !row ||
-        typeof row !== 'object' ||
-        typeof row.blog_id !== 'string' ||
-        !row.blog_id.trim()
-      ) {
-        throw new Error(
-          'Public post catalog is incomplete: invalid row identity'
-        );
-      }
-    }
-    const declaredTotal = hasTotal ? data.total_blogs : undefined;
-    if (declaredTotal !== undefined) {
-      if (
-        !Number.isSafeInteger(declaredTotal) ||
-        (knownTotal !== undefined && declaredTotal !== knownTotal)
-      ) {
-        throw new Error(
-          'Public post catalog is incomplete: declared total changed or is invalid'
-        );
-      }
-      knownTotal = declaredTotal;
-    }
-    const pagePosts = normalizePublicPosts(data);
-    if (restricted) restricted.push(...normalizeRestrictedPostLocations(data));
-    const rawCount = Array.isArray(data.blogs) ? data.blogs.length : 0;
-    if (rawCount > 0) {
-      const pageKey = JSON.stringify(data.blogs.map((post) => post?.blog_id));
-      if (pages.has(pageKey))
-        throw new Error('Public post catalog repeated a page without progress');
-      pages.add(pageKey);
-      const rawIds = data.blogs
-        .map((post) => post?.blog_id)
-        .filter((id): id is string => typeof id === 'string' && !!id);
-      const pageIds = new Set(rawIds);
-      if (pageIds.size !== rawIds.length) {
-        throw new Error(
-          'Public post catalog is incomplete: duplicate IDs within a page'
-        );
-      }
-      if (Array.from(pageIds).some((id) => previousIds.has(id))) {
-        throw new Error('Public post catalog is incomplete: overlapping pages');
-      }
-      pageIds.forEach((id) => previousIds.add(id));
-    }
-    posts.push(...pagePosts);
-    const total = knownTotal;
-    if (total !== undefined && offset + rawCount > total) {
-      throw new Error(
-        'Public post catalog is incomplete: row count exceeds declared total'
-      );
-    }
-    if (rawCount === 0 && total !== undefined && offset < total) {
-      throw new Error(
-        'Public post catalog is incomplete: remaining posts were not returned'
-      );
-    }
-    if (
-      rawCount === 0 ||
-      (total === undefined && rawCount < pageSize) ||
-      (total !== undefined && offset + rawCount >= total)
-    ) {
-      return uniqueBy(posts, (post) => post.blog_id);
-    }
-    offset += rawCount;
-  }
-
-  throw new Error('Public post catalog exceeded the discovery page limit');
-}
-
-export async function fetchPublicPosts(pageSize = 500): Promise<MetaBlog[]> {
-  return collectPublicPosts(pageSize);
-}
-export async function fetchSitemapPostCatalog(
-  includeRestricted = false,
-  pageSize = 500
-): Promise<{ posts: MetaBlog[]; restricted: RestrictedPostLocation[] }> {
-  const restricted: RestrictedPostLocation[] = [];
-  const posts = await collectPublicPosts(
-    pageSize,
-    includeRestricted ? restricted : undefined
+export function isCatalogPartition(value: string): boolean {
+  return (
+    /^(0|[1-9][0-9]{0,18})$/.test(value) &&
+    (value.length < 19 || value <= '9223372036854775807')
   );
+}
+
+function afterPartition(value: string, previous: string): boolean {
+  return (
+    value.length > previous.length ||
+    (value.length === previous.length && value > previous)
+  );
+}
+
+async function getPublicCatalog(
+  query: URLSearchParams,
+  timeoutMs = 35000
+): Promise<Record<string, unknown>> {
+  const data = await getJson<Record<string, unknown>>(
+    catalogOriginV2(),
+    `/blog/public-catalog?${query}`,
+    AbortSignal.timeout(timeoutMs)
+  );
+  if (!data || Array.isArray(data) || data.catalog_version !== '1')
+    throw new Error(
+      'Public catalog is unavailable or has an unsupported version'
+    );
+  return data;
+}
+
+/** A bounded keyset manifest page; never loads the post partitions themselves. */
+export async function fetchPublicCatalogPartitions(
+  after?: string,
+  timeoutMs = 35000
+): Promise<{
+  partitions: string[];
+  nextPartition?: string;
+}> {
+  if (after !== undefined && !isCatalogPartition(after))
+    throw new Error('Invalid catalog partition cursor');
+  const query = new URLSearchParams({ partitions: '1' });
+  if (after !== undefined) query.set('after_partition', after);
+  const data = await getPublicCatalog(query, timeoutMs);
+  if (!Array.isArray(data.partitions) || data.partitions.length > 5000)
+    throw new Error('Invalid public catalog partition manifest');
+  let previous = after;
+  for (const partition of data.partitions) {
+    if (
+      typeof partition !== 'string' ||
+      !isCatalogPartition(partition) ||
+      (previous !== undefined && !afterPartition(partition, previous))
+    )
+      throw new Error('Public catalog partition manifest did not progress');
+    previous = partition;
+  }
+  const next = data.next_partition;
+  if (
+    next !== undefined &&
+    (typeof next !== 'string' || !data.partitions.length || next !== previous)
+  )
+    throw new Error('Invalid public catalog partition continuation');
+  return {
+    partitions: data.partitions as string[],
+    ...(typeof next === 'string' ? { nextPartition: next } : {}),
+  };
+}
+
+function catalogPosts(
+  data: Record<string, unknown>,
+  maximum: number
+): MetaBlog[] {
+  if (!Array.isArray(data.blogs) || data.blogs.length > maximum)
+    throw new Error('Invalid public catalog post partition');
+  const ids = new Set<string>();
+  for (const raw of data.blogs) {
+    if (
+      !raw ||
+      typeof raw !== 'object' ||
+      typeof raw.blog_id !== 'string' ||
+      !raw.blog_id.trim() ||
+      ids.has(raw.blog_id)
+    )
+      throw new Error('Invalid or duplicate public catalog post identity');
+    ids.add(raw.blog_id);
+  }
+  return normalizePublicPosts(data);
+}
+
+const restrictedLocationPath = new RegExp(
+  '^/blog/[\\p{L}\\p{N}\\p{M}_-]+$',
+  'u'
+);
+
+function validRestrictedLocationPath(path: string): boolean {
+  if (path.length > 4096) return false;
+  try {
+    return restrictedLocationPath.test(decodeURIComponent(path));
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchPublicCatalogPartition(
+  partition: string,
+  includeRestricted = false
+): Promise<{
+  posts: MetaBlog[];
+  restricted: RestrictedPostLocation[];
+}> {
+  if (!isCatalogPartition(partition))
+    throw new Error('Invalid catalog partition');
+  const query = new URLSearchParams({ partition });
+  if (includeRestricted) query.set('include_restricted', '1');
+  const data = await getPublicCatalog(query);
+  const posts = catalogPosts(data, 500);
+  const restricted: RestrictedPostLocation[] = [];
+  if (includeRestricted && data.restrictedPostLocations !== undefined) {
+    if (
+      !Array.isArray(data.restrictedPostLocations) ||
+      data.restrictedPostLocations.length > 500
+    )
+      throw new Error('Invalid restricted public catalog partition');
+    for (const location of data.restrictedPostLocations) {
+      if (
+        !location ||
+        typeof location !== 'object' ||
+        typeof location.path !== 'string' ||
+        !validRestrictedLocationPath(location.path) ||
+        typeof location.published_time !== 'string' ||
+        !Number.isFinite(Date.parse(location.published_time)) ||
+        Date.parse(location.published_time) > Date.now() ||
+        (location.content_modified_at !== undefined &&
+          (typeof location.content_modified_at !== 'string' ||
+            !Number.isFinite(Date.parse(location.content_modified_at))))
+      )
+        throw new Error('Invalid restricted public catalog location');
+      restricted.push(location);
+    }
+  }
   return { posts, restricted: uniqueBy(restricted, (item) => item.path) };
+}
+
+/** Anonymous eligibility lookup only: this endpoint never reads an article body. */
+export async function fetchPublicPostById(
+  id: string
+): Promise<MetaBlog | null> {
+  const data = await getPublicCatalog(new URLSearchParams({ blog_id: id }));
+  const posts = catalogPosts(data, 1);
+  if (posts.some((post) => post.blog_id !== id))
+    throw new Error('Public catalog returned a different article identity');
+  return posts[0] ?? null;
 }
 
 export async function fetchPublicTopics(): Promise<string[]> {
@@ -221,31 +260,110 @@ export function normalizePublicEvents(value: unknown): EventItem[] {
   });
 }
 
-export async function fetchPublicEvents(pageSize = 100): Promise<EventItem[]> {
-  const events: EventItem[] = [];
+// Event/group APIs accept at most 100 rows and may cap a page further. Their
+// total uses the same visibility filters as the SQL page, before gateway rating
+// masks and client safety exclusions. Count raw slots, not the safe output size.
+async function collectPublicDirectory<T extends { id: number }>(
+  field: 'events' | 'groups',
+  requestedSize: number,
+  normalize: (value: unknown) => T[]
+): Promise<T[]> {
+  const pageSize =
+    Number.isSafeInteger(requestedSize) && requestedSize > 0
+      ? Math.min(requestedSize, 100)
+      : 100;
+  const items: T[] = [];
+  const ids = new Set<number>();
   let offset = 0;
+  let knownTotal: number | undefined;
 
   for (let page = 0; page < 100; page += 1) {
-    const data = await getJson<ListEventsResp>(
+    const filters = field === 'events' ? 'date=all&' : 'public_only=1&';
+    const data = await getJson<Record<string, unknown>>(
       catalogOrigin(),
-      `/events?date=all&limit=${pageSize}&offset=${offset}`
+      `/${field}?${filters}limit=${pageSize}&offset=${offset}`
     );
-    if (!data) break;
-    const pageEvents = normalizePublicEvents(data);
-    events.push(...pageEvents);
-    const rawCount = Array.isArray(data.events) ? data.events.length : 0;
-    const total = totalFrom(data, 'total');
     if (
-      rawCount === 0 ||
-      rawCount < pageSize ||
-      (total !== undefined && offset + rawCount >= total)
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      data.error
     ) {
-      break;
+      throw new Error('Public directory catalog is unavailable');
     }
-    offset += rawCount;
+    const raw = data[field];
+    if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
+      throw new Error('Public directory catalog returned an invalid list');
+    }
+    // Protobuf omitempty emits {} or { total: 0 } for an empty list. Unknown
+    // envelope fields must not turn an upstream error into a successful empty.
+    if (raw === undefined && Object.keys(data).some((key) => key !== 'total')) {
+      throw new Error('Public directory catalog returned an invalid envelope');
+    }
+    if (Object.prototype.hasOwnProperty.call(data, 'total')) {
+      const total = data.total;
+      if (
+        typeof total !== 'number' ||
+        !Number.isSafeInteger(total) ||
+        total < 0 ||
+        (knownTotal !== undefined && total !== knownTotal)
+      ) {
+        throw new Error(
+          'Public directory catalog has an invalid or changing total'
+        );
+      }
+      knownTotal = total;
+    }
+    const rows: unknown[] = raw ?? [];
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error('Public directory catalog has an invalid row identity');
+      }
+      // Gateway not_found masks deliberately omit numeric IDs. They still occupy
+      // raw page slots, but cannot enter the public output or identity checks.
+      if (!isPublicContentSafe(row)) continue;
+      if (
+        !('id' in row) ||
+        typeof row.id !== 'number' ||
+        !Number.isSafeInteger(row.id) ||
+        row.id <= 0
+      ) {
+        throw new Error('Public directory catalog has an invalid row identity');
+      }
+    }
+    const publicItems = normalize(data);
+    for (const item of publicItems) {
+      if (ids.has(item.id)) {
+        throw new Error(
+          'Public directory catalog repeated or overlapped row identities'
+        );
+      }
+      ids.add(item.id);
+    }
+    const nextOffset = offset + rows.length;
+    if (
+      knownTotal !== undefined &&
+      (nextOffset > knownTotal || (rows.length === 0 && offset < knownTotal))
+    ) {
+      throw new Error(
+        'Public directory catalog is incomplete: inconsistent row count'
+      );
+    }
+    items.push(...publicItems);
+    if (
+      rows.length === 0 ||
+      (knownTotal === undefined && rows.length < pageSize) ||
+      nextOffset === knownTotal
+    ) {
+      return items;
+    }
+    offset = nextOffset;
   }
+  throw new Error('Public directory catalog exceeded the discovery page limit');
+}
 
-  return uniqueBy(events, (event) => event.id);
+export async function fetchPublicEvents(pageSize = 100): Promise<EventItem[]> {
+  return collectPublicDirectory('events', pageSize, normalizePublicEvents);
 }
 
 export function normalizePublicGroups(value: unknown): GroupItem[] {
@@ -272,28 +390,5 @@ export function normalizePublicGroups(value: unknown): GroupItem[] {
 }
 
 export async function fetchPublicGroups(pageSize = 100): Promise<GroupItem[]> {
-  const groups: GroupItem[] = [];
-  let offset = 0;
-
-  for (let page = 0; page < 100; page += 1) {
-    const data = await getJson<ListGroupsResp>(
-      catalogOrigin(),
-      `/groups?limit=${pageSize}&offset=${offset}&public_only=1`
-    );
-    if (!data) break;
-    const pageGroups = normalizePublicGroups(data);
-    groups.push(...pageGroups);
-    const rawCount = Array.isArray(data.groups) ? data.groups.length : 0;
-    const total = totalFrom(data, 'total');
-    if (
-      rawCount === 0 ||
-      rawCount < pageSize ||
-      (total !== undefined && offset + rawCount >= total)
-    ) {
-      break;
-    }
-    offset += rawCount;
-  }
-
-  return uniqueBy(groups, (group) => group.id);
+  return collectPublicDirectory('groups', pageSize, normalizePublicGroups);
 }

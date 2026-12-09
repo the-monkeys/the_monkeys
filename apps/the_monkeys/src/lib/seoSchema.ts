@@ -130,12 +130,6 @@ export function eventJsonLd(event: EventItem) {
           url: absoluteUrl(`/${event.organizer_username}`),
         }
       : publisherOrg(),
-    performer: event.organizer_username
-      ? {
-          '@type': 'Person',
-          name: event.organizer_username,
-        }
-      : undefined,
     eventSchedule: event.recurrence_text
       ? {
           '@type': 'Schedule',

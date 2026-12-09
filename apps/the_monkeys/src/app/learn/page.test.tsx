@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LearnPage, { metadata } from './page';
 
 const { catalog } = vi.hoisted(() => ({ catalog: vi.fn() }));
-vi.mock('@/lib/seoCatalog', () => ({ fetchPublicPosts: catalog }));
+vi.mock('@/lib/seoCatalog', () => ({ fetchRecentPublicPosts: catalog }));
 
 const post: MetaBlog = {
   blog_id: 'public123',

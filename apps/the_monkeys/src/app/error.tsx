@@ -1,6 +1,9 @@
 'use client';
 
+import { startTransition } from 'react';
+
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 export default function AppError({
   reset,
@@ -8,6 +11,15 @@ export default function AppError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+
+  function retry() {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  }
+
   return (
     <main className='min-h-[60vh] px-4 py-16 flex items-center justify-center'>
       <section
@@ -27,7 +39,7 @@ export default function AppError({
         <div className='mt-7 flex flex-col justify-center gap-3 sm:flex-row'>
           <button
             type='button'
-            onClick={reset}
+            onClick={retry}
             className='rounded-full bg-brand-orange px-5 py-2.5 font-inter text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2'
           >
             Try again

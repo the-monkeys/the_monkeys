@@ -1,10 +1,14 @@
 import { GET as getLlmsText } from '@/app/llms.txt/route';
 import robots from '@/app/robots';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/seoCatalog', () => ({
+  fetchPublicCatalogPartitions: async () => ({ partitions: [] }),
+}));
 
 describe('crawler discovery routes', () => {
-  it('explicitly permits search and assistant crawlers on public pages', () => {
-    const route = robots();
+  it('explicitly permits search and assistant crawlers on public pages', async () => {
+    const route = await robots();
 
     expect(route.rules).toEqual(
       expect.arrayContaining([

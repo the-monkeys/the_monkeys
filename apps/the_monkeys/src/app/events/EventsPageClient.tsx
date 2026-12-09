@@ -37,14 +37,15 @@ export default function EventsPageClient() {
   const tab = parseEventTab(searchParams.get('tab'));
 
   const setTab = (next: EventTab) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('page');
+    const destination = eventsTabLocation(pathname, params.toString(), next);
     if ((next === 'going' || next === 'hosting') && !session) {
-      router.push(
-        loginHref(eventsTabLocation(pathname, searchParams.toString(), next))
-      );
+      router.push(loginHref(destination));
       return;
     }
     if (next === tab) return;
-    router.push(eventsTabLocation(pathname, searchParams.toString(), next), {
+    router.push(destination, {
       scroll: false,
     });
   };

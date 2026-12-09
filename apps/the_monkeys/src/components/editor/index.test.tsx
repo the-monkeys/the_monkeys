@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   mounts: 0,
   failSave: false,
   ready: null as Promise<void> | null,
+  saved: null as any,
 }));
 vi.mock('@/config/editor/monkeys_editor.config', () => ({
   getEditorConfig: () => ({ holder: 'monkeys_editor_editor-container' }),
@@ -27,8 +28,13 @@ vi.mock('@themonkeys/monkeys-editor', () => ({
           ? document.getElementById(options.holder)!
           : options.holder;
       this.blocks = {
-        getBlocksCount: () => 0,
-        getBlockByIndex: () => undefined,
+        getBlocksCount: () => state.saved?.blocks.length ?? 0,
+        getBlockByIndex: (index: number) => {
+          const block = state.saved?.blocks[index];
+          return block
+            ? { id: block.id, name: block.type, isEmpty: false }
+            : undefined;
+        },
         render: async (data: any) => {
           this.holder.textContent = data.blocks[0].data.text;
         },
@@ -46,7 +52,7 @@ vi.mock('@themonkeys/monkeys-editor', () => ({
     save() {
       return state.failSave
         ? Promise.reject(new Error('save failed'))
-        : Promise.resolve({ blocks: [] });
+        : Promise.resolve(state.saved ?? { blocks: [] });
     }
   },
 }));
@@ -56,6 +62,7 @@ afterEach(() => {
   state.mounts = 0;
   state.failSave = false;
   state.ready = null;
+  state.saved = null;
   vi.restoreAllMocks();
 });
 const data = {
@@ -120,4 +127,27 @@ it('reports a failed save during undo without an unhandled rejection', async () 
     )
   );
   expect(view.container.textContent).toContain('Existing title');
+});
+
+it('exposes an awaited final capture and propagates save errors before publication', async () => {
+  state.saved = data;
+  const handles = vi.fn();
+  const view = render(
+    <Editor
+      blogId='test'
+      data={data}
+      onChange={() => {}}
+      onFlushHandleChange={handles}
+    />
+  );
+  await waitFor(() =>
+    expect(handles).toHaveBeenCalledWith(expect.any(Function))
+  );
+  const flush = handles.mock.calls.at(-1)![0];
+  const captured = await flush();
+  expect(captured.blocks).toBeDefined();
+  state.failSave = true;
+  await expect(flush()).rejects.toThrow('save failed');
+  view.unmount();
+  expect(handles).toHaveBeenLastCalledWith(null);
 });

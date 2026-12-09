@@ -114,7 +114,7 @@ const Render = ({ input, theme, accent }: SnapshotRenderProps): JSX.Element => {
           </Col>
         </Row>
         <div style={{ display: 'flex', color: theme.muted, fontSize: 18 }}>
-          themonkeys.live
+          {BRAND_URL}
         </div>
       </Row>
       <DiscussionSource input={input} theme={theme} />

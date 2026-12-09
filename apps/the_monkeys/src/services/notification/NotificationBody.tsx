@@ -4,8 +4,6 @@ import { type ReactNode } from 'react';
 
 import Link from 'next/link';
 
-import { LIVE_URL } from '@/constants/api';
-
 import { FRNNotification } from './notificationTypes';
 
 // Variables that represent a username — rendered as @username links.
@@ -38,7 +36,6 @@ export function NotificationBody({ notif }: { notif: FRNNotification }) {
 
   if (!data || !body) return <span>{body}</span>;
 
-  const baseUrl = LIVE_URL || '';
   const blogId = data.blog_id ? String(data.blog_id) : '';
   const eventSlug = data.event_slug ? String(data.event_slug) : '';
   const groupSlug = data.group_slug ? String(data.group_slug) : '';
@@ -63,7 +60,7 @@ export function NotificationBody({ notif }: { notif: FRNNotification }) {
       parts.push(
         <Link
           key={`${key}-${match.index}`}
-          href={`${baseUrl}/${val}`}
+          href={`/${val}`}
           className='font-semibold hover:underline'
           onClick={(e) => e.stopPropagation()}
         >
@@ -75,7 +72,7 @@ export function NotificationBody({ notif }: { notif: FRNNotification }) {
       parts.push(
         <Link
           key={`${key}-${match.index}`}
-          href={`${baseUrl}/blog/${id}`}
+          href={`/blog/${id}`}
           className='font-semibold hover:underline'
           onClick={(e) => e.stopPropagation()}
         >
@@ -86,7 +83,7 @@ export function NotificationBody({ notif }: { notif: FRNNotification }) {
       parts.push(
         <Link
           key={`${key}-${match.index}`}
-          href={`${baseUrl}/events/${eventSlug || val}`}
+          href={`/events/${eventSlug || val}`}
           className='font-semibold hover:underline'
           onClick={(e) => e.stopPropagation()}
         >
@@ -97,7 +94,7 @@ export function NotificationBody({ notif }: { notif: FRNNotification }) {
       parts.push(
         <Link
           key={`${key}-${match.index}`}
-          href={`${baseUrl}/groups/${groupSlug || val}`}
+          href={`/groups/${groupSlug || val}`}
           className='font-semibold hover:underline'
           onClick={(e) => e.stopPropagation()}
         >

@@ -12,7 +12,13 @@ import { Button } from '@the-monkeys/ui/atoms/button';
 
 const PAGE_SIZE = 20;
 
-export function DiscussionListClient({ initial }: { initial: Discussion[] }) {
+export function DiscussionListClient({
+  initial,
+  initialCursor,
+}: {
+  initial: Discussion[];
+  initialCursor?: string;
+}) {
   const { data: session } = useAuth();
   const viewer = session?.account_id || session?.username || null;
   const [owner, setOwner] = useState(viewer);
@@ -24,8 +30,9 @@ export function DiscussionListClient({ initial }: { initial: Discussion[] }) {
   }
   return (
     <ViewerDiscussionList
-      key={viewer || 'anonymous'}
+      key={`${viewer || 'anonymous'}:${initialCursor || ''}`}
       initial={useInitial ? initial : undefined}
+      initialCursor={initialCursor}
       refreshToken={initial}
       signedIn={Boolean(session?.username)}
     />
@@ -36,10 +43,12 @@ function ViewerDiscussionList({
   initial,
   refreshToken,
   signedIn,
+  initialCursor,
 }: {
   initial?: Discussion[];
   refreshToken: Discussion[];
   signedIn: boolean;
+  initialCursor?: string;
 }) {
   const [posts, setPosts] = useState<Discussion[]>(initial ?? []);
   const [hasMore, setHasMore] = useState((initial?.length ?? 0) >= PAGE_SIZE);
@@ -53,7 +62,7 @@ function ViewerDiscussionList({
       setHasMore(initial.length >= PAGE_SIZE);
     } else {
       setBusy(true);
-      void listDiscussions({ kind: 'site' })
+      void listDiscussions({ kind: 'site' }, initialCursor)
         .then((page) => {
           if (request.current !== version) return;
           const fresh = Array.isArray(page?.discussions)
@@ -72,7 +81,7 @@ function ViewerDiscussionList({
     return () => {
       ++request.current;
     };
-  }, [initial, refreshToken]);
+  }, [initial, refreshToken, initialCursor]);
 
   async function loadOlder() {
     const last = posts[posts.length - 1];
@@ -107,14 +116,24 @@ function ViewerDiscussionList({
       ) : null}
       {posts.length > 0 && hasMore ? (
         <div className='mt-6 flex justify-center'>
-          <Button
-            disabled={busy}
-            onClick={loadOlder}
-            size='sm'
-            type='button'
-            variant='outline'
-          >
-            Older discussions
+          <Button asChild size='sm' variant='outline'>
+            <a
+              aria-disabled={busy || undefined}
+              href={`/discussions?before_id=${encodeURIComponent(posts[posts.length - 1].public_id)}`}
+              onClick={(event) => {
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                void loadOlder();
+              }}
+            >
+              Older discussions
+            </a>
           </Button>
         </div>
       ) : null}

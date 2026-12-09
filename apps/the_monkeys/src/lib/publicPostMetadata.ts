@@ -1,4 +1,5 @@
 import { isPublicContentSafe } from '@/lib/publicContentSafety';
+import { normalizeTopicSenses } from '@/lib/topicSenseMetadata';
 import type { MetaBlog } from '@/services/blog/blogTypes';
 
 export function normalizePublicPosts(value: unknown): MetaBlog[] {
@@ -31,8 +32,10 @@ export function normalizePublicPosts(value: unknown): MetaBlog[] {
     ) {
       return [];
     }
+    const senses = normalizeTopicSenses(post.topic_senses);
     return [
       {
+        ...(senses ? { topic_senses: senses } : {}),
         blog_id: post.blog_id,
         title: post.title.trim(),
         ...(typeof post.rss_guid === 'string'

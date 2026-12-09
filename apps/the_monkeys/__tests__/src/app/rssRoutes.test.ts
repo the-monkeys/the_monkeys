@@ -63,7 +63,8 @@ it('preserves public event items while excluding private events', async () => {
     status: 'published',
     visibility: 'public',
     event_type: 'virtual',
-    start_time: '2026-11-12T13:30:00Z',
+    start_time: '2026-12-12T13:30:00Z',
+    created_at: '2026-11-12T13:30:00Z',
   };
   vi.stubGlobal(
     'fetch',
@@ -134,4 +135,65 @@ it('keeps older public posts and their stable RSS identity', async () => {
     /<guid isPermaLink="true">[^<]+\/blog\/older-post-older1<\/guid>/
   );
   expect(xml).not.toContain('Members post');
+});
+
+describe('event RSS publication evidence', () => {
+  const event = {
+    id: 31,
+    title: 'Future community meetup',
+    slug: 'future-meetup',
+    status: 'published',
+    visibility: 'public',
+    event_type: 'virtual',
+    start_time: '2027-01-20T10:00:00Z',
+  };
+  it.each([
+    ['2026-11-20T14:30:00+05:30', 'Fri, 20 Nov 2026 09:00:00 GMT'],
+    [{ seconds: 1795165200, nanos: 0 }, 'Fri, 20 Nov 2026 09:00:00 GMT'],
+  ])(
+    'uses creation evidence %j without changing the public GUID',
+    async (created_at, expected) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({ events: [{ ...event, created_at }], total: 1 })
+        )
+      );
+      const xml = await (await events.GET()).text();
+      expect(xml).toContain(`<pubDate>${expected}</pubDate>`);
+      expect(xml).toContain(
+        '<guid isPermaLink="true">https://monkeys.com.co/events/future-meetup</guid>'
+      );
+      expect(xml).toContain(
+        '<link>https://monkeys.com.co/events/future-meetup</link>'
+      );
+      expect(xml).not.toContain('2027');
+    }
+  );
+  it.each([
+    undefined,
+    null,
+    '',
+    'invalid',
+    '2026-11-31T09:00:00Z',
+    { seconds: 'invalid' },
+    { seconds: 1e30 },
+    { seconds: 1, nanos: 1e30 },
+  ])(
+    'omits unavailable or invalid creation evidence %j',
+    async (created_at) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({ events: [{ ...event, created_at }], total: 1 })
+        )
+      );
+      const response = await events.GET();
+      expect(response.status).toBe(200);
+      const xml = await response.text();
+      expect(xml).not.toContain('<pubDate>');
+      expect(xml).not.toContain('Invalid Date');
+      expect(xml).toContain('/events/future-meetup</link>');
+    }
+  );
 });

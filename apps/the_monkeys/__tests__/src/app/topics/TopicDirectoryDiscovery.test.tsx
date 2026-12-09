@@ -1,6 +1,6 @@
 import TopicsExplorerClient from '@/app/topics/explore/TopicsExplorerClient';
 import ExploreTopicsPage from '@/app/topics/explore/page';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchPublicTopicPage } from '@/lib/publicTopicPage';
 import { buildTopicExplorerState } from '@/lib/topicCatalog';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -33,17 +33,19 @@ vi.mock('@/lib/topicCatalog', async (original) => ({
   ...(await original<typeof import('@/lib/topicCatalog')>()),
   fetchTopicCatalog: vi.fn(async () => catalog),
 }));
-vi.mock('@/lib/seoCatalog', () => ({
-  fetchPublicPosts: vi.fn(async () =>
-    Object.values(catalog.category)
+vi.mock('@/lib/publicTopicPage', async (original) => ({
+  ...(await original<typeof import('@/lib/publicTopicPage')>()),
+  fetchPublicTopicPage: vi.fn(async () => ({
+    posts: Object.values(catalog.category)
       .flatMap((value) => value.Topics)
       .map((tag, index) => ({
         blog_id: 'post' + index,
         title: tag,
         tags: [tag],
-      }))
-  ),
+      })),
+  })),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ isSuccess: false }),
 }));
@@ -61,16 +63,18 @@ vi.mock('@/app/topics/explore/components/AddTopicDialog', () => ({
 afterEach(() => {
   cleanup();
   clientCatalog.value = undefined;
-  vi.mocked(fetchPublicPosts).mockReset();
-  vi.mocked(fetchPublicPosts).mockImplementation(
+  vi.mocked(fetchPublicTopicPage).mockReset();
+  vi.mocked(fetchPublicTopicPage).mockImplementation(
     async () =>
-      Object.values(catalog.category)
-        .flatMap((value) => value.Topics)
-        .map((tag, index) => ({
-          blog_id: 'post' + index,
-          title: tag,
-          tags: [tag],
-        })) as never
+      ({
+        posts: Object.values(catalog.category)
+          .flatMap((value) => value.Topics)
+          .map((tag, index) => ({
+            blog_id: 'post' + index,
+            title: tag,
+            tags: [tag],
+          })),
+      }) as never
   );
 });
 
@@ -203,16 +207,18 @@ describe('topic directory crawlable continuation', () => {
 });
 
 it('hides topics without eligible public posts in server HTML and after the full taxonomy hydrates', async () => {
-  vi.mocked(fetchPublicPosts).mockResolvedValue([
-    { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
-    {
-      blog_id: 'hidden',
-      title: 'Hidden',
-      tags: ['AI'],
-      audience: 'group_only',
-    },
-    { blog_id: 'draft', title: 'Draft', tags: ['Art'], is_draft: true },
-  ] as never);
+  vi.mocked(fetchPublicTopicPage).mockResolvedValue({
+    posts: [
+      { blog_id: 'go', title: 'Go systems', tags: ['Go'] },
+      {
+        blog_id: 'hidden',
+        title: 'Hidden',
+        tags: ['AI'],
+        audience: 'group_only',
+      },
+      { blog_id: 'draft', title: 'Draft', tags: ['Art'], is_draft: true },
+    ],
+  } as never);
   const page = await ExploreTopicsPage({ searchParams: {} });
   const html = renderToStaticMarkup(page);
   expect(html).toContain('href="/topics/go"');
@@ -227,4 +233,128 @@ it('hides topics without eligible public posts in server HTML and after the full
       .getAttribute('href')
   ).toBe('/topics/technology-engineering?view=category');
   expect(view.queryByRole('heading', { name: 'Culture' })).toBeNull();
+});
+
+describe('alphabet navigation only offers populated public categories', () => {
+  it('only renders category initials that survive public visibility filtering', () => {
+    clientCatalog.value = catalog;
+    const view = render(
+      <TopicsExplorerClient
+        {...buildTopicExplorerState(catalog)}
+        publicTopicLabels={['Go']}
+      />
+    );
+    expect(view.getByRole('button', { name: 'All' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'T' })).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'C' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'B' })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'T' }));
+    expect(view.getByRole('link', { name: 'Go' })).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'All' }));
+    expect(view.getByRole('link', { name: 'Go' })).toBeTruthy();
+  });
+  it('hides the complete alphabet when there are no eligible public topics', () => {
+    clientCatalog.value = catalog;
+    const view = render(
+      <TopicsExplorerClient
+        initialCategories={{ category: {} }}
+        publicTopicLabels={[]}
+      />
+    );
+    expect(view.queryByRole('button', { name: 'All' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'T' })).toBeNull();
+    expect(view.getByText('No topics available at this moment.')).toBeTruthy();
+  });
+  it('does not expose letters for empty categories before client hydration', () => {
+    const view = render(
+      <TopicsExplorerClient
+        initialCategories={{
+          category: { Business: { Topics: [] }, Tech: { Topics: ['Go'] } },
+        }}
+      />
+    );
+    expect(view.queryByRole('button', { name: 'B' })).toBeNull();
+    expect(view.getByRole('button', { name: 'T' })).toBeTruthy();
+    expect(view.queryByRole('heading', { name: 'Business' })).toBeNull();
+  });
+  it('matches category initials without depending on letter case or edge spaces', () => {
+    const view = render(
+      <TopicsExplorerClient
+        initialCategories={{ category: { ' technology ': { Topics: ['Go'] } } }}
+      />
+    );
+    fireEvent.click(view.getByRole('button', { name: 'T' }));
+    expect(view.getByRole('link', { name: 'Go' })).toBeTruthy();
+  });
+  it('returns to all available categories if the selected letter disappears', () => {
+    clientCatalog.value = catalog;
+    const props = buildTopicExplorerState(catalog);
+    const view = render(
+      <TopicsExplorerClient {...props} publicTopicLabels={['Go', 'Art']} />
+    );
+    fireEvent.click(view.getByRole('button', { name: 'C' }));
+    expect(view.queryByRole('link', { name: 'Go' })).toBeNull();
+    view.rerender(
+      <TopicsExplorerClient {...props} publicTopicLabels={['Go']} />
+    );
+    expect(view.queryByRole('button', { name: 'C' })).toBeNull();
+    expect(view.getByRole('link', { name: 'Go' })).toBeTruthy();
+  });
+});
+
+describe('topic directory search', () => {
+  it('finds a topic and clears back to the full public directory', () => {
+    clientCatalog.value = catalog;
+    const view = render(
+      <TopicsExplorerClient {...buildTopicExplorerState(catalog)} />
+    );
+    fireEvent.change(view.getByRole('searchbox', { name: 'Find a topic' }), {
+      target: { value: ' go ' },
+    });
+    expect(view.getByRole('link', { name: 'Go' })).toBeTruthy();
+    expect(view.queryByRole('link', { name: 'Art' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'C' })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Clear topic search' }));
+    expect(view.getByRole('link', { name: 'Art' })).toBeTruthy();
+  });
+  it('matches a category name without hiding its eligible topics', () => {
+    const view = render(
+      <TopicsExplorerClient {...buildTopicExplorerState(catalog)} />
+    );
+    fireEvent.change(view.getByRole('searchbox', { name: 'Find a topic' }), {
+      target: { value: 'culture' },
+    });
+    expect(view.getByRole('link', { name: 'Art' })).toBeTruthy();
+    expect(view.queryByRole('link', { name: 'Go' })).toBeNull();
+  });
+  it('searches beyond the first six server topics without waiting for a client fetch', () => {
+    const view = render(
+      <TopicsExplorerClient
+        {...buildTopicExplorerState(catalog)}
+        authorCategories={catalog}
+        publicTopicLabels={Object.values(catalog.category).flatMap(
+          (c) => c.Topics
+        )}
+      />
+    );
+    fireEvent.change(view.getByRole('searchbox', { name: 'Find a topic' }), {
+      target: { value: 'Kubernetes' },
+    });
+    expect(view.getByRole('link', { name: 'Kubernetes' })).toBeTruthy();
+  });
+  it('does not restore private or empty topics through search', () => {
+    clientCatalog.value = catalog;
+    const view = render(
+      <TopicsExplorerClient
+        {...buildTopicExplorerState(catalog)}
+        publicTopicLabels={['Go']}
+      />
+    );
+    fireEvent.change(view.getByRole('searchbox', { name: 'Find a topic' }), {
+      target: { value: 'AI' },
+    });
+    expect(view.queryByRole('link', { name: 'AI' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'All' })).toBeNull();
+    expect(view.getByText('No topics found.')).toBeTruthy();
+  });
 });

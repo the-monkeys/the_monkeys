@@ -11,7 +11,7 @@ import {
   normalizeSeoText,
   pageMetadata,
 } from '@/lib/seo';
-import { fetchPublicPosts } from '@/lib/seoCatalog';
+import { fetchRecentPublicPosts } from '@/lib/seoCatalog';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Developer Learning: Read, Build and Test | Monkeys',
@@ -21,7 +21,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function LearnPage() {
-  const posts = selectDeveloperLearningPosts(await fetchPublicPosts());
+  const posts = selectDeveloperLearningPosts(await fetchRecentPublicPosts());
 
   return (
     <div className='mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-8 px-4 py-8'>
@@ -108,10 +108,10 @@ export default async function LearnPage() {
           Public developer reading
         </h2>
         <p className='max-w-2xl text-sm text-foreground/70'>
-          This selection includes up to twelve public posts with programming,
-          web development or database topics, or a specific technology in the
-          title. These are community articles, not a sequential course. Check
-          each article for its assumptions and sources.
+          This selection includes up to twelve recent public posts with
+          programming, web development or database topics, or a specific
+          technology in the title. These are community articles, not a
+          sequential course. Check each article for its assumptions and sources.
         </p>
         {posts.length ? (
           <ul className='grid gap-4 sm:grid-cols-2'>

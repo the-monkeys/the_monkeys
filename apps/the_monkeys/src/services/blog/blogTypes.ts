@@ -31,7 +31,17 @@ export interface Blog extends PublishedEditorialMetadata {
   group_slug?: string;
 }
 
+export interface TopicSense {
+  id: string;
+  slug: string;
+  label: string;
+  category: string;
+  topic_id: number;
+  topic_label: string;
+}
+
 export interface MetaBlog extends PublishedEditorialMetadata {
+  topic_senses?: TopicSense[];
   homepage_eligibility?: HomepageEligibility;
   blog_id: string;
   title: string;
