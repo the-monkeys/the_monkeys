@@ -11,13 +11,17 @@ import { purifyHTMLString } from '@/utils/purifyHTML';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 // Keep the archive expanded when returning to its first page.
-const archivePagePath = (page: number) =>
-  page === 1 ? '/topics/explore?postsPage=1' : publicPostPagePath(page);
+const archivePagePath = (page: number, pagePath: string) =>
+  page === 1 && pagePath === '/topics/explore'
+    ? `${pagePath}?postsPage=1`
+    : publicPostPagePath(page, pagePath);
 
 export function PublicPostDirectory({
   directory,
+  pagePath = '/topics/explore',
 }: {
   directory: PublicPostDirectoryPage;
+  pagePath?: string;
 }) {
   const links = directory.posts.map((post) => ({
     post,
@@ -95,7 +99,10 @@ export function PublicPostDirectory({
               size='sm'
               className='min-h-11 min-w-11'
             >
-              <Link prefetch={false} href={archivePagePath(directory.page - 1)}>
+              <Link
+                prefetch={false}
+                href={archivePagePath(directory.page - 1, pagePath)}
+              >
                 Previous
               </Link>
             </Button>
@@ -119,7 +126,7 @@ export function PublicPostDirectory({
               >
                 <Link
                   prefetch={false}
-                  href={archivePagePath(number)}
+                  href={archivePagePath(number, pagePath)}
                   aria-label={`Public posts page ${number}`}
                 >
                   {number}
@@ -134,7 +141,10 @@ export function PublicPostDirectory({
               size='sm'
               className='min-h-11 min-w-11'
             >
-              <Link prefetch={false} href={archivePagePath(directory.page + 1)}>
+              <Link
+                prefetch={false}
+                href={archivePagePath(directory.page + 1, pagePath)}
+              >
                 Next
               </Link>
             </Button>

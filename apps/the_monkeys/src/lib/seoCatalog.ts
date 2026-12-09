@@ -216,6 +216,29 @@ export async function fetchPublicCatalogPartition(
   return { posts, restricted: uniqueBy(restricted, (item) => item.path) };
 }
 
+/** Loads the complete public post directory from the bounded catalog API. */
+export async function fetchPublicPosts(): Promise<MetaBlog[]> {
+  const partitions: string[] = [];
+  let after: string | undefined;
+  do {
+    const manifest = await fetchPublicCatalogPartitions(after);
+    partitions.push(...manifest.partitions);
+    after = manifest.nextPartition;
+  } while (after !== undefined);
+
+  const posts: MetaBlog[] = [];
+  const batchSize = 20;
+  for (let index = 0; index < partitions.length; index += batchSize) {
+    const batch = await Promise.all(
+      partitions
+        .slice(index, index + batchSize)
+        .map((partition) => fetchPublicCatalogPartition(partition))
+    );
+    posts.push(...batch.flatMap((result) => result.posts));
+  }
+  return uniqueBy(posts, (post) => post.blog_id);
+}
+
 /** Anonymous eligibility lookup only: this endpoint never reads an article body. */
 export async function fetchPublicPostById(
   id: string
