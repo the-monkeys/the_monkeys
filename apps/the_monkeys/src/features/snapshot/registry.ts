@@ -26,6 +26,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'founder',
     label: 'The Founder',
+    occasion: 'A founder profile or startup launch',
     masthead: 'MONKEYS',
     color: '#ffdb98',
     font: 'Georgia',
@@ -38,6 +39,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'spotlight',
     label: 'Spotlight',
+    occasion: 'An artist profile or album release',
     masthead: 'SPOTLIGHT',
     color: '#e4ff63',
     font: 'Arial',
@@ -50,6 +52,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'cover-story',
     label: 'Cover Story',
+    occasion: 'An editorial portrait or interview',
     masthead: 'Cover Story',
     color: '#ffd3cc',
     font: 'Times New Roman',
@@ -62,6 +65,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'creator',
     label: 'The Creator',
+    occasion: 'A photographer or filmmaker portfolio',
     masthead: 'OFF GRID',
     color: '#ff9a72',
     font: 'Arial',
@@ -74,6 +78,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'lifestyle',
     label: 'Lifestyle',
+    occasion: 'A travel journal or lifestyle feature',
     masthead: 'ROAM',
     color: '#fff3bb',
     font: 'Georgia',
@@ -86,6 +91,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'professional',
     label: 'The Professional',
+    occasion: 'A leadership profile or career milestone',
     masthead: 'THE BRIEF',
     color: '#b8e8ff',
     font: 'Arial',
@@ -98,6 +104,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'graduate',
     label: 'The Graduate',
+    occasion: 'A graduation announcement',
     masthead: 'GRADUATE',
     color: '#ffe1a0',
     font: 'Georgia',
@@ -110,6 +117,7 @@ export const MAGAZINE_TEMPLATES = [
   {
     id: 'couple',
     label: 'The Couple',
+    occasion: 'A wedding or engagement announcement',
     masthead: 'Together',
     color: '#ffefd9',
     font: 'Times New Roman',

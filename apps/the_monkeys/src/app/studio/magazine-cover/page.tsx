@@ -1,27 +1,21 @@
 import { StudioTabs } from '@/components/StudioTabs';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { MagazineStudio } from '@/features/snapshot/magazine/MagazineStudio';
-import { pageMetadata } from '@/lib/seo';
+import { MAGAZINE_SEO, pageMetadata } from '@/lib/seo';
 import { studioHubGraph } from '@/lib/seoSchema';
 
-const page = {
-  path: '/studio/magazine-cover',
-  title: 'Free Magazine Cover Maker | Monkeys Studio',
-  description:
-    'Put yourself on a magazine cover. Create a personalised magazine cover with your photo, name and headlines. Download a PNG or JPEG for free, no sign-up required.',
-};
-
-export const metadata = pageMetadata(page);
+export const metadata = pageMetadata(MAGAZINE_SEO);
 
 export default function MagazinePage() {
   return (
     <div className='mx-auto max-w-6xl pb-24'>
       <JsonLd
         data={studioHubGraph({
-          ...page,
-          name: page.title,
+          ...MAGAZINE_SEO,
+          name: MAGAZINE_SEO.title,
           featureList: [
-            'Personalised magazine covers',
+            'Founder, artist, travel, graduation and wedding cover templates',
+            'Editable headlines, edition and issue date',
             'Local photo editing',
             'PNG and JPEG downloads',
           ],

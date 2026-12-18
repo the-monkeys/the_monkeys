@@ -20,10 +20,26 @@ import {
 } from './_shared';
 
 const designs = [
-  ['practice', 'Practice', 'Healthcare & wellness'],
-  ['blueprint', 'Blueprint', 'Architecture & real estate'],
-  ['terminal', 'Terminal', 'Engineering & technology'],
-  ['atelier', 'Atelier', 'Design & photography'],
+  [
+    'practice',
+    'Practice',
+    'Healthcare and wellness professionals can add a booking QR code beside their contact details.',
+  ],
+  [
+    'blueprint',
+    'Blueprint',
+    'A gridded layout for architects and real estate agents to share a portfolio or listing.',
+  ],
+  [
+    'terminal',
+    'Terminal',
+    'A dark, code-inspired card for developers and engineers sharing a project link.',
+  ],
+  [
+    'atelier',
+    'Atelier',
+    'A prominent portrait and a portfolio QR code for photographers and designers.',
+  ],
 ] as const;
 
 type Layout = (typeof designs)[number][0];

@@ -21,6 +21,23 @@ const example: CardInput = {
   socialLinks: [],
 };
 
+export function CardTemplatePreview({ id }: { id: string }) {
+  return (
+    <div
+      aria-hidden
+      data-nosnippet=''
+      className='pointer-events-none overflow-hidden rounded border border-black/10'
+    >
+      <CardPreview
+        input={example}
+        themeId='light'
+        templateId={id}
+        customization={DEFAULT_CUSTOMIZATION}
+      />
+    </div>
+  );
+}
+
 export interface CardTemplatePickerProps {
   value: string;
   onChange: (templateId: string) => void;
@@ -46,17 +63,7 @@ export const CardTemplatePicker = memo(function CardTemplatePicker({
           title={tpl.description}
           className='min-w-0 rounded-lg border border-foreground/15 p-1.5 text-left hover:border-brand-orange aria-pressed:border-brand-orange aria-pressed:ring-1 aria-pressed:ring-brand-orange'
         >
-          <div
-            aria-hidden
-            className='pointer-events-none overflow-hidden rounded border border-black/10'
-          >
-            <CardPreview
-              input={example}
-              themeId='light'
-              templateId={tpl.id}
-              customization={DEFAULT_CUSTOMIZATION}
-            />
-          </div>
+          <CardTemplatePreview id={tpl.id} />
           <span className='mt-1.5 block px-0.5 text-xs font-medium'>
             {tpl.label}
           </span>

@@ -20,7 +20,12 @@ describe('crawler discovery routes', () => {
       ? route.rules.find((rule) => rule.userAgent === 'OAI-SearchBot')
       : undefined;
     expect(openAiRule).toMatchObject({
-      disallow: expect.arrayContaining(['/auth/', '/settings', '/library']),
+      disallow: expect.arrayContaining([
+        '/auth/',
+        '/settings',
+        '/library',
+        '/cards/',
+      ]),
     });
     expect(route.sitemap).toEqual(
       expect.arrayContaining([
@@ -40,6 +45,9 @@ describe('crawler discovery routes', () => {
     expect(body).toContain('content and community platform');
     expect(body).toContain('/posts/feed.xml');
     expect(body).toContain('/topics/explore');
+    expect(body).toContain('https://monkeys.com.co/cards');
+    expect(body).toContain('https://monkeys.com.co/studio/magazine-cover');
+    expect(body).not.toContain('https://monkeys.com.co/cards/');
     expect(body).toContain('Latest posts: https://monkeys.com.co/\n');
     expect(body).not.toContain('https://monkeys.com.co/feed\n');
     expect(body.toLowerCase()).not.toContain('blogs');

@@ -143,7 +143,8 @@ const Render = ({
 export const auroraGlass: CardTemplate = {
   id: 'aurora-glass',
   label: 'Aurora Glass',
-  description: 'Gradient backdrop with a frosted glass panel. Vibrant, modern.',
+  description:
+    'A gradient and glass panel for creative agencies and visual designers.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

@@ -154,7 +154,8 @@ const Render = ({
 export const classicClean: CardTemplate = {
   id: 'classic-clean',
   label: 'Classic Clean',
-  description: 'Accent spine, portrait, and a scannable QR. Timeless.',
+  description:
+    'Consultants can pair a headshot with a QR code that saves their contact details.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

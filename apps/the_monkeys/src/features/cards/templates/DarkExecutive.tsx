@@ -133,7 +133,7 @@ const Render = ({
 export const darkExecutive: CardTemplate = {
   id: 'dark-executive',
   label: 'Dark Executive',
-  description: 'Near-black, thin serif name, accent lines and QR. Premium.',
+  description: 'A dark background and fine lines frame an executive profile.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

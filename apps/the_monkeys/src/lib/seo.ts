@@ -356,21 +356,50 @@ export const X_SCREENSHOT_SEO = {
 
 export const CARDS_SEO = {
   path: '/cards',
-  title: 'Digital Business Card Maker | QR vCard, PNG & Shareable Card',
+  title: 'Free Digital Business Card Maker with QR Codes | Monkeys Studio',
   description:
-    'Design a digital business card with QR code, contact details, and social links. Download PNG, JPEG, or vCard. Free on Monkeys Studio.',
-  keywords: [
-    'digital business card',
-    'vCard QR code',
-    'online visiting card',
-    'NFC business card alternative',
-    'free business card maker',
-  ],
+    'Preview digital business card templates for your profession. Sign in to make a free card with a contact, booking, portfolio or WhatsApp QR code.',
+  image: '/studio/business-card.jpg',
   faqs: [
     {
-      question: 'Can I download a vCard from my Monkeys business card?',
+      question: 'How do I make a digital business card?',
       answer:
-        'Yes. The card studio exports PNG, JPEG, and a vCard file so people can scan a QR code and save your contact.',
+        'Sign in, choose a template and enter the details you want to share. Add a photo or logo, choose a QR destination and preview your card before saving it to your account.',
+    },
+    {
+      question: 'Can my QR code open a booking page or WhatsApp?',
+      answer:
+        'Yes. Under QR code, choose Open a link for an HTTPS booking or portfolio page. Choose Chat on WhatsApp for a phone number with its country code, or Save contact for a vCard.',
+    },
+    {
+      question: 'Should I share a PNG, JPEG or vCard?',
+      answer:
+        'Use PNG or JPEG to share the design as an image. Download a vCard to let someone import your contact details. Check the fields before sharing, especially your address and phone number.',
+    },
+  ],
+};
+
+export const MAGAZINE_SEO = {
+  path: '/studio/magazine-cover',
+  title: 'Free Magazine Cover Maker with Your Photo | Monkeys Studio',
+  description:
+    'Make a magazine cover with your photo and headlines. Choose a founder, artist, graduation or wedding template and download a PNG or JPEG without signing in.',
+  image: '/studio/magazine-cover.jpg',
+  faqs: [
+    {
+      question: 'How do I put my photo on a magazine cover?',
+      answer:
+        'Choose a design and upload a photo. Adjust the crop under Photo & background, then edit the name and headlines. Choose a format and download a PNG or JPEG.',
+    },
+    {
+      question: 'Can I move the edition and date?',
+      answer:
+        'Yes. Open Magazine details to change the wording and move each label horizontally or vertically. Reset positions restores the layout and keeps your text.',
+    },
+    {
+      question: 'Do I need to sign in to download a cover?',
+      answer:
+        'No. You can edit a photo in your browser and download a free cover with the Monkeys Studio credit. Sign in to hide the credit or choose a photo from one of your published articles.',
     },
   ],
 };

@@ -64,6 +64,7 @@ export function studioHubGraph(opts: {
   description: string;
   faqs?: { question: string; answer: string }[];
   featureList: string[];
+  image?: string;
 }) {
   const url = absoluteUrl(opts.path);
   const app = {
@@ -80,6 +81,7 @@ export function studioHubGraph(opts: {
     publisher: publisherOrg(),
     description: opts.description,
     featureList: opts.featureList,
+    ...(opts.image && { image: absoluteUrl(opts.image) }),
     isAccessibleForFree: true,
   };
 
@@ -90,7 +92,8 @@ export function studioHubGraph(opts: {
       ...(opts.faqs?.length ? [faqPage(url, opts.faqs)] : []),
       breadcrumb([
         { name: 'Home', path: '/' },
-        { name: 'Studio', path: '/snapshot/new' },
+        { name: 'Studio', path: '/snapshot' },
+        { name: opts.name, path: opts.path },
       ]),
     ],
   };

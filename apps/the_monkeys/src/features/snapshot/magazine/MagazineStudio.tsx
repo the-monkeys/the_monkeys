@@ -6,7 +6,9 @@ import Link from 'next/link';
 
 import { copyBlobToClipboard } from '@/components/CopyImageButton';
 import { trackCover } from '@/components/analytics/PageAnalytics';
+import { StudioQuestions } from '@/components/seo/StudioQuestions';
 import useAuth from '@/hooks/auth/useAuth';
+import { MAGAZINE_SEO } from '@/lib/seo';
 import {
   RiArrowLeftLine,
   RiArrowRightLine,
@@ -49,8 +51,8 @@ export function MagazineStudio() {
             </em>
           </h1>
           <p className='mt-3 text-sm opacity-75 sm:text-base'>
-            Put yourself on the cover. Free with Monkeys Studio. No sign-up
-            required.
+            Choose a template, add your photo and edit the headlines. Download
+            your magazine cover for free without signing in.
           </p>
         </div>
         <button
@@ -66,32 +68,34 @@ export function MagazineStudio() {
             key={design.id}
             aria-label={'Choose ' + design.label}
             onClick={() => setEditing(design)}
-            className='group min-w-0 text-left'
+            className='group min-w-0 self-start text-left'
           >
-            <SnapshotStage
-              width={1080}
-              height={1350}
-              className='overflow-hidden rounded-sm shadow-lg transition-transform motion-safe:group-hover:-translate-y-1'
-            >
-              <Cover
+            <div aria-hidden data-nosnippet=''>
+              <SnapshotStage
                 width={1080}
                 height={1350}
-                design={design}
-                data={sample(design)}
-                photo={preview(design)}
-              />
-            </SnapshotStage>
+                className='overflow-hidden rounded-sm shadow-lg transition-transform motion-safe:group-hover:-translate-y-1'
+              >
+                <Cover
+                  width={1080}
+                  height={1350}
+                  design={design}
+                  data={sample(design)}
+                  photo={preview(design)}
+                />
+              </SnapshotStage>
+            </div>
             <span className='mt-4 flex items-center justify-between text-sm font-medium'>
               {design.label}
               <RiArrowRightLine size={18} />
             </span>
+            <span className='mt-1 block text-sm opacity-75'>
+              {design.occasion}
+            </span>
           </button>
         ))}
       </div>
-      <p className='mt-8 text-sm opacity-70'>
-        Choose a design to make your own. Your photo stays in this browser until
-        you share it. Export in PNG or JPEG.
-      </p>
+      <StudioQuestions faqs={MAGAZINE_SEO.faqs} />
     </>
   );
 }

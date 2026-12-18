@@ -151,7 +151,7 @@ const Render = ({
 export const editorialCentered: CardTemplate = {
   id: 'editorial-centered',
   label: 'Editorial',
-  description: 'Symmetrical, centered layout with a corner QR. Refined.',
+  description: 'A centered byline and contact details for authors and editors.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

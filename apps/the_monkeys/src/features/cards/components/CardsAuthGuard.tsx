@@ -14,10 +14,17 @@ import { loginHref } from '@/lib/authRedirect';
  * require an account. Keeps the surrounding StudioTabs visible so a logged-out
  * visitor can switch back to the free tools.
  */
-export const CardsAuthGuard = ({ children }: { children: ReactNode }) => {
+export const CardsAuthGuard = ({
+  children,
+  guest,
+}: {
+  children: ReactNode;
+  guest?: ReactNode;
+}) => {
   const { data: session, isLoading } = useAuth();
   const pathname = usePathname();
 
+  if (!session && guest) return <>{guest}</>;
   if (isLoading) {
     return (
       <div className='h-40 w-full animate-pulse rounded-xl bg-foreground/5' />

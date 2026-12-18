@@ -136,7 +136,8 @@ const Render = ({
 export const modernMinimal: CardTemplate = {
   id: 'modern-minimal',
   label: 'Modern Minimal',
-  description: 'Bold accent hero with an oversized name and info bar.',
+  description:
+    'A bold name and a clear contact strip for sales teams and conference introductions.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

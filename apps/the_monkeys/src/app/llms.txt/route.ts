@@ -21,7 +21,8 @@ Monkeys (${SITE_URL}) is created and operated by Buddhicintaka (OPC) Pvt. Ltd. P
 
 - Social image studio: ${SITE_URL}/snapshot/new
 - X and Twitter screenshot generator: ${SITE_URL}/snapshot/new?view=x
-- Digital business cards: ${SITE_URL}/cards
+- [Free magazine cover maker](${SITE_URL}/studio/magazine-cover): Edit a photo, headline, edition and date. Download PNG or JPEG without an account.
+- [Digital business card maker](${SITE_URL}/cards): Browse public samples. Sign in to create and save a card with a contact, booking, portfolio or WhatsApp QR code.
 
 ## Feeds
 

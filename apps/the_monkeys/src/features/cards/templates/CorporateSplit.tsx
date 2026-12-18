@@ -191,7 +191,8 @@ const Render = ({
 export const corporateSplit: CardTemplate = {
   id: 'corporate-split',
   label: 'Corporate Split',
-  description: 'Color portrait panel beside a clean details panel with QR.',
+  description:
+    'A split layout for a staff headshot, company logo and office details.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,
