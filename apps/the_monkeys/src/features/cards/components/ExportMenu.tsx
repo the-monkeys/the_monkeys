@@ -14,6 +14,7 @@ export interface ExportMenuProps {
   onDownloadVCard: () => void;
   filename: string;
   disabled?: boolean;
+  vCardDisabled: boolean;
 }
 
 export const ExportMenu = ({
@@ -25,6 +26,7 @@ export const ExportMenu = ({
   onDownloadVCard,
   filename,
   disabled,
+  vCardDisabled,
 }: ExportMenuProps) => (
   <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
     <CopyImageButton
@@ -52,7 +54,7 @@ export const ExportMenu = ({
       className='w-full sm:w-auto'
       variant='outline'
       onClick={onDownloadVCard}
-      disabled={disabled}
+      disabled={vCardDisabled}
     >
       Download vCard
     </Button>

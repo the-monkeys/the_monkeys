@@ -55,7 +55,6 @@ function SectorCard({
   const name = fullName(contact.firstName, contact.lastName) || 'Your Name';
   const terminal = layout === 'terminal',
     art = layout === 'atelier',
-    studio = layout === 'blueprint',
     clinic = layout === 'practice';
   const dark = theme.mode === 'dark';
   const accent = c.accentColor;
@@ -150,10 +149,7 @@ function SectorCard({
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     color: ink,
-    fontFamily:
-      c.fontFamily === 'inter' && (art || studio)
-        ? 'Georgia, serif'
-        : getCardFont(c),
+    fontFamily: getCardFont(c),
   };
   if (terminal)
     return (

@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { Fragment, ReactNode } from 'react';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -52,5 +52,9 @@ export const CardsAuthGuard = ({
     );
   }
 
-  return <>{children}</>;
+  // Discard mounted cards, forms and pending loads when the viewer changes.
+  const key = session.account_id
+    ? `id:${session.account_id}`
+    : `user:${session.username}`;
+  return <Fragment key={key}>{children}</Fragment>;
 };

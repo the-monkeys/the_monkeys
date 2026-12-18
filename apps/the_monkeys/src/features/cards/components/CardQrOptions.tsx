@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 
+import { qrDestination } from '../lib/qr';
 import { CardCustomization } from '../types';
 
 export function CardQrOptions({
@@ -16,7 +17,7 @@ export function CardQrOptions({
   qrError?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const target = c.qrTarget ?? 'contact';
+  const target = qrDestination(c.qrTarget)?.target;
   return (
     <div className='flex min-w-0 flex-col gap-3 text-sm'>
       <label className='flex items-center gap-2'>
@@ -35,7 +36,7 @@ export function CardQrOptions({
             When scanned
             <select
               className='mt-1 block h-10 w-full rounded-md border border-input bg-background px-2'
-              value={target}
+              value={target ?? ''}
               onChange={(e) =>
                 onChange({
                   qrTarget: e.target.value as CardCustomization['qrTarget'],
@@ -43,6 +44,11 @@ export function CardQrOptions({
               }
               aria-label='QR destination'
             >
+              {!target && (
+                <option value='' disabled>
+                  Choose a destination
+                </option>
+              )}
               <option value='contact'>Save contact</option>
               <option value='link'>Open a link</option>
               <option value='whatsapp'>Chat on WhatsApp</option>
@@ -60,13 +66,13 @@ export function CardQrOptions({
                 onChange={(e) => onChange({ qrLink: e.target.value })}
               />
             </label>
-          ) : (
+          ) : target ? (
             <p className='text-xs text-foreground/70'>
               {target === 'whatsapp'
                 ? 'Uses the phone number in Contact Information.'
                 : 'Includes your contact details, address and social links when provided.'}
             </p>
-          )}
+          ) : null}
           {qrError && (
             <p role='alert' className='text-xs text-destructive'>
               {qrError}

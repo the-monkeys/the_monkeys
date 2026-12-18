@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 
 import {
   PaginationNextButton,
   PaginationPrevButton,
 } from '@/components/buttons/paginationButton';
+import { SearchPostImage } from '@/components/search/SearchPostImage';
 import { FeedBlogCardListSkeleton } from '@/components/skeletons/blogSkeleton';
 import { SEARCH_POSTS_PER_PAGE } from '@/constants/posts';
 import { BLOG_ROUTE } from '@/constants/routeConstants';
@@ -17,19 +17,6 @@ import { postLinkTitleSlug } from '@/lib/postUrl';
 import { SearchBlogHit } from '@/services/search/searchTypes';
 import { sanitizeHighlight } from '@/utils/searchHighlight';
 
-/**
- * SearchHitCard renders a single v2 search hit. We deliberately do NOT
- * reuse FeedBlogCard here because:
- *   1. The v2 response is a flat projection (no banner image, no
- *      bookmark/like state).
- *   2. The acceptance criteria require matched terms to be bolded —
- *      that needs `dangerouslySetInnerHTML` with sanitised `<mark>`
- *      fragments, which FeedBlogCard doesn't support.
- *
- * Highlight HTML is sanitised by `sanitizeHighlight` (DOMPurify allow-list:
- * only `<mark>`, no attributes) so XSS in author-controlled fields is
- * impossible even if the gateway were ever compromised.
- */
 const SearchHitCard = ({ hit }: { hit: SearchBlogHit }) => {
   const title = hit.title ?? '';
   const summary = hit.summary ?? '';
@@ -51,123 +38,90 @@ const SearchHitCard = ({ hit }: { hit: SearchBlogHit }) => {
     : '';
 
   return (
-    <article className='p-3 rounded-md border border-border-light dark:border-border-dark border-opacity-40 hover:border-opacity-100 transition'>
-      <Link
-        href={`${BLOG_ROUTE}/${slug}-${hit.blog_id}`}
-        className='group block space-y-1'
-      >
-        <h3
-          className='text-lg font-medium group-hover:underline leading-snug line-clamp-2'
-          // sanitised above; only `<mark>` survives the allow-list.
-          dangerouslySetInnerHTML={{ __html: safeTitle }}
-        />
-
-        {summary && (
-          <p
-            className='text-sm opacity-90 line-clamp-3'
-            dangerouslySetInnerHTML={{ __html: safeSummary }}
+    <article className='relative flex overflow-hidden rounded-lg border border-border-light dark:border-border-dark border-opacity-40 hover:border-opacity-100 transition'>
+      <div className='min-w-0 flex-1 p-3 sm:p-4'>
+        <Link
+          href={`${BLOG_ROUTE}/${slug}-${hit.blog_id}`}
+          className='group block space-y-1.5 break-words after:absolute after:inset-0'
+        >
+          <h3
+            className='text-lg sm:text-xl font-semibold leading-snug tracking-tight group-hover:underline line-clamp-2'
+            dangerouslySetInnerHTML={{ __html: safeTitle }}
           />
-        )}
-      </Link>
-
-      {(author || published) && (
-        <div className='mt-2 flex items-center gap-2 text-xs opacity-75'>
-          {hit.author_username ? (
-            <Link href={`/${hit.author_username}`} className='hover:underline'>
-              {author}
-            </Link>
-          ) : (
-            <span>{author}</span>
+          {summary && (
+            <p
+              className='text-[13px] sm:text-sm leading-5 font-normal opacity-75 line-clamp-3'
+              dangerouslySetInnerHTML={{ __html: safeSummary }}
+            />
           )}
-          {author && published && <span aria-hidden>·</span>}
-          {published && <time dateTime={hit.published_time}>{published}</time>}
-        </div>
-      )}
+        </Link>
+        {(author || published) && (
+          <div className='mt-2 flex items-center gap-2 text-xs'>
+            {hit.author_username ? (
+              <Link
+                href={`/${hit.author_username}`}
+                className='relative truncate hover:underline'
+              >
+                {author}
+              </Link>
+            ) : (
+              <span className='truncate'>{author}</span>
+            )}
+            {author && published && <span aria-hidden>·</span>}
+            {published && (
+              <time
+                className='shrink-0 opacity-70'
+                dateTime={hit.published_time}
+              >
+                {published}
+              </time>
+            )}
+          </div>
+        )}
+      </div>
+      <SearchPostImage hit={hit} />
     </article>
   );
 };
 
 export const SearchPosts = ({ query }: { query: string }) => {
-  // Cursor pagination: the v2 endpoint returns `next_cursor` (opaque
-  // base64 of [_score, blog_id]). We maintain a stack of previously
-  // visited cursors so the Prev button can pop back without re-querying
-  // from scratch.
-  const searchParams = useSearchParams();
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [prevStack, setPrevStack] = useState<(string | undefined)[]>([]);
-
-  // Reset pagination whenever the query changes — otherwise the user
-  // would carry a cursor from the previous search term and get an
-  // empty page (cursors are query-scoped on the server).
-  useEffect(() => {
-    setCursor(undefined);
-    setPrevStack([]);
-  }, [query, searchParams]);
-
+  const [cursors, setCursors] = useState<string[]>([]);
   const { hits, nextCursor, isLoading, isError, isFetching } = useSearchBlogsV2(
     {
       query,
-      cursor,
+      cursor: cursors.at(-1),
       limit: SEARCH_POSTS_PER_PAGE,
     }
   );
 
-  const hasNextPage = Boolean(nextCursor);
-  const hasPrevPage = prevStack.length > 0;
-
-  const handleNext = () => {
-    if (!nextCursor) return;
-    setPrevStack((stack) => [...stack, cursor]);
-    setCursor(nextCursor);
-  };
-
-  const handlePrev = () => {
-    setPrevStack((stack) => {
-      if (stack.length === 0) return stack;
-      const next = stack.slice(0, -1);
-      setCursor(stack[stack.length - 1]);
-      return next;
-    });
-  };
-
-  if (isError) {
-    return (
-      <div className='min-h-[800px]'>
-        <p className='w-full text-sm opacity-80 text-center'>
-          Failed to load search results.
-        </p>
-      </div>
-    );
-  }
-
-  if (isLoading) {
+  if (isLoading)
     return <FeedBlogCardListSkeleton count={SEARCH_POSTS_PER_PAGE} />;
-  }
-
-  if (!hits || hits.length === 0) {
-    return (
-      <p className='w-full opacity-90 text-center'>
-        No posts found for your search.
-      </p>
-    );
-  }
 
   return (
     <div className='flex flex-col gap-4' aria-busy={isFetching}>
-      {hits.map((hit) => (
-        <SearchHitCard hit={hit} key={hit.blog_id} />
-      ))}
-
-      {(hasPrevPage || hasNextPage) && (
-        <div className='flex justify-start gap-[10px] mt-4'>
-          {hasPrevPage && (
-            <PaginationPrevButton onClick={handlePrev} disable={!hasPrevPage} />
-          )}
-          {hasNextPage && (
-            <PaginationNextButton onClick={handleNext} disable={!hasNextPage} />
-          )}
-        </div>
+      {isError || !hits.length ? (
+        <p className='w-full text-center text-sm opacity-80'>
+          {isError
+            ? 'Failed to load search results.'
+            : 'No posts found for your search.'}
+        </p>
+      ) : (
+        hits.map((hit) => <SearchHitCard hit={hit} key={hit.blog_id} />)
       )}
+      <div className='flex justify-center gap-2 empty:hidden'>
+        {cursors.length > 0 && (
+          <PaginationPrevButton
+            onClick={() => setCursors(cursors.slice(0, -1))}
+            disable={isFetching}
+          />
+        )}
+        {!isError && nextCursor && (
+          <PaginationNextButton
+            onClick={() => setCursors([...cursors, nextCursor])}
+            disable={isFetching}
+          />
+        )}
+      </div>
     </div>
   );
 };

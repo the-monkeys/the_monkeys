@@ -1,21 +1,42 @@
 import { SearchPosts as PageSearchPosts } from '@/app/search/components/SearchPosts';
 import { SearchPosts as NavbarSearchPosts } from '@/components/search/SearchPosts';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   hits: [] as any[],
-  search: new URLSearchParams(),
+  next: undefined as string | undefined,
+  fetching: false,
+  error: false,
 }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => state.search }));
 vi.mock('@/hooks/search/useSearchV2', () => ({
-  useSearchBlogsV2: () => ({
-    hits: state.hits,
+  useSearchBlogsV2: ({ cursor }: { cursor?: string }) => ({
+    hits: cursor ? [] : state.hits,
+    nextCursor: cursor ? undefined : state.next,
+    isFetching: state.fetching,
     isLoading: false,
-    isError: false,
+    isError: !!cursor && state.error,
   }),
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.next = undefined;
+  state.fetching = state.error = false;
+});
+
+it.each([false, true])('can return from a missing page (error %s)', (error) => {
+  state.hits = [{ blog_id: 'article1', title: 'First article' }];
+  state.next = 'cursor';
+  state.error = error;
+  const { rerender } = render(<PageSearchPosts query='article' />);
+  fireEvent.click(screen.getByText('Next'));
+  expect(screen.queryByText('First article')).toBeNull();
+  fireEvent.click(screen.getByText('Prev'));
+  expect(screen.getByText('First article')).toBeTruthy();
+  state.fetching = true;
+  rerender(<PageSearchPosts query='article' />);
+  expect(screen.getByText('Next').closest('button')?.disabled).toBe(true);
+});
 
 describe.each([
   ['navbar', NavbarSearchPosts],

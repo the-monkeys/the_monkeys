@@ -56,6 +56,7 @@ export const CardPreview = forwardRef<HTMLDivElement, CardPreviewProps>(
           maxPreviewWidth={maxPreviewWidth}
         >
           <Render
+            key={customization.fontFamily}
             input={input}
             theme={theme}
             customization={customization}

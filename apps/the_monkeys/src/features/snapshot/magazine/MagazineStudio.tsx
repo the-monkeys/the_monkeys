@@ -19,7 +19,7 @@ import {
 
 import { SnapshotStage } from '../components/SnapshotPreview';
 import { useDataUrlImage } from '../hooks/useDataUrlImage';
-import { useExport } from '../hooks/useExport';
+import { loadImage, useExport } from '../hooks/useExport';
 import { MAGAZINE_TEMPLATES } from '../registry';
 import { SNAPSHOT_THEMES } from '../themes';
 import { ArticlePhoto } from './ArticlePhoto';
@@ -142,9 +142,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     const url = URL.createObjectURL(file);
     try {
       if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) throw Error();
-      const img = new Image();
-      img.src = url;
-      await img.decode();
+      const img = await loadImage(url);
       const ratio = Math.min(
         1,
         2400 / Math.max(img.naturalWidth, img.naturalHeight)
@@ -295,7 +293,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
           className='flex items-center gap-1 text-sm'
           onClick={() => {
             if (
-              (!image && !Object.keys(edits).length) ||
+              (!image && !article && !Object.keys(edits).length) ||
               window.confirm('Discard your edits and return to the designs?')
             )
               back();
@@ -316,6 +314,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
             >
               <SnapshotStage width={width} height={height} ref={node}>
                 <Cover
+                  key={data.font}
                   design={design}
                   data={data}
                   showCredit={!hideCredit}

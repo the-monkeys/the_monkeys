@@ -19,20 +19,48 @@ export function StudioFitText({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !el.clientWidth) return;
-    el.style.fontSize = max + 'px';
-    if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= height) return;
-    let low = 1,
-      high = Math.floor(max);
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      el.style.fontSize = mid + 'px';
-      if (el.scrollWidth > el.clientWidth || el.scrollHeight > height)
-        high = mid - 1;
-      else low = mid;
-    }
-    el.style.fontSize = low + 'px';
-  });
+    if (!el) return;
+    let width = 0;
+    const fit = () => {
+      width = el.clientWidth;
+      if (!width) return;
+      el.style.fontSize = max + 'px';
+      if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= height) return;
+      let low = 1,
+        high = Math.floor(max);
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        el.style.fontSize = mid + 'px';
+        if (el.scrollWidth > el.clientWidth || el.scrollHeight > height)
+          high = mid - 1;
+        else low = mid;
+      }
+      el.style.fontSize = low + 'px';
+    };
+    fit();
+    // Fixed-size exports are scaled outside the label. Only refit if its
+    // actual space changes (for example when a QR code appears).
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth !== width) fit();
+    });
+    observer.observe(el);
+    document.fonts?.addEventListener('loadingdone', fit);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', fit);
+    };
+  }, [
+    text,
+    max,
+    height,
+    wrap,
+    style?.fontFamily,
+    style?.fontWeight,
+    style?.fontStyle,
+    style?.letterSpacing,
+    style?.textTransform,
+    style?.lineHeight,
+  ]);
   if (!text.trim()) return null;
   return (
     <div

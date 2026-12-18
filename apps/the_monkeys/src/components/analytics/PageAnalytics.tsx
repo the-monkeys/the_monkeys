@@ -34,7 +34,8 @@ export function PageAnalytics({
       hostname: window.location.hostname,
     });
     analytics.setPathname(pathname);
-    return analytics.connect();
   }, [measurementId, pathname, propertyReviewed]);
+  // Keep the controller connected across the registration redirect.
+  useLayoutEffect(() => analytics?.connect(), []);
   return null;
 }

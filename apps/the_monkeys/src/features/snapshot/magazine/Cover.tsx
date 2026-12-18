@@ -152,7 +152,6 @@ export function Cover({
       <div
         style={{
           position: 'absolute',
-          zIndex: d.overlap ? 1 : 4,
           left: '4%',
           top: '2.3%',
           width: wide ? '52%' : '92%',
@@ -167,6 +166,8 @@ export function Cover({
           height={titleH}
           style={{
             fontWeight: italic ? 400 : 900,
+            position: 'relative',
+            zIndex: d.overlap ? 1 : 4,
             fontStyle: italic || creator ? 'italic' : 'normal',
             letterSpacing:
               design.id === 'lifestyle'
@@ -200,6 +201,8 @@ export function Cover({
                 <div
                   style={{
                     position: 'relative',
+                    zIndex: 4,
+                    textShadow: `0 0 2px rgba(${shade},.95), 0 1px 5px rgba(${shade},.85)`,
                     maxWidth: '100%',
                     left: x + '%',
                     transform:

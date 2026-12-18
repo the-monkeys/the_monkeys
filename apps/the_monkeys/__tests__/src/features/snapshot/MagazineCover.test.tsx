@@ -1,4 +1,5 @@
 import MagazinePage, { metadata } from '@/app/studio/magazine-cover/page';
+import { StudioFitText } from '@/components/StudioFitText';
 import {
   cleanup,
   fireEvent,
@@ -40,6 +41,51 @@ beforeEach(() => {
   );
 });
 
+it('loads the cover photo even when the browser defers image decoding', async () => {
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = () => 'blob:portrait';
+      static revokeObjectURL = revoke;
+    }
+  );
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 1080;
+      naturalHeight = 1350;
+      onload?: () => void;
+      set src(_: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+      decode = () => new Promise(() => {});
+    }
+  );
+  const canvas = HTMLCanvasElement.prototype;
+  const context = vi.spyOn(canvas, 'getContext').mockReturnValue({
+    drawImage: vi.fn(),
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+  } as unknown as CanvasRenderingContext2D);
+  const output = vi
+    .spyOn(canvas, 'toDataURL')
+    .mockReturnValue('data:image/webp;base64,AAAA');
+  try {
+    render(<MagazinePage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose The Founder' }));
+    fireEvent.change(screen.getByLabelText('Upload photo'), {
+      target: {
+        files: [new File(['photo'], 'test.webp', { type: 'image/webp' })],
+      },
+    });
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:portrait'));
+    expect(document.querySelector('img[src^="data:image/webp"]')).toBeTruthy();
+  } finally {
+    context.mockRestore();
+    output.mockRestore();
+  }
+});
+
 it.each([
   'The Creator',
   'Lifestyle',
@@ -59,6 +105,21 @@ it.each([
   expect(screen.getByDisplayValue('A personal story')).toBeTruthy();
 });
 
+it('skips repeated layout reads for changes to ink alone', () => {
+  const label = (text: string, color: string) => (
+    <StudioFitText text={text} max={24} height={28} style={{ color }} />
+  );
+  const { rerender } = render(label('Title', 'red'));
+  const width = vi.fn(() => 180);
+  Object.defineProperty(screen.getByText('Title'), 'clientWidth', {
+    get: width,
+  });
+  rerender(label('Title', 'blue'));
+  expect(width).not.toHaveBeenCalled();
+  rerender(label('Edited', 'blue'));
+  expect(width).toHaveBeenCalled();
+});
+
 it('moves the issue labels separately and resets both without losing custom text', () => {
   render(<MagazinePage />);
   fireEvent.click(screen.getByRole('button', { name: 'Choose The Founder' }));
@@ -67,6 +128,7 @@ it('moves the issue labels separately and resets both without losing custom text
     target: { value: 'Winter 2026' },
   });
   const date = screen.getByText('Winter 2026').parentElement!;
+  expect(date.style.textShadow).toContain('rgba');
   const initial = date.style.transform;
   fireEvent.change(screen.getByLabelText('Edition up/down'), {
     target: { value: '20' },
@@ -183,6 +245,27 @@ it('only offers fresh, public article photos from the signed-in author after opt
   source.detail.mockReturnValue({ blog, isFresh: true });
   rerender(<MagazinePage />);
   expect(screen.getByText('Photo 1')).toBeTruthy();
+});
+
+it('can select older article photos across filtered-out pages', () => {
+  source.user = { username: 'a', account_id: 'one' };
+  source.list.mockImplementation(({ offset }) => ({
+    blogs: {
+      total_blogs: 31,
+      blogs: offset
+        ? [{ blog_id: 'old', title: 'Older', owner_account_id: 'one' }]
+        : Array(30).fill({ owner_account_id: 'other' }),
+    },
+  }));
+  source.detail.mockReturnValue({ isFresh: false });
+  render(<MagazinePage />);
+  fireEvent.click(screen.getByText('Create yours'));
+  fireEvent.click(screen.getByText('Use article image'));
+  fireEvent.click(screen.getByText('Next articles'));
+  expect(screen.getByText('Older')).toBeTruthy();
+  expect(screen.queryByText('Next articles')).toBeNull();
+  fireEvent.click(screen.getByText('Previous articles'));
+  expect(screen.queryByText('Older')).toBeNull();
 });
 
 it('only lets the current signed-in creator hide the cover credit', () => {

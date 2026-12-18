@@ -10,6 +10,7 @@ import {
   StudioPreviewSticky,
   studioPreviewFitClass,
 } from '@/components/StudioPreviewSticky';
+import { useExport } from '@/features/snapshot/hooks/useExport';
 import useAuth from '@/hooks/auth/useAuth';
 import useGetAuthUserProfile from '@/hooks/user/useGetAuthUserProfile';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,6 @@ import {
 
 import { useCardEditor } from '../hooks/useCardEditor';
 import { useCardQr } from '../hooks/useCardQr';
-import { useExportCard } from '../hooks/useExportCard';
 import { saveCard } from '../lib/cardsRemote';
 import { buildProfilePrefill, fetchProfileAvatarDataUrl } from '../lib/prefill';
 import { clearDraft, loadDraft, saveDraft } from '../lib/storage';
@@ -48,10 +48,12 @@ export interface CardStudioProps {
 }
 
 export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
+  const { data: session } = useAuth();
+  const accountId = session?.account_id;
   // For a brand-new card, restore any unsaved draft so a refresh never wipes work.
   const draftInitial = useMemo(
-    () => (initial || cardId ? undefined : loadDraft()),
-    [initial, cardId]
+    () => (initial || cardId ? undefined : loadDraft(accountId)),
+    [initial, cardId, accountId]
   );
   const resolvedInitial = initial ?? draftInitial;
 
@@ -72,7 +74,6 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
   const router = useRouter();
 
   // Prefill a pristine new card from the signed-in user's profile.
-  const { data: session } = useAuth();
   const { data: profile } = useGetAuthUserProfile(session?.username);
   const prefilledRef = useRef(false);
   const avatarPrefilledRef = useRef(false);
@@ -125,9 +126,8 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   // Persist the working draft on every change (new cards only).
   useEffect(() => {
-    if (cardId) return;
-    saveDraft(state);
-  }, [state, cardId]);
+    if (!savedId) saveDraft(accountId, state);
+  }, [state, savedId, accountId]);
 
   const template = getTemplateById(state.templateId);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -136,7 +136,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
     state.customization
   );
 
-  const { exportImage, isExporting, error } = useExportCard(cardRef, {
+  const { exportImage, isExporting, error } = useExport(cardRef, {
     width: template.width,
     height: template.height,
   });
@@ -145,8 +145,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
     setSaveStatus('saving');
     try {
       const card = await saveCard(savedId, state);
-      // Once persisted server-side, drop the local working draft.
-      clearDraft();
+      if (!cardRef.current) return;
       setSaveStatus('saved');
       if (savedId) {
         setTimeout(() => setSaveStatus('idle'), 2000);
@@ -154,12 +153,13 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       }
       // New card: move to its canonical edit URL so a refresh reloads the
       // persisted document instead of starting a blank studio.
+      clearDraft(accountId);
       setSavedId(card.id);
       router.replace(`/cards/${card.id}`);
     } catch {
       setSaveStatus('error');
     }
-  }, [savedId, state, router]);
+  }, [savedId, state, router, accountId]);
 
   const handleVCard = useCallback(() => {
     downloadVCard(state.input.contact, state.input.socialLinks);
@@ -171,7 +171,8 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       .replace(/-+/g, '-')
       .toLowerCase() || 'business-card';
 
-  const hasName = state.input.contact.firstName || state.input.contact.lastName;
+  const hasName =
+    state.input.contact.firstName.trim() || state.input.contact.lastName.trim();
 
   const exportDisabled = !hasName || qrPending || !!qrError;
   const [copied, setCopied] = useState(false);
@@ -217,6 +218,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
                 exportImage({ format: 'jpeg', pixelRatio: 3, filename })
               }
               onVCard={handleVCard}
+              vCardDisabled={!hasName}
               copied={copied}
               copying={isCopying}
               exporting={isExporting}
@@ -248,6 +250,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             copying={isCopying}
             copied={copied}
             onDownloadVCard={handleVCard}
+            vCardDisabled={!hasName}
             filename={filename}
             disabled={exportDisabled}
           />
@@ -264,7 +267,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             type='button'
             onClick={handleSave}
             className='rounded-md bg-brand-orange px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50'
-            disabled={!hasName || !!qrError || saveStatus === 'saving'}
+            disabled={exportDisabled || saveStatus === 'saving'}
           >
             {saveStatus === 'saved'
               ? '✓ Saved'

@@ -102,7 +102,7 @@ const Nav = () => {
                 <SearchInput className='hidden lg:block' />
               </div>
 
-              <div className='flex items-center gap-0 min-[375px]:gap-3'>
+              <div className='flex items-center gap-0 min-[400px]:gap-3'>
                 <div className='block lg:hidden'>
                   <SearchInputLink />
                 </div>

@@ -9,6 +9,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const id = 'G-0123456789';
+const cover = '/studio/magazine-cover';
+const legacyKey = 'monkeys.analytics-consent.v1';
+const repeatKey = 'monkeys.cover-created.v1';
 const options = {
   measurementId: id,
   mode: 'production',
@@ -44,6 +47,118 @@ afterEach(() => {
   disconnect?.();
   disconnect = undefined;
   vi.restoreAllMocks();
+});
+
+it('keeps a legacy grant limited to the original public page views until a new opt-in', () => {
+  localStorage.setItem(legacyKey, 'granted');
+  const controller = start();
+  controller.setPathname('/blog/article');
+  load();
+  controller.setPathname('/auth/register');
+  controller.coverRegistered();
+  controller.setPathname(cover);
+  controller.coverEvent('cover_completed');
+  controller.coverEvent('cover_download');
+  expect(views().map((event) => event[1])).toEqual(['page_view']);
+  expect(disabled()).toBe(true);
+  expect(localStorage.getItem(repeatKey)).toBeNull();
+  consent.set(true);
+  controller.coverEvent('cover_share');
+  expect(views().map((event) => event[1])).toEqual([
+    'page_view',
+    'page_view',
+    'cover_share',
+  ]);
+});
+
+it('drops a queued cover page view if another tab restores page-only consent', () => {
+  consent.set(true);
+  const controller = start();
+  controller.setPathname(cover);
+  controller.setPathname('/blog');
+  localStorage.setItem(legacyKey, 'granted');
+  window.dispatchEvent(new StorageEvent('storage', { key: legacyKey }));
+  load();
+  expect(views()).toEqual([
+    ['event', 'page_view', expect.objectContaining({ page_path: '/blog' })],
+  ]);
+});
+
+it('sends consented early cover actions once in order after the loader is ready', () => {
+  consent.set(true);
+  const controller = start();
+  controller.setPathname('/auth/register');
+  controller.coverRegistered();
+  expect(loader()).toBeNull();
+  controller.setPathname(cover);
+  controller.coverEvent('cover_completed');
+  controller.coverEvent('cover_download');
+  controller.coverEvent('cover_share');
+  expect(views()).toEqual([]);
+  expect(localStorage.getItem(repeatKey)).toBeNull();
+  load();
+  controller.setPathname(cover + '?title=private');
+  expect(views().map((event) => event[1])).toEqual([
+    'page_view',
+    'cover_registration',
+    'cover_completed',
+    'cover_download',
+    'cover_share',
+  ]);
+  expect(localStorage.getItem(repeatKey)).toBe('1');
+  consent.set(false);
+  expect(localStorage.getItem(repeatKey)).toBeNull();
+});
+
+it.each(['revoke', 'downgrade', 'navigate', 'disconnect', 'hide'])(
+  'discards pending actions and registration on %s even if the visitor returns',
+  (reason) => {
+    consent.set(true);
+    const controller = start();
+    controller.setPathname('/auth/register');
+    controller.coverRegistered();
+    controller.setPathname(cover);
+    controller.coverEvent('cover_completed');
+    controller.coverEvent('cover_share');
+    if (reason === 'revoke') {
+      consent.set(false);
+      consent.set(true);
+    } else if (reason === 'downgrade') {
+      localStorage.setItem(legacyKey, 'granted');
+      window.dispatchEvent(new StorageEvent('storage', { key: legacyKey }));
+      consent.set(true);
+    } else if (reason === 'navigate') {
+      controller.setPathname('/blog');
+      controller.setPathname(cover);
+    } else if (reason === 'disconnect') {
+      disconnect?.();
+      disconnect = controller.connect();
+    } else {
+      window.dispatchEvent(new Event('pagehide'));
+      load();
+      expect(disabled()).toBe(true);
+      expect(views()).toEqual([]);
+      window.dispatchEvent(new Event('pageshow'));
+    }
+    load();
+    expect(views().map((event) => event[1])).toEqual(
+      reason === 'navigate'
+        ? ['page_view', 'page_view', 'page_view']
+        : ['page_view']
+    );
+    expect(localStorage.getItem(repeatKey)).toBeNull();
+  }
+);
+
+it('does not associate a later cover visit with a cancelled registration redirect', () => {
+  consent.set(true);
+  const controller = start();
+  controller.setPathname('/auth/register');
+  controller.coverRegistered();
+  controller.setPathname('/feed');
+  controller.setPathname(cover);
+  load();
+  expect(views().map((event) => event[1])).toEqual(['page_view']);
 });
 
 it('keeps cover metrics separate and event data private and consent-gated', () => {

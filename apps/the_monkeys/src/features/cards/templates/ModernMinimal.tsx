@@ -24,6 +24,7 @@ const Render = ({
   const { contact, socialLinks, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
   const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
 
   return (
     <div
@@ -43,17 +44,19 @@ const Render = ({
           flexDirection: 'row',
           alignItems: 'flex-end',
           justifyContent: 'space-between',
-          padding: '48px 56px',
-          backgroundImage:
-            'radial-gradient(circle at 91% 120%, transparent 35%, #ffffff2b 35.2% 43%, transparent 43.2% 52%, #ffffff18 52.2% 64%, transparent 64.2%)',
+          padding: legacy ? '48px 56px 28px' : '48px 56px',
+          backgroundImage: legacy
+            ? undefined
+            : 'radial-gradient(circle at 91% 120%, transparent 35%, #ffffff2b 35.2% 43%, transparent 43.2% 52%, #ffffff18 52.2% 64%, transparent 64.2%)',
           flex: 1,
           gap: 32,
         }}
       >
         <NameBlock
+          legacy={legacy}
           name={name}
           jobTitle={contact.jobTitle}
-          nameSize={getScaledSize(72, c)}
+          nameSize={getScaledSize(legacy ? 52 : 72, c)}
           nameColor='#FFFFFF'
           nameWeight={800}
           foreground='#FFFFFF'
@@ -82,15 +85,15 @@ const Render = ({
             flexDirection: 'column',
             gap: 8,
             flex: 1,
-            minWidth: 0,
-            overflowWrap: 'anywhere',
+            minWidth: legacy ? undefined : 0,
+            overflowWrap: legacy ? undefined : 'anywhere',
           }}
         >
           {(contact.company || contact.department) && (
             <div
               style={{
                 display: 'flex',
-                fontSize: getScaledSize(23, c),
+                fontSize: getScaledSize(legacy ? 16 : 23, c),
                 color: theme.foreground,
                 fontWeight: 700,
                 marginBottom: 2,
@@ -102,10 +105,11 @@ const Render = ({
             </div>
           )}
           <ContactList
+            legacy={legacy}
             contact={contact}
             color={theme.muted}
             accent={c.accentColor}
-            fontSize={getScaledSize(22, c)}
+            fontSize={getScaledSize(legacy ? 14 : 22, c)}
             gap={6}
           />
         </div>

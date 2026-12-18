@@ -12,10 +12,10 @@ export function AnalyticsConsentControls({
   propertyReviewed = false,
 }: AnalyticsProps) {
   const consent = getAnalyticsConsentStore();
-  const granted = useSyncExternalStore(
+  const scope = useSyncExternalStore(
     consent.subscribe,
-    consent.get,
-    () => false
+    consent.getScope,
+    () => 'off' as const
   );
   const [mounted, setMounted] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -45,33 +45,37 @@ export function AnalyticsConsentControls({
         Optional Google Analytics
       </h2>
       <p>
-        Help us understand visits to public sections of Monkeys, magazine cover
-        creation, repeat use, downloads, shares and sign-ups. Cover photos and
-        text are excluded. Google may also record basic device and session
-        information. This is off until you enable it.
+        Help us understand visits to public sections of Monkeys and use of the
+        magazine cover maker, including creations, downloads, shares and
+        sign-ups. If you enable cover analytics, we remember in this browser
+        whether you have created a cover so we can measure repeat use. Cover
+        photos and text are excluded. Google may also record basic device and
+        session information.
       </p>
       <p>
         This choice applies to Google Analytics in this browser. It does not
         change other site tools.
       </p>
       <p role='status'>
-        Google Analytics is {granted ? 'on' : 'off'} for this browser.
+        {scope === 'pages'
+          ? 'Google Analytics is on for public page views only. Cover analytics is off.'
+          : `Google Analytics is ${scope === 'full' ? 'on' : 'off'} for this browser.`}
       </p>
       <div className='flex flex-wrap gap-3'>
         <Button
           type='button'
           variant='outline'
           size='sm'
-          disabled={granted}
+          disabled={scope === 'full'}
           onClick={() => choose(true)}
         >
-          Enable analytics
+          {scope === 'pages' ? 'Enable cover analytics' : 'Enable analytics'}
         </Button>
         <Button
           type='button'
           variant='outline'
           size='sm'
-          disabled={!granted}
+          disabled={scope === 'off'}
           onClick={() => choose(false)}
         >
           Disable analytics

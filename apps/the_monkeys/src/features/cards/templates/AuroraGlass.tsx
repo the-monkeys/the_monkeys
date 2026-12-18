@@ -27,13 +27,17 @@ const Render = ({
   const { contact, socialLinks, avatarUrl, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
   const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
+  const glow = legacy
+    ? ''
+    : 'radial-gradient(ellipse at 90% 0%, #9f87ff88, transparent 55%), radial-gradient(ellipse at 100% 100%, #51dfde99, transparent 48%),';
 
   // Fall back to an accent → primary gradient when the theme has no image.
   const background = theme.backgroundImage
     ? getCardBackground(theme)
     : {
         backgroundColor: c.primaryColor,
-        backgroundImage: `radial-gradient(ellipse at 90% 0%, #9f87ff88, transparent 55%), radial-gradient(ellipse at 100% 100%, #51dfde99, transparent 48%),linear-gradient(135deg, ${c.primaryColor} 0%, ${hexToRgba(
+        backgroundImage: `${glow}linear-gradient(135deg, ${c.primaryColor} 0%, ${hexToRgba(
           c.accentColor,
           0.9
         )} 100%)`,
@@ -61,7 +65,7 @@ const Render = ({
           display: 'flex',
           flexDirection: 'column',
           flex: 1,
-          minWidth: 0,
+          minWidth: legacy ? undefined : 0,
           justifyContent: 'space-between',
           backgroundColor: hexToRgba('#FFFFFF', 0.12),
           border: `1px solid ${hexToRgba('#FFFFFF', 0.28)}`,
@@ -79,20 +83,22 @@ const Render = ({
         >
           {c.showAvatar !== false && (
             <CardAvatar
+              legacy={legacy}
               src={avatarUrl}
               fallback={name}
-              size={getAvatarSize(c) + 60}
+              size={getAvatarSize(c) + (legacy ? 20 : 60)}
               shape={c.avatarShape}
               accent={hexToRgba('#FFFFFF', 0.25)}
               ring={hexToRgba('#FFFFFF', 0.4)}
             />
           )}
           <NameBlock
+            legacy={legacy}
             name={name}
             jobTitle={contact.jobTitle}
             company={contact.company}
             department={contact.department}
-            nameSize={getScaledSize(56, c)}
+            nameSize={getScaledSize(legacy ? 40 : 56, c)}
             nameColor={onGlass}
             nameWeight={700}
             foreground={onGlass}
@@ -102,10 +108,11 @@ const Render = ({
         </div>
 
         <ContactList
+          legacy={legacy}
           contact={contact}
           color={hexToRgba('#FFFFFF', 0.92)}
           accent={hexToRgba('#FFFFFF', 0.9)}
-          fontSize={getScaledSize(22, c)}
+          fontSize={getScaledSize(legacy ? 15 : 22, c)}
         />
 
         <SocialLinksRow
@@ -122,7 +129,8 @@ const Render = ({
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: showQr && logoUrl ? 'space-between' : 'center',
+          justifyContent:
+            showQr && (legacy || logoUrl) ? 'space-between' : 'center',
           gap: 20,
           flexShrink: 0,
         }}

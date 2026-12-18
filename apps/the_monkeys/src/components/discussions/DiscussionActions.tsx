@@ -12,6 +12,7 @@ import {
 } from '@/components/discussions/discussionChrome';
 import Icon from '@/components/icon';
 import { LIVE_URL } from '@/constants/api';
+import { DISCUSSIONS_ROUTE } from '@/constants/routeConstants';
 import useAuth from '@/hooks/auth/useAuth';
 import { loginHref } from '@/lib/authRedirect';
 import { discussionPath } from '@/lib/discussionSeo';
@@ -26,6 +27,7 @@ import {
 } from '@/services/discussions/discussionsApi';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { Button } from '@the-monkeys/ui/atoms/button';
+import { toast } from '@the-monkeys/ui/hooks/use-toast';
 
 const iconButtonClass = discussionActionClass;
 
@@ -94,6 +96,11 @@ export function DiscussionActions({ post }: { post: Discussion }) {
     }
     return run(async () => {
       await deleteDiscussion(post.public_id);
+      toast({
+        title: 'Discussion deleted',
+        description: 'Your discussion has been deleted.',
+      });
+      router.replace(DISCUSSIONS_ROUTE);
       router.refresh();
     });
   };

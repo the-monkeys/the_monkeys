@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 
-import { DEFAULT_CUSTOMIZATION } from '../defaults';
+import { createDefaultState } from '../defaults';
 import { CARD_TEMPLATES } from '../registry';
 import { CardInput } from '../types';
 import { CardPreview } from './CardPreview';
@@ -32,7 +32,7 @@ export function CardTemplatePreview({ id }: { id: string }) {
         input={example}
         themeId='light'
         templateId={id}
-        customization={DEFAULT_CUSTOMIZATION}
+        customization={createDefaultState({ templateId: id }).customization}
       />
     </div>
   );

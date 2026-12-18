@@ -6,6 +6,8 @@ import { isPublicContentSafe } from '@/lib/publicContentSafety';
 
 import { extractBlogImages } from '../adapters/fromBlog';
 
+const pageSize = 30;
+
 export function ArticlePhoto({
   username,
   owner,
@@ -16,11 +18,20 @@ export function ArticlePhoto({
   select: (url: string) => void;
 }) {
   const [id, setId] = useState('');
+  const [offset, setOffset] = useState(0);
   const { blogs, isLoading, isError } = useGetPublishedBlogByUsername({
     username,
-    limit: 30,
-    offset: 0,
+    limit: pageSize,
+    offset,
   });
+  const hasNext =
+    blogs?.total_blogs == null
+      ? blogs?.blogs?.length === pageSize
+      : blogs.total_blogs > offset + pageSize;
+  function move(next: number) {
+    setId('');
+    setOffset(next);
+  }
   const choices = (blogs?.blogs ?? []).filter(
     (post) => post.owner_account_id === owner && isPublicContentSafe(post)
   );
@@ -37,23 +48,39 @@ export function ArticlePhoto({
       ? extractBlogImages(blog)
       : [];
   if (isLoading) return <p role='status'>Loading articles…</p>;
-  if (isError) return <p role='alert'>Your articles could not be loaded.</p>;
-  if (!choices.length) return <p>No available published articles.</p>;
   return (
     <div className='mt-3 space-y-3'>
-      <select
-        aria-label='Your articles'
-        className='w-full rounded-lg border bg-transparent p-2 dark:[&>option]:bg-black'
-        value={id}
-        onChange={(e) => setId(e.target.value)}
-      >
-        <option value=''>Choose a published article</option>
-        {choices.map((item) => (
-          <option key={item.blog_id} value={item.blog_id}>
-            {item.title}
-          </option>
-        ))}
-      </select>
+      {isError ? (
+        <p role='alert'>Your articles could not be loaded.</p>
+      ) : !choices.length ? (
+        <p>No available published articles on this page.</p>
+      ) : (
+        <select
+          aria-label='Your articles'
+          className='w-full rounded-lg border bg-transparent p-2 dark:[&>option]:bg-black'
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+        >
+          <option value=''>Choose a published article</option>
+          {choices.map((item) => (
+            <option key={item.blog_id} value={item.blog_id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className='flex flex-wrap justify-between gap-2 empty:hidden'>
+        {offset > 0 && (
+          <button className='underline' onClick={() => move(offset - pageSize)}>
+            Previous articles
+          </button>
+        )}
+        {hasNext && (
+          <button className='underline' onClick={() => move(offset + pageSize)}>
+            Next articles
+          </button>
+        )}
+      </div>
       {selected && !photos.length && (
         <p>
           {detail.isLoading

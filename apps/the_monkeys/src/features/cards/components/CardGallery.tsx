@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 import { Button } from '@the-monkeys/ui/atoms/button';
 
-import { deleteCard, duplicateCard, listCards } from '../lib/cardsRemote';
+import { deleteCard, listCards, saveCard } from '../lib/cardsRemote';
 import { SavedCard } from '../lib/storage';
 
 export const CardGallery = () => {
@@ -33,8 +33,9 @@ export const CardGallery = () => {
     refresh();
   };
 
-  const handleDuplicate = async (id: string) => {
-    await duplicateCard(id);
+  const handleDuplicate = async (card: SavedCard) => {
+    // The gallery already has the entire document for the current viewer.
+    await saveCard(null, card.state);
     refresh();
   };
 
@@ -104,7 +105,7 @@ export const CardGallery = () => {
                 </Link>
                 <button
                   type='button'
-                  onClick={() => handleDuplicate(card.id)}
+                  onClick={() => handleDuplicate(card)}
                   className='text-xs text-foreground/60 hover:text-foreground'
                 >
                   Duplicate

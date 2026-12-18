@@ -105,7 +105,10 @@ const SearchPage = () => {
 
               <div className='w-full'>
                 <TabsContent className='w-full' value='posts'>
-                  <SearchPosts query={searchQueryParam} />
+                  <SearchPosts
+                    key={searchQueryParam}
+                    query={searchQueryParam}
+                  />
                 </TabsContent>
 
                 <TabsContent className='w-full' value='authors'>

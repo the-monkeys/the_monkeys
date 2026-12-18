@@ -44,6 +44,8 @@ export interface CardContact {
 }
 
 export interface CardCustomization {
+  /** Unversioned documents retain the original six layouts. */
+  layoutVersion?: 2;
   primaryColor: string;
   accentColor: string;
   fontFamily: CardFontFamily;
@@ -51,8 +53,8 @@ export interface CardCustomization {
   avatarShape: 'circle' | 'square' | 'rounded';
   logoSize: 'sm' | 'md' | 'lg';
   showQr: boolean;
-  /** Existing cards default to a contact vCard. */
-  qrTarget?: 'contact' | 'link' | 'whatsapp';
+  /** Absent means legacy vCard. Null requires a new choice. */
+  qrTarget?: 'contact' | 'link' | 'whatsapp' | null;
   qrLink?: string;
   /** Show the profile photo on the card (users may prefer initials only). */
   showAvatar: boolean;

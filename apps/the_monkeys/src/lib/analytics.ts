@@ -6,7 +6,8 @@ const SAFE_FALLBACK = {
   page_title: 'Monkeys',
   page_referrer: '',
 };
-const CONSENT_KEY = 'monkeys.analytics-consent.v1';
+const LEGACY_CONSENT_KEY = 'monkeys.analytics-consent.v1';
+const CONSENT_KEY = 'monkeys.analytics-consent.v2';
 const CONSENT_EVENT = 'monkeys:analytics-consent';
 const DENIED = {
   analytics_storage: 'denied',
@@ -138,23 +139,31 @@ export function sanitizeAnalyticsReferrer(value: string): string {
 /** A failed storage operation denies analytics for the remainder of this document. */
 export function createAnalyticsConsentStore() {
   let storageFailed = false;
+  function getScope(): 'off' | 'pages' | 'full' {
+    if (storageFailed) return 'off';
+    try {
+      const value = localStorage.getItem(CONSENT_KEY);
+      if (value !== null && value !== 'granted') return 'off';
+      // A choice made in an older tab cannot authorize cover activity.
+      const legacy = localStorage.getItem(LEGACY_CONSENT_KEY);
+      if (legacy !== null) return legacy === 'granted' ? 'pages' : 'off';
+      return value === 'granted' ? 'full' : 'off';
+    } catch {
+      storageFailed = true;
+      return 'off';
+    }
+  }
   return {
     key: CONSENT_KEY,
-    get() {
-      if (storageFailed) return false;
-      try {
-        return window.localStorage.getItem(CONSENT_KEY) === 'granted';
-      } catch {
-        storageFailed = true;
-        return false;
-      }
-    },
+    getScope,
+    get: () => getScope() !== 'off',
     set(granted: boolean) {
       let saved = false;
       try {
         if (!storageFailed) {
           const value = granted ? 'granted' : 'denied';
           window.localStorage.setItem(CONSENT_KEY, value);
+          window.localStorage.removeItem(LEGACY_CONSENT_KEY);
           saved = window.localStorage.getItem(CONSENT_KEY) === value;
         }
       } catch {
@@ -167,7 +176,12 @@ export function createAnalyticsConsentStore() {
     },
     subscribe(listener: () => void) {
       const onStorage = (event: StorageEvent) => {
-        if (event.key === null || event.key === CONSENT_KEY) listener();
+        if (
+          event.key === null ||
+          event.key === CONSENT_KEY ||
+          event.key === LEGACY_CONSENT_KEY
+        )
+          listener();
       };
       window.addEventListener('storage', onStorage);
       window.addEventListener(CONSENT_EVENT, listener);
@@ -223,7 +237,8 @@ export function createPageAnalytics(
   const flags = browser as unknown as Record<string, unknown>;
   let currentPath = '';
   let lastObservedPath: string | null = null;
-  const pendingPages: AnalyticsPage[] = [];
+  let pendingPages: AnalyticsPage[] = [];
+  const pendingCover: Array<CoverEvent | 'cover_registration'> = [];
   let active = false;
   let injected = false;
   let loaded = false;
@@ -231,7 +246,6 @@ export function createPageAnalytics(
   let configured = false;
   let bootstrapped = false;
   let analyticsStorageGranted = false;
-  let registrationPending = false;
   let createdThisVisit = false;
   const referrer = sanitizeAnalyticsReferrer(document.referrer);
   const disable = () => {
@@ -265,25 +279,58 @@ export function createPageAnalytics(
       analyticsStorageGranted = false;
     }
   }
-  function refresh() {
-    const granted = consent.get();
-    const page = getAnalyticsPage(currentPath);
-    if (!active || !enabled || !granted || !page || failed) {
-      stop();
-      if (!granted) {
-        registrationPending = false;
-        if (enabled) {
-          try {
-            localStorage.removeItem(repeatKey);
-          } catch {
-            /* storage blocked */
-          }
+  function pause() {
+    active = false;
+    pendingCover.length = 0;
+    stop();
+  }
+  function resume() {
+    active = true;
+    refresh();
+  }
+  function canTrackCover() {
+    return active && enabled && !failed && consent.getScope() === 'full';
+  }
+  function flushCover() {
+    if (currentPath !== coverPath || !analyticsStorageGranted) return;
+    for (const event of pendingCover.splice(0)) {
+      if (event === 'cover_completed' && !createdThisVisit) {
+        createdThisVisit = true;
+        try {
+          if (localStorage.getItem(repeatKey) === '1')
+            command('event', 'cover_repeat', { send_to: id });
+          localStorage.setItem(repeatKey, '1');
+        } catch {
+          /* never require storage for exports */
         }
-        lastObservedPath = null;
-        pendingPages.length = 0;
-        if (enabled) clearGaCookies();
       }
-      if (!page || failed) {
+      command('event', event, { send_to: id });
+    }
+  }
+  function refresh() {
+    const scope = consent.getScope();
+    if (scope !== 'full') {
+      pendingPages = pendingPages.filter(
+        (page) => page.page_path !== coverPath
+      );
+      pendingCover.length = 0;
+      createdThisVisit = false;
+      if (enabled) {
+        try {
+          localStorage.removeItem(repeatKey);
+        } catch {
+          /* storage blocked */
+        }
+      }
+    }
+    const page =
+      currentPath === coverPath && scope !== 'full'
+        ? null
+        : getAnalyticsPage(currentPath);
+    if (!active || !enabled || scope === 'off' || !page || failed) {
+      stop();
+      if (scope === 'off' && enabled) clearGaCookies();
+      if (scope === 'off' || !page || failed) {
         lastObservedPath = null;
         pendingPages.length = 0;
       }
@@ -314,7 +361,8 @@ export function createPageAnalytics(
       };
       script.onerror = () => {
         failed = true;
-        stop();
+        pendingCover.length = 0;
+        refresh();
       };
       document.head.appendChild(script);
     }
@@ -336,55 +384,43 @@ export function createPageAnalytics(
         send_to: id,
       });
     }
-    if (registrationPending && currentPath === coverPath) {
-      registrationPending = false;
-      command('event', 'cover_registration', { send_to: id });
-    }
+    flushCover();
   }
   disable();
   return {
     coverRegistered() {
-      // Called after successful OTP verification. No tracking on the auth page.
-      registrationPending = enabled && consent.get();
+      // Only the immediate redirect after successful OTP verification qualifies.
+      if (
+        currentPath === '/auth/register' &&
+        canTrackCover() &&
+        !pendingCover.length
+      )
+        pendingCover.push('cover_registration');
     },
     coverEvent(event: CoverEvent) {
-      if (
-        !active ||
-        currentPath !== coverPath ||
-        !enabled ||
-        !analyticsStorageGranted ||
-        !consent.get()
-      )
-        return;
-      if (event === 'cover_completed' && !createdThisVisit) {
-        createdThisVisit = true;
-        try {
-          if (localStorage.getItem(repeatKey) === '1')
-            command('event', 'cover_repeat', { send_to: id });
-          localStorage.setItem(repeatKey, '1');
-        } catch {
-          /* never require storage for exports */
-        }
-      }
-      command('event', event, { send_to: id });
+      if (currentPath !== coverPath || !canTrackCover()) return;
+      pendingCover.push(event);
+      flushCover();
     },
     setPathname(value: string | null) {
-      currentPath = pathnameOnly(value ?? '');
-      if (currentPath !== coverPath) createdThisVisit = false;
+      const next = pathnameOnly(value ?? '');
+      if (currentPath !== next && next !== coverPath) {
+        pendingCover.length = 0;
+        createdThisVisit = false;
+      }
+      currentPath = next;
       refresh();
     },
     connect() {
-      active = true;
       const unsubscribe = consent.subscribe(refresh);
-      window.addEventListener('pagehide', stop);
-      window.addEventListener('pageshow', refresh);
-      refresh();
+      window.addEventListener('pagehide', pause);
+      window.addEventListener('pageshow', resume);
+      resume();
       return () => {
-        active = false;
-        stop();
+        pause();
         unsubscribe();
-        window.removeEventListener('pagehide', stop);
-        window.removeEventListener('pageshow', refresh);
+        window.removeEventListener('pagehide', pause);
+        window.removeEventListener('pageshow', resume);
       };
     },
   };

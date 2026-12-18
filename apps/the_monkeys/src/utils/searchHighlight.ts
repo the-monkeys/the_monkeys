@@ -32,7 +32,12 @@ export const sanitizeHighlight = (
   plain: string | undefined
 ): string => {
   if (fragments && fragments.length > 0) {
-    return DOMPurify.sanitize(fragments.join(' \u2026 '), SANITIZE_OPTS);
+    // Elasticsearch escapes the ampersand of entities already in editor text.
+    // Undo only that extra layer, keeping encoded tags as text.
+    const html = fragments
+      .join(' \u2026 ')
+      .replace(/&amp;(?=[a-zA-Z0-9#]+;)/g, '&');
+    return DOMPurify.sanitize(html, SANITIZE_OPTS);
   }
   // Plain text path — still sanitise to strip any stray HTML the
   // upstream may have stored in the legacy field.

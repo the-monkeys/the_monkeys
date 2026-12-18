@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { createDefaultState } from '../defaults';
+import { createDefaultState, defaultCardFont } from '../defaults';
 import {
   CardContact,
   CardCustomization,
@@ -44,8 +44,22 @@ export const useCardEditor = ({ initial }: UseCardEditorOpts = {}) => {
     }));
   }, []);
 
+  const useTemplateFont = useRef(!initial?.customization);
   const setTemplate = useCallback((templateId: string) => {
-    setState((s) => ({ ...s, templateId }));
+    const defaultFont = useTemplateFont.current && defaultCardFont(templateId);
+    setState((s) =>
+      s.templateId === templateId
+        ? s
+        : {
+            ...s,
+            templateId,
+            customization: {
+              ...s.customization,
+              layoutVersion: 2,
+              fontFamily: defaultFont || s.customization.fontFamily,
+            },
+          }
+    );
   }, []);
 
   const setTheme = useCallback((themeId: string) => {
@@ -54,6 +68,7 @@ export const useCardEditor = ({ initial }: UseCardEditorOpts = {}) => {
 
   const updateCustomization = useCallback(
     (patch: Partial<CardCustomization>) => {
+      if (patch.fontFamily) useTemplateFont.current = false;
       setState((s) => ({
         ...s,
         customization: { ...s.customization, ...patch },

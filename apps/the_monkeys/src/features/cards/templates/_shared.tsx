@@ -205,13 +205,14 @@ export const SocialLinksRow: React.FC<{
 // ---------------------------------------------------------------------------
 
 export const CardAvatar: React.FC<{
+  legacy?: boolean;
   src?: string;
   fallback: string;
   size: number;
   shape: CardCustomization['avatarShape'];
   accent: string;
   ring?: string;
-}> = ({ src, fallback, size, shape, accent, ring }) => {
+}> = ({ src, fallback, size, shape, accent, ring, legacy }) => {
   const radius = getAvatarRadius(size, shape);
   const ringStyle: CSSProperties = ring ? { border: `3px solid ${ring}` } : {};
   if (src) {
@@ -226,7 +227,7 @@ export const CardAvatar: React.FC<{
           width: size,
           height: size,
           borderRadius: radius,
-          flexShrink: 0,
+          flexShrink: legacy ? undefined : 0,
           objectFit: 'cover',
           display: 'flex',
           ...ringStyle,
@@ -243,7 +244,7 @@ export const CardAvatar: React.FC<{
         width: size,
         height: size,
         borderRadius: radius,
-        flexShrink: 0,
+        flexShrink: legacy ? undefined : 0,
         backgroundColor: accent,
         color: '#FFFFFF',
         fontWeight: 700,
@@ -251,13 +252,15 @@ export const CardAvatar: React.FC<{
         ...ringStyle,
       }}
     >
-      {fallback
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part.charAt(0))
-        .join('')
-        .toUpperCase() || '★'}
+      {legacy
+        ? fallback.slice(0, 2).toUpperCase() || '★'
+        : fallback
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part.charAt(0))
+            .join('')
+            .toUpperCase() || '★'}
     </div>
   );
 };
@@ -335,8 +338,15 @@ export const Divider: React.FC<{
 // Text composites
 // ---------------------------------------------------------------------------
 
+// Original cards use native flex text with the saved size and line height.
+const LegacyText = ({ text, max, style }: React.ComponentProps<typeof Fit>) =>
+  text ? (
+    <div style={{ display: 'flex', fontSize: max, ...style }}>{text}</div>
+  ) : null;
+
 /** Name + role + company, with alignment and color overrides. */
 export const NameBlock: React.FC<{
+  legacy?: boolean;
   name: string;
   jobTitle?: string;
   company?: string;
@@ -364,41 +374,53 @@ export const NameBlock: React.FC<{
   nameColor,
   titleUppercase = false,
   gap = 4,
+  legacy,
 }) => {
   const org = [company, department].filter(Boolean).join(' · ');
+  const Text = legacy ? LegacyText : Fit;
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
         gap,
-        minWidth: 0,
-        width: '100%',
+        ...(legacy
+          ? {
+              alignItems:
+                align === 'center'
+                  ? 'center'
+                  : align === 'right'
+                    ? 'flex-end'
+                    : 'flex-start',
+            }
+          : { minWidth: 0, width: '100%' }),
         textAlign: align,
       }}
     >
-      <Fit
+      <Text
         text={name || 'Your Name'}
         max={nameSize}
         height={nameSize * 1.16}
         style={{
           fontWeight: nameWeight,
           color: nameColor ?? foreground,
-          letterSpacing: '-.035em',
+          ...(legacy
+            ? { letterSpacing: -0.5, lineHeight: 1.08 }
+            : { letterSpacing: '-.035em' }),
         }}
       />
-      <Fit
+      <Text
         text={jobTitle || ''}
         max={Math.round(nameSize * 0.4)}
         height={nameSize * 0.48}
         style={{
           fontWeight: 600,
           color: accent,
-          letterSpacing: titleUppercase ? '.065em' : 0,
+          letterSpacing: titleUppercase ? (legacy ? 2 : '.065em') : 0,
           textTransform: titleUppercase ? 'uppercase' : 'none',
         }}
       />
-      <Fit
+      <Text
         text={org}
         max={Math.round(nameSize * 0.36)}
         height={nameSize * 0.44}
@@ -410,11 +432,12 @@ export const NameBlock: React.FC<{
 
 /** Single contact row: an accent marker + text. */
 export const ContactLine: React.FC<{
+  legacy?: boolean;
   text: string;
   color: string;
   fontSize: number;
   accent: string;
-}> = ({ text, color, fontSize, accent }) => {
+}> = ({ text, color, fontSize, accent, legacy }) => {
   if (!text) return null;
   const dot = Math.max(5, Math.round(fontSize * 0.4));
   return (
@@ -423,7 +446,7 @@ export const ContactLine: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 10,
-        minWidth: 0,
+        minWidth: legacy ? undefined : 0,
         color,
         fontSize,
         lineHeight: 1.35,
@@ -439,49 +462,40 @@ export const ContactLine: React.FC<{
           flexShrink: 0,
         }}
       />
-      <Fit
-        text={text}
-        max={fontSize}
-        height={fontSize * 2.18}
-        wrap
-        style={{ minWidth: 0 }}
-      />
+      {legacy ? (
+        <span style={{ display: 'flex' }}>{text}</span>
+      ) : (
+        <Fit
+          text={text}
+          max={fontSize}
+          height={fontSize * 2.18}
+          wrap
+          style={{ minWidth: 0 }}
+        />
+      )}
     </div>
   );
 };
 
 /** The full contact list (email/phone/website/address), skipping empties. */
 export const ContactList: React.FC<{
+  legacy?: boolean;
   contact: CardContact;
   color: string;
   fontSize: number;
   accent: string;
   gap?: number;
-}> = ({ contact, color, fontSize, accent, gap = 8 }) => (
+}> = ({ contact, color, fontSize, accent, gap = 8, legacy }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap }}>
-    <ContactLine
-      text={contact.email ?? ''}
-      color={color}
-      fontSize={fontSize}
-      accent={accent}
-    />
-    <ContactLine
-      text={contact.phone ?? ''}
-      color={color}
-      fontSize={fontSize}
-      accent={accent}
-    />
-    <ContactLine
-      text={contact.website ?? ''}
-      color={color}
-      fontSize={fontSize}
-      accent={accent}
-    />
-    <ContactLine
-      text={contact.address ?? ''}
-      color={color}
-      fontSize={fontSize}
-      accent={accent}
-    />
+    {(['email', 'phone', 'website', 'address'] as const).map((field) => (
+      <ContactLine
+        key={field}
+        text={contact[field] ?? ''}
+        color={color}
+        fontSize={fontSize}
+        accent={accent}
+        legacy={legacy}
+      />
+    ))}
   </div>
 );

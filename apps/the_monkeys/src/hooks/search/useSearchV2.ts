@@ -106,7 +106,11 @@ export const useSearchBlogsV2 = ({
   const clampedLimit = Math.min(Math.max(limit, 1), BLOGS_LIMIT_MAX);
   const c = cursor ?? '';
 
-  const params = new URLSearchParams({ q, limit: String(clampedLimit) });
+  const params = new URLSearchParams({
+    q,
+    limit: String(clampedLimit),
+    snippets: 'card',
+  });
   if (c) params.set('cursor', c);
 
   const { data, isLoading, isError, error, isFetching } = useQuery<

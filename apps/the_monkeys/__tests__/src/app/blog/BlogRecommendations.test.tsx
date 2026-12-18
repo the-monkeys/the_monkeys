@@ -28,7 +28,7 @@ const post = {
 };
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.mocked(axios.post).mockReset();
 });
 describe('existing related article panel', () => {
   it('includes real article links in initial HTML using the existing card grid', () => {
@@ -62,7 +62,22 @@ describe('existing related article panel', () => {
     });
     render(<BlogRecommendations blogId='current' topics={['JavaScript']} />);
     await waitFor(() => expect(screen.getAllByRole('link')).toHaveLength(1));
+    expect(axios.post).toHaveBeenCalledWith(
+      '/blog/meta-feed?limit=12&offset=0',
+      { tags: ['JavaScript'] }
+    );
   });
+  it.each([{ topics: [] }, { topics: [' ', ''] }, { topics: null }])(
+    'does not download a catalogue when topics are empty or missing: $topics',
+    async ({ topics }) => {
+      vi.mocked(axios.post).mockResolvedValue({ data: { blogs: [] } });
+      render(
+        <BlogRecommendations blogId='current' topics={topics as string[]} />
+      );
+      await screen.findByText('No similar posts available.');
+      expect(axios.post).not.toHaveBeenCalled();
+    }
+  );
   it('refreshes legacy callers when the current article changes', async () => {
     vi.mocked(axios.post)
       .mockResolvedValueOnce({ data: { blogs: [post] } })
