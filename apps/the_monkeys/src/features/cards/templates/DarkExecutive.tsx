@@ -27,6 +27,7 @@ const Render = ({
   const { contact, socialLinks, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
   const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
   const soft = hexToRgba(PAPER, 0.62);
 
   return (
@@ -36,6 +37,9 @@ const Render = ({
         width: CARD_WIDTH,
         height: CARD_HEIGHT,
         backgroundColor: INK,
+        backgroundImage: legacy
+          ? undefined
+          : 'repeating-radial-gradient(ellipse at 110% -40%,transparent 0 20px, #ffffff18 21px 22px, transparent 23px 32px)',
         fontFamily: getCardFont(c),
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -66,11 +70,12 @@ const Render = ({
 
       {/* Identity */}
       <NameBlock
+        legacy={legacy}
         name={name}
         jobTitle={contact.jobTitle}
         company={contact.company}
         department={contact.department}
-        nameSize={getScaledSize(46, c)}
+        nameSize={getScaledSize(legacy ? 46 : 63, c)}
         nameWeight={300}
         nameColor={PAPER}
         foreground={PAPER}
@@ -92,12 +97,20 @@ const Render = ({
             gap: 28,
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              minWidth: legacy ? undefined : 0,
+            }}
+          >
             <ContactList
+              legacy={legacy}
               contact={contact}
-              color={soft}
+              color={legacy ? soft : PAPER}
               accent={c.accentColor}
-              fontSize={getScaledSize(14, c)}
+              fontSize={getScaledSize(legacy ? 14 : 22, c)}
               gap={6}
             />
             <SocialLinksRow
@@ -123,7 +136,7 @@ const Render = ({
 export const darkExecutive: CardTemplate = {
   id: 'dark-executive',
   label: 'Dark Executive',
-  description: 'Near-black, thin serif name, accent lines and QR. Premium.',
+  description: 'A dark background and fine lines frame an executive profile.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

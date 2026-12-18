@@ -4,7 +4,7 @@ import { useLayoutEffect } from 'react';
 
 import { usePathname } from 'next/navigation';
 
-import { createPageAnalytics } from '@/lib/analytics';
+import { CoverEvent, createPageAnalytics } from '@/lib/analytics';
 
 export type AnalyticsProps = {
   measurementId?: string;
@@ -12,6 +12,14 @@ export type AnalyticsProps = {
 };
 // The deployment configuration is fixed for a document; preserve the loader and dedupe across remounts.
 let analytics: ReturnType<typeof createPageAnalytics> | undefined;
+
+export function trackCover(event: CoverEvent) {
+  analytics?.coverEvent(event);
+}
+
+export function recordCoverRegistration() {
+  analytics?.coverRegistered();
+}
 
 export function PageAnalytics({
   measurementId,
@@ -26,7 +34,8 @@ export function PageAnalytics({
       hostname: window.location.hostname,
     });
     analytics.setPathname(pathname);
-    return analytics.connect();
   }, [measurementId, pathname, propertyReviewed]);
+  // Keep the controller connected across the registration redirect.
+  useLayoutEffect(() => analytics?.connect(), []);
   return null;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { Fragment, ReactNode } from 'react';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -14,10 +14,17 @@ import { loginHref } from '@/lib/authRedirect';
  * require an account. Keeps the surrounding StudioTabs visible so a logged-out
  * visitor can switch back to the free tools.
  */
-export const CardsAuthGuard = ({ children }: { children: ReactNode }) => {
+export const CardsAuthGuard = ({
+  children,
+  guest,
+}: {
+  children: ReactNode;
+  guest?: ReactNode;
+}) => {
   const { data: session, isLoading } = useAuth();
   const pathname = usePathname();
 
+  if (!session && guest) return <>{guest}</>;
   if (isLoading) {
     return (
       <div className='h-40 w-full animate-pulse rounded-xl bg-foreground/5' />
@@ -45,5 +52,9 @@ export const CardsAuthGuard = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  return <>{children}</>;
+  // Discard mounted cards, forms and pending loads when the viewer changes.
+  const key = session.account_id
+    ? `id:${session.account_id}`
+    : `user:${session.username}`;
+  return <Fragment key={key}>{children}</Fragment>;
 };

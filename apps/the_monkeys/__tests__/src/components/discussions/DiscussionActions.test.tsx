@@ -9,16 +9,23 @@ afterEach(cleanup);
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
+  toast: vi.fn(),
   session: { username: 'dave' } as { username: string } | null,
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mocks.refresh, push: mocks.push }),
+  useRouter: () => ({
+    refresh: mocks.refresh,
+    push: mocks.push,
+    replace: mocks.replace,
+  }),
   usePathname: () => '/discussions/d1',
 }));
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ data: mocks.session }),
 }));
+vi.mock('@the-monkeys/ui/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/services/discussions/discussionsApi', () => ({
   deleteDiscussion: vi.fn().mockResolvedValue(undefined),
   editDiscussion: vi.fn(),
@@ -43,6 +50,8 @@ describe('DiscussionActions', () => {
   beforeEach(() => {
     mocks.refresh.mockClear();
     mocks.push.mockClear();
+    mocks.replace.mockClear();
+    mocks.toast.mockClear();
     mocks.session = { username: 'dave' };
   });
 
@@ -81,7 +90,57 @@ describe('DiscussionActions', () => {
     );
     await waitFor(() => expect(api.deleteDiscussion).toHaveBeenCalledTimes(1));
     expect(api.deleteDiscussion).toHaveBeenCalledWith('d1');
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Discussion deleted' })
+      )
+    );
+    expect(mocks.replace).toHaveBeenCalledWith('/discussions');
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not confirm deletion or navigate when the API rejects it', async () => {
+    const api = await import('@/services/discussions/discussionsApi');
+    vi.mocked(api.deleteDiscussion).mockRejectedValueOnce(new Error('denied'));
+    render(<DiscussionActions post={post} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirm delete' })
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Something went wrong.'
+      )
+    );
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
+  it('waits for deletion to succeed before confirming or navigating', async () => {
+    const api = await import('@/services/discussions/discussionsApi');
+    let finish!: (value: Discussion) => void;
+    vi.mocked(api.deleteDiscussion).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<DiscussionActions post={post} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirm delete' })
+    );
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+
+    finish(post);
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith('/discussions')
+    );
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
   });
 
   it('counts a like as soon as it is pressed', async () => {

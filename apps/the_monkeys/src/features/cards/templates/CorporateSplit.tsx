@@ -1,3 +1,4 @@
+import { qrDestination } from '../lib/qr';
 import { CardRenderProps, CardTemplate } from '../types';
 import {
   CARD_BASE,
@@ -27,7 +28,8 @@ const Render = ({
 }: CardRenderProps): JSX.Element => {
   const { contact, socialLinks, avatarUrl, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
-  const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
+  const destination = c.showQr && qrDataUrl && qrDestination(c.qrTarget);
 
   return (
     <div
@@ -48,15 +50,22 @@ const Render = ({
           height: CARD_HEIGHT,
           backgroundColor: c.primaryColor,
           padding: 44,
-          justifyContent: 'space-between',
+          justifyContent: legacy ? 'space-between' : 'center',
+          gap: legacy ? undefined : 32,
+          backgroundImage: legacy
+            ? undefined
+            : 'linear-gradient(145deg, ' +
+              hexToRgba(c.accentColor, 0.5) +
+              ', transparent 64%)',
           alignItems: 'center',
         }}
       >
         {c.showAvatar !== false && (
           <CardAvatar
+            legacy={legacy}
             src={avatarUrl}
             fallback={name}
-            size={getAvatarSize(c) + 36}
+            size={getAvatarSize(c) + (legacy ? 36 : 128)}
             shape={c.avatarShape}
             accent={c.accentColor}
             ring={hexToRgba('#FFFFFF', 0.25)}
@@ -64,12 +73,13 @@ const Render = ({
         )}
 
         <NameBlock
+          legacy={legacy}
           name={name}
           jobTitle={contact.jobTitle}
-          nameSize={getScaledSize(30, c)}
+          nameSize={getScaledSize(legacy ? 30 : 44, c)}
           nameColor='#FFFFFF'
           foreground='#FFFFFF'
-          accent={c.accentColor}
+          accent={legacy ? c.accentColor : '#ffffff'}
           muted={hexToRgba('#FFFFFF', 0.7)}
           align='center'
         />
@@ -88,6 +98,8 @@ const Render = ({
           display: 'flex',
           flexDirection: 'column',
           flex: 1,
+          minWidth: legacy ? undefined : 0,
+          overflowWrap: legacy ? undefined : 'anywhere',
           backgroundColor: theme.background,
           padding: '48px 48px',
           justifyContent: 'space-between',
@@ -113,7 +125,7 @@ const Render = ({
                 <div
                   style={{
                     display: 'flex',
-                    fontSize: getScaledSize(20, c),
+                    fontSize: getScaledSize(legacy ? 20 : 32, c),
                     fontWeight: 700,
                     color: theme.foreground,
                   }}
@@ -141,10 +153,11 @@ const Render = ({
         </div>
 
         <ContactList
+          legacy={legacy}
           contact={contact}
           color={theme.foreground}
           accent={c.accentColor}
-          fontSize={getScaledSize(15, c)}
+          fontSize={getScaledSize(legacy ? 15 : 22, c)}
         />
 
         <div
@@ -159,15 +172,15 @@ const Render = ({
           <div
             style={{
               display: 'flex',
-              fontSize: getScaledSize(12, c),
+              fontSize: getScaledSize(legacy ? 12 : 16, c),
               color: theme.muted,
               letterSpacing: 1,
               textTransform: 'uppercase' as const,
             }}
           >
-            {showQr ? 'Scan to save contact' : ''}
+            {destination && destination.label}
           </div>
-          {showQr && (
+          {destination && (
             <CardQr src={qrDataUrl} size={128} border={theme.border} />
           )}
         </div>
@@ -179,7 +192,8 @@ const Render = ({
 export const corporateSplit: CardTemplate = {
   id: 'corporate-split',
   label: 'Corporate Split',
-  description: 'Color portrait panel beside a clean details panel with QR.',
+  description:
+    'A split layout for a staff headshot, company logo and office details.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

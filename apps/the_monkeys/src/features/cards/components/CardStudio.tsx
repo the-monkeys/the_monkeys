@@ -10,6 +10,7 @@ import {
   StudioPreviewSticky,
   studioPreviewFitClass,
 } from '@/components/StudioPreviewSticky';
+import { useExport } from '@/features/snapshot/hooks/useExport';
 import useAuth from '@/hooks/auth/useAuth';
 import useGetAuthUserProfile from '@/hooks/user/useGetAuthUserProfile';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,6 @@ import {
 
 import { useCardEditor } from '../hooks/useCardEditor';
 import { useCardQr } from '../hooks/useCardQr';
-import { useExportCard } from '../hooks/useExportCard';
 import { saveCard } from '../lib/cardsRemote';
 import { buildProfilePrefill, fetchProfileAvatarDataUrl } from '../lib/prefill';
 import { clearDraft, loadDraft, saveDraft } from '../lib/storage';
@@ -30,6 +30,7 @@ import { downloadVCard } from '../lib/vcard';
 import { getTemplateById } from '../registry';
 import { CardState } from '../types';
 import { CardPreview } from './CardPreview';
+import { CardQrOptions } from './CardQrOptions';
 import { CardTemplatePicker } from './CardTemplatePicker';
 import { CardThemePicker } from './CardThemePicker';
 import { ContactFields } from './ContactFields';
@@ -47,10 +48,12 @@ export interface CardStudioProps {
 }
 
 export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
+  const { data: session } = useAuth();
+  const accountId = session?.account_id;
   // For a brand-new card, restore any unsaved draft so a refresh never wipes work.
   const draftInitial = useMemo(
-    () => (initial || cardId ? undefined : loadDraft()),
-    [initial, cardId]
+    () => (initial || cardId ? undefined : loadDraft(accountId)),
+    [initial, cardId, accountId]
   );
   const resolvedInitial = initial ?? draftInitial;
 
@@ -71,7 +74,6 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
   const router = useRouter();
 
   // Prefill a pristine new card from the signed-in user's profile.
-  const { data: session } = useAuth();
   const { data: profile } = useGetAuthUserProfile(session?.username);
   const prefilledRef = useRef(false);
   const avatarPrefilledRef = useRef(false);
@@ -124,15 +126,17 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   // Persist the working draft on every change (new cards only).
   useEffect(() => {
-    if (cardId) return;
-    saveDraft(state);
-  }, [state, cardId]);
+    if (!savedId) saveDraft(accountId, state);
+  }, [state, savedId, accountId]);
 
   const template = getTemplateById(state.templateId);
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const qrDataUrl = useCardQr(state.input, state.customization.showQr);
+  const { qrDataUrl, qrPending, qrError } = useCardQr(
+    state.input,
+    state.customization
+  );
 
-  const { exportImage, isExporting, error } = useExportCard(cardRef, {
+  const { exportImage, isExporting, error } = useExport(cardRef, {
     width: template.width,
     height: template.height,
   });
@@ -141,8 +145,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
     setSaveStatus('saving');
     try {
       const card = await saveCard(savedId, state);
-      // Once persisted server-side, drop the local working draft.
-      clearDraft();
+      if (!cardRef.current) return;
       setSaveStatus('saved');
       if (savedId) {
         setTimeout(() => setSaveStatus('idle'), 2000);
@@ -150,12 +153,13 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       }
       // New card: move to its canonical edit URL so a refresh reloads the
       // persisted document instead of starting a blank studio.
+      clearDraft(accountId);
       setSavedId(card.id);
       router.replace(`/cards/${card.id}`);
     } catch {
       setSaveStatus('error');
     }
-  }, [savedId, state, router]);
+  }, [savedId, state, router, accountId]);
 
   const handleVCard = useCallback(() => {
     downloadVCard(state.input.contact, state.input.socialLinks);
@@ -167,13 +171,15 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       .replace(/-+/g, '-')
       .toLowerCase() || 'business-card';
 
-  const hasName = state.input.contact.firstName || state.input.contact.lastName;
+  const hasName =
+    state.input.contact.firstName.trim() || state.input.contact.lastName.trim();
 
+  const exportDisabled = !hasName || qrPending || !!qrError;
   const [copied, setCopied] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
 
   const handleCopy = async () => {
-    if (!hasName) return;
+    if (exportDisabled) return;
     setIsCopying(true);
     try {
       const blob = await exportImage({
@@ -198,8 +204,9 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
     <div className='flex flex-col gap-6 lg:flex-row lg:gap-8'>
       {/* Preview column — `contents` on mobile so sticky preview shares a
           parent with the form; otherwise the short preview row cannot stick. */}
-      <div className='contents lg:sticky lg:top-20 lg:flex lg:w-[520px] lg:flex-col lg:gap-4 lg:self-start xl:w-[600px]'>
+      <div className='contents lg:sticky lg:top-20 lg:flex lg:w-1/2 lg:max-w-[520px] lg:flex-col lg:gap-4 lg:self-start xl:max-w-[600px]'>
         <StudioPreviewSticky
+          className='max-lg:[@media(max-height:659px)]:static'
           actionsClassName='md:flex lg:hidden'
           actions={
             <StudioMobileExportIcons
@@ -211,10 +218,11 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
                 exportImage({ format: 'jpeg', pixelRatio: 3, filename })
               }
               onVCard={handleVCard}
+              vCardDisabled={!hasName}
               copied={copied}
               copying={isCopying}
               exporting={isExporting}
-              disabled={!hasName}
+              disabled={exportDisabled}
             />
           }
         >
@@ -242,8 +250,9 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             copying={isCopying}
             copied={copied}
             onDownloadVCard={handleVCard}
+            vCardDisabled={!hasName}
             filename={filename}
-            disabled={!hasName}
+            disabled={exportDisabled}
           />
         </div>
       </div>
@@ -258,7 +267,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             type='button'
             onClick={handleSave}
             className='rounded-md bg-brand-orange px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50'
-            disabled={!hasName || saveStatus === 'saving'}
+            disabled={exportDisabled || saveStatus === 'saving'}
           >
             {saveStatus === 'saved'
               ? '✓ Saved'
@@ -272,9 +281,24 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
         <Accordion
           type='multiple'
-          defaultValue={['contact', 'template', 'appearance']}
+          defaultValue={['contact', 'qr', 'template', 'appearance']}
           className='w-full'
         >
+          <AccordionItem value='template'>
+            <AccordionTrigger className='text-sm font-semibold'>
+              Template &amp; Theme
+            </AccordionTrigger>
+            <AccordionContent>
+              <div className='flex flex-col gap-4'>
+                <CardTemplatePicker
+                  value={state.templateId}
+                  onChange={setTemplate}
+                />
+                <CardThemePicker value={state.themeId} onChange={setTheme} />
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+
           {/* Contact Info */}
           <AccordionItem value='contact'>
             <AccordionTrigger className='text-sm font-semibold'>
@@ -284,6 +308,20 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
               <ContactFields
                 contact={state.input.contact}
                 onChange={updateContact}
+              />
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value='qr'>
+            <AccordionTrigger className='text-sm font-semibold'>
+              QR code{qrError ? ' · Check destination' : ''}
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardQrOptions
+                customization={state.customization}
+                onChange={updateCustomization}
+                qrDataUrl={qrDataUrl}
+                qrError={qrError}
               />
             </AccordionContent>
           </AccordionItem>
@@ -335,22 +373,6 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
                 links={state.input.socialLinks}
                 onChange={setSocialLinks}
               />
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Template */}
-          <AccordionItem value='template'>
-            <AccordionTrigger className='text-sm font-semibold'>
-              Template &amp; Theme
-            </AccordionTrigger>
-            <AccordionContent>
-              <div className='flex flex-col gap-4'>
-                <CardTemplatePicker
-                  value={state.templateId}
-                  onChange={setTemplate}
-                />
-                <CardThemePicker value={state.themeId} onChange={setTheme} />
-              </div>
             </AccordionContent>
           </AccordionItem>
 

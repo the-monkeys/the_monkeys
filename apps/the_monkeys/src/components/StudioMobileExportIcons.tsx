@@ -80,6 +80,7 @@ export function StudioMobileExportIcons({
   copying,
   exporting,
   disabled,
+  vCardDisabled = disabled,
   className,
 }: {
   onCopy: () => void;
@@ -92,6 +93,7 @@ export function StudioMobileExportIcons({
   copying: boolean;
   exporting: boolean;
   disabled?: boolean;
+  vCardDisabled?: boolean;
   className?: string;
 }) {
   const busy = disabled || copying || exporting;
@@ -150,7 +152,7 @@ export function StudioMobileExportIcons({
         <button
           type='button'
           onClick={onVCard}
-          disabled={disabled}
+          disabled={vCardDisabled}
           className={btnClass}
           title='Download vCard'
           aria-label='Download vCard'

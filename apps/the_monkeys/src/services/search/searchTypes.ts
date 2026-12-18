@@ -37,6 +37,7 @@ export type SearchHighlightMap = Partial<
 export interface SearchBlogHit {
   canonical_slug?: string;
   blog_id: string;
+  first_image?: string;
   title?: string;
   summary?: string;
   slug?: string;

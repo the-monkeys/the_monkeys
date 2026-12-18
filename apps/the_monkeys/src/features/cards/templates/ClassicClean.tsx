@@ -1,3 +1,4 @@
+import { qrDestination } from '../lib/qr';
 import { CardRenderProps, CardTemplate } from '../types';
 import {
   CARD_BASE,
@@ -26,7 +27,8 @@ const Render = ({
 }: CardRenderProps): JSX.Element => {
   const { contact, socialLinks, avatarUrl, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
-  const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
+  const destination = c.showQr && qrDataUrl && qrDestination(c.qrTarget);
 
   return (
     <div
@@ -39,7 +41,7 @@ const Render = ({
         fontFamily: getCardFont(c),
         flexDirection: 'row',
         padding: 56,
-        gap: 44,
+        gap: legacy ? 44 : 34,
         alignItems: 'stretch',
       }}
     >
@@ -67,9 +69,10 @@ const Render = ({
       >
         {c.showAvatar !== false && (
           <CardAvatar
+            legacy={legacy}
             src={avatarUrl}
             fallback={name}
-            size={getAvatarSize(c) + 24}
+            size={getAvatarSize(c) + (legacy ? 24 : 96)}
             shape={c.avatarShape}
             accent={c.accentColor}
             ring={theme.border}
@@ -90,23 +93,29 @@ const Render = ({
         }}
       >
         <NameBlock
+          legacy={legacy}
           name={name}
           jobTitle={contact.jobTitle}
           company={contact.company}
           department={contact.department}
-          nameSize={getScaledSize(44, c)}
+          nameSize={getScaledSize(legacy ? 44 : 58, c)}
           foreground={theme.foreground}
           accent={c.accentColor}
           muted={theme.muted}
         />
 
-        <Divider color={theme.border} length={90} thickness={2} />
+        <Divider
+          color={theme.border}
+          length={legacy ? 90 : 160}
+          thickness={2}
+        />
 
         <ContactList
+          legacy={legacy}
           contact={contact}
           color={theme.foreground}
           accent={c.accentColor}
-          fontSize={getScaledSize(15, c)}
+          fontSize={getScaledSize(legacy ? 15 : 22, c)}
         />
 
         <SocialLinksRow
@@ -118,7 +127,7 @@ const Render = ({
       </div>
 
       {/* QR column */}
-      {showQr && (
+      {destination && (
         <div
           style={{
             display: 'flex',
@@ -133,13 +142,13 @@ const Render = ({
           <div
             style={{
               display: 'flex',
-              fontSize: getScaledSize(11, c),
+              fontSize: getScaledSize(legacy ? 11 : 15, c),
               color: theme.muted,
               letterSpacing: 1,
               textTransform: 'uppercase' as const,
             }}
           >
-            Scan to save
+            {destination.short}
           </div>
         </div>
       )}
@@ -150,7 +159,8 @@ const Render = ({
 export const classicClean: CardTemplate = {
   id: 'classic-clean',
   label: 'Classic Clean',
-  description: 'Accent spine, portrait, and a scannable QR. Timeless.',
+  description:
+    'Consultants can pair a headshot with a QR code that saves their contact details.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

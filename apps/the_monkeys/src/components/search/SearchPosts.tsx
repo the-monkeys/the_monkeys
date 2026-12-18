@@ -7,6 +7,7 @@ import { SearchBlogHit } from '@/services/search/searchTypes';
 import { sanitizeHighlight } from '@/utils/searchHighlight';
 
 import { SearchResultsPostSkeleton } from '../skeletons/searchSkeleton';
+import { SearchPostImage } from './SearchPostImage';
 
 // Renders one search hit in the navbar dropdown. We bold the matched
 // terms by piping the gateway-supplied highlight HTML through DOMPurify
@@ -31,11 +32,12 @@ const SearchBlogTitle = ({
     <Link
       target='_blank'
       href={`${BLOG_ROUTE}/${slug}-${hit.blog_id}`}
-      className='group p-1'
+      className='group flex items-center gap-2 p-1'
       onClick={onClose}
     >
+      <SearchPostImage hit={hit} compact />
       <span
-        className='block font-medium group-hover:underline leading-[1.4] line-clamp-2'
+        className='min-w-0 break-words font-medium group-hover:underline leading-[1.4] line-clamp-2'
         // safeTitle is sanitised by sanitizeHighlight before reaching here.
         dangerouslySetInnerHTML={{ __html: safeTitle }}
       />

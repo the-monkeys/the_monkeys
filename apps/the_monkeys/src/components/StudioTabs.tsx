@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-export type StudioTab = 'template' | 'x' | 'card';
+export type StudioTab = 'template' | 'x' | 'card' | 'magazine';
 
 const TABS: { id: StudioTab; label: string; href: string }[] = [
   {
@@ -12,38 +12,33 @@ const TABS: { id: StudioTab; label: string; href: string }[] = [
   },
   { id: 'x', label: 'X screenshot', href: '/snapshot/new?view=x' },
   { id: 'card', label: 'Business card', href: '/cards' },
+  { id: 'magazine', label: 'Magazine cover', href: '/studio/magazine-cover' },
 ];
 
 export interface StudioTabsProps {
   active: StudioTab;
   /**
    * When provided, the Image template / X screenshot tabs switch in place
-   * (no navigation) — used on the snapshot studio page. The Card tab always
-   * navigates to its own route so it works from anywhere.
+   * (no navigation). Other tools always navigate to their own routes.
    */
   onSelect?: (tab: 'template' | 'x') => void;
   className?: string;
 }
 
-/**
- * Shared studio navigation. Mirrors the Events tab bar (underline style) so
- * Image template, X screenshot, and Card feel like one consistent surface and
- * you can always move between them — including from the Cards pages.
- */
 export const StudioTabs = ({
   active,
   onSelect,
   className,
 }: StudioTabsProps) => (
   <div
-    className={`mb-8 flex gap-1 border-b border-border-light dark:border-border-dark/40 ${
+    className={`mb-6 grid grid-cols-2 gap-1 border-b border-border-light dark:border-border-dark/40 sm:flex ${
       className ?? ''
     }`}
     role='tablist'
     aria-label='Studio mode'
   >
     {TABS.map(({ id, label, href }) => {
-      const cls = `px-3 py-2 font-inter text-sm ${
+      const cls = `px-2 py-2 text-center font-inter text-sm sm:px-3 ${
         active === id
           ? 'border-b-2 border-brand-orange font-medium'
           : 'text-gray-500 hover:text-foreground'

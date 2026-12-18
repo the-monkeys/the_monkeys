@@ -19,7 +19,7 @@ export const BlogRecommendations = ({
   initialBlogs?: MetaBlog[];
 }) => {
   const validTopics = Array.isArray(topics)
-    ? topics.filter((tag) => typeof tag === 'string')
+    ? topics.filter((tag) => typeof tag === 'string' && tag.trim())
     : [];
   const topicsKey = JSON.stringify(validTopics);
   const requestKey = `${blogId}:${topicsKey}`;
@@ -31,19 +31,20 @@ export const BlogRecommendations = ({
 
   useEffect(() => {
     if (initialBlogs !== undefined) return;
+    const tags: string[] = JSON.parse(topicsKey);
+    if (!tags.length) {
+      setResult({ key: requestKey, blogs: [] });
+      return;
+    }
     let cancelled = false;
     setResult({ key: requestKey });
     axiosInstanceNoAuthV2
-      .post('/blog/meta-feed', { tags: JSON.parse(topicsKey) })
+      .post('/blog/meta-feed?limit=12&offset=0', { tags })
       .then((response) => {
         if (!cancelled)
           setResult({
             key: requestKey,
-            blogs: selectPublicRelatedPosts(
-              response.data,
-              blogId,
-              JSON.parse(topicsKey)
-            ),
+            blogs: selectPublicRelatedPosts(response.data, blogId, tags),
           });
       })
       .catch(() => {

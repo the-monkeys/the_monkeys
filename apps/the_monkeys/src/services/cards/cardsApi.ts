@@ -1,3 +1,4 @@
+import { persistedCard } from '@/features/cards/lib/qr';
 import { CardState } from '@/features/cards/types';
 
 import axiosInstance from '../api/axiosInstance';
@@ -25,7 +26,7 @@ const toPayload = (state: CardState, isDefault: boolean): CardWritePayload => ({
   name: cardLabel(state),
   template_id: state.templateId,
   theme_id: state.themeId,
-  card_state: state,
+  card_state: persistedCard(state),
   is_default: isDefault,
 });
 

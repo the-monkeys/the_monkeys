@@ -30,6 +30,7 @@ const Render = ({
   const { contact, socialLinks, avatarUrl, logoUrl } = input;
   const name = fullName(contact.firstName, contact.lastName);
   const showQr = c.showQr && Boolean(qrDataUrl);
+  const legacy = !c.layoutVersion;
 
   const inlineContact = [contact.email, contact.phone, contact.website].filter(
     Boolean
@@ -44,6 +45,8 @@ const Render = ({
         ...getCardBackground(theme),
         color: theme.foreground,
         fontFamily: getCardFont(c),
+        outline: legacy ? undefined : '2px solid ' + theme.border,
+        outlineOffset: legacy ? undefined : -21,
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
@@ -69,9 +72,10 @@ const Render = ({
         <CardLogo src={logoUrl} size={getLogoSize(c)} />
       ) : c.showAvatar !== false ? (
         <CardAvatar
+          legacy={legacy}
           src={avatarUrl}
           fallback={name}
-          size={getAvatarSize(c)}
+          size={getAvatarSize(c) + (legacy ? 0 : 56)}
           shape={c.avatarShape}
           accent={c.accentColor}
           ring={theme.border}
@@ -81,10 +85,11 @@ const Render = ({
       <div
         style={{
           display: 'flex',
-          fontSize: getScaledSize(46, c),
+          fontSize: getScaledSize(legacy ? 46 : 65, c),
           fontWeight: 700,
           color: theme.foreground,
-          letterSpacing: -0.5,
+          letterSpacing: legacy ? -0.5 : -1.6,
+          overflowWrap: legacy ? undefined : 'anywhere',
           lineHeight: 1.1,
           textAlign: 'center',
         }}
@@ -96,7 +101,7 @@ const Render = ({
         <div
           style={{
             display: 'flex',
-            fontSize: getScaledSize(15, c),
+            fontSize: getScaledSize(legacy ? 15 : 20, c),
             color: c.accentColor,
             fontWeight: 600,
             letterSpacing: 2,
@@ -118,17 +123,19 @@ const Render = ({
           display: 'flex',
           flexDirection: 'row',
           flexWrap: 'wrap',
+          maxWidth: legacy ? undefined : '100%',
           justifyContent: 'center',
           gap: 24,
         }}
       >
         {inlineContact.map((text) => (
           <ContactLine
+            legacy={legacy}
             key={text}
             text={text}
             color={theme.muted}
             accent={c.accentColor}
-            fontSize={getScaledSize(14, c)}
+            fontSize={getScaledSize(legacy ? 14 : 22, c)}
           />
         ))}
       </div>
@@ -146,7 +153,7 @@ const Render = ({
 export const editorialCentered: CardTemplate = {
   id: 'editorial-centered',
   label: 'Editorial',
-  description: 'Symmetrical, centered layout with a corner QR. Refined.',
+  description: 'A centered byline and contact details for authors and editors.',
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
   Render,

@@ -10,17 +10,14 @@ import { useEffect, useState } from 'react';
  * Returns the original URL unchanged for empty/undefined or already-data URLs.
  */
 export const useDataUrlImage = (
-  url: string | undefined
+  url: string | undefined,
+  onError?: () => void
 ): string | undefined => {
-  const [dataUrl, setDataUrl] = useState<string | undefined>(undefined);
+  const [image, setImage] = useState<{ url: string; data: string }>();
 
   useEffect(() => {
-    if (!url) {
-      setDataUrl(undefined);
-      return;
-    }
-    if (url.startsWith('data:')) {
-      setDataUrl(url);
+    if (!url || url.startsWith('data:')) {
+      setImage(undefined);
       return;
     }
 
@@ -46,17 +43,19 @@ export const useDataUrlImage = (
       )
       .then((next) => {
         if (cancelled) return;
-        setDataUrl(next);
+        setImage({ url, data: next });
       })
       .catch(() => {
         if (cancelled) return;
-        setDataUrl(undefined);
+        setImage(undefined);
+        onError?.();
       });
 
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, onError]);
 
-  return dataUrl;
+  if (url?.startsWith('data:')) return url;
+  return image && image.url === url ? image.data : undefined;
 };

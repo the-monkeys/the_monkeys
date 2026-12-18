@@ -1,8 +1,4 @@
-// Server-backed replacement for the localStorage CRUD in ./storage. Exposes the
-// same async surface (listCards/getCard/saveCard/deleteCard/duplicateCard) so
-// the studio, gallery and edit page persist to the user service via the
-// gateway instead of the browser. The unsaved working draft still lives in
-// localStorage (see ./storage) so a refresh mid-edit never loses work.
+// Only the account's unsaved working draft is stored locally (see ./storage).
 import {
   createServerCard,
   deleteServerCard,
@@ -17,6 +13,7 @@ import {
 
 import { createDefaultState } from '../defaults';
 import { CardState } from '../types';
+import { persistedCard } from './qr';
 import { SavedCard } from './storage';
 
 const tsToIso = (t?: ProtoTimestamp | string): string => {
@@ -29,7 +26,7 @@ const tsToIso = (t?: ProtoTimestamp | string): string => {
 
 const parseState = (raw: string): CardState => {
   try {
-    return JSON.parse(raw) as CardState;
+    return persistedCard(JSON.parse(raw));
   } catch {
     // Defensive: never crash the UI on a malformed document.
     return createDefaultState();
@@ -66,10 +63,4 @@ export const saveCard = async (
 
 export const deleteCard = async (id: string): Promise<void> => {
   await deleteServerCard(id);
-};
-
-export const duplicateCard = async (id: string): Promise<SavedCard | null> => {
-  const source = await getServerCard(id);
-  const created = await createServerCard(parseState(source.card_state));
-  return mapServerCard(created);
 };

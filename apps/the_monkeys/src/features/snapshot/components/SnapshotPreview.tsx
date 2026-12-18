@@ -1,6 +1,13 @@
 'use client';
 
-import { CSSProperties, forwardRef, useEffect, useRef, useState } from 'react';
+import {
+  CSSProperties,
+  ReactNode,
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { fitPreviewScale } from '../lib/fitPreviewScale';
 import { getTemplateById } from '../registry';
@@ -40,6 +47,36 @@ export const SnapshotPreview = forwardRef<HTMLDivElement, SnapshotPreviewProps>(
   ) {
     const template = getTemplateById(templateId);
     const theme = getThemeById(themeId);
+    const Render = template.Render;
+    return (
+      <SnapshotStage
+        ref={ref}
+        width={template.width}
+        height={template.height}
+        maxPreviewWidth={maxPreviewWidth}
+        stageBackground={stageBackground}
+        className={className}
+      >
+        <Render input={input} theme={theme} accent={accent} />
+      </SnapshotStage>
+    );
+  }
+);
+
+type StageProps = Pick<
+  SnapshotPreviewProps,
+  'maxPreviewWidth' | 'stageBackground' | 'className'
+> & {
+  width: number;
+  height: number;
+  children: ReactNode;
+};
+
+export const SnapshotStage = forwardRef<HTMLDivElement, StageProps>(
+  function SnapshotStage(
+    { width, height, maxPreviewWidth, stageBackground, className, children },
+    ref
+  ) {
     const stageRef = useRef<HTMLDivElement | null>(null);
     const [scale, setScale] = useState(1);
 
@@ -48,27 +85,21 @@ export const SnapshotPreview = forwardRef<HTMLDivElement, SnapshotPreviewProps>(
       const el = stageRef.current;
       let tries = 0;
       const update = () => {
-        const availableW = maxPreviewWidth ?? el.clientWidth;
+        const availableW = el.clientWidth;
         if (!availableW) {
           if (tries++ < 12) window.requestAnimationFrame(update);
           return;
         }
-        const next = fitPreviewScale(
-          template.width,
-          template.height,
-          availableW
-        ).scale;
+        const next = fitPreviewScale(width, height, availableW).scale;
         setScale((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
       };
       update();
       const ro = new ResizeObserver(update);
       ro.observe(el);
       return () => ro.disconnect();
-    }, [template.width, template.height, maxPreviewWidth]);
+    }, [width, height, maxPreviewWidth]);
 
-    const Render = template.Render;
-    const scaledWidth = template.width * scale;
-    const scaledHeight = template.height * scale;
+    const scaledWidth = width * scale;
 
     const stageStyle: CSSProperties = {
       width: '100%',
@@ -80,8 +111,9 @@ export const SnapshotPreview = forwardRef<HTMLDivElement, SnapshotPreviewProps>(
       <div ref={stageRef} className={className} style={stageStyle}>
         <div
           style={{
-            width: scaledWidth,
-            height: scaledHeight,
+            width: '100%',
+            maxWidth: scaledWidth,
+            aspectRatio: `${width} / ${height}`,
             overflow: 'hidden',
             marginLeft: 'auto',
             marginRight: 'auto',
@@ -96,8 +128,8 @@ export const SnapshotPreview = forwardRef<HTMLDivElement, SnapshotPreviewProps>(
            */}
           <div
             style={{
-              width: template.width,
-              height: template.height,
+              width,
+              height,
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
             }}
@@ -105,11 +137,11 @@ export const SnapshotPreview = forwardRef<HTMLDivElement, SnapshotPreviewProps>(
             <div
               ref={ref}
               style={{
-                width: template.width,
-                height: template.height,
+                width,
+                height,
               }}
             >
-              <Render input={input} theme={theme} accent={accent} />
+              {children}
             </div>
           </div>
         </div>

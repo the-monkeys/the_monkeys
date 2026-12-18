@@ -2,7 +2,10 @@
 import { StrictMode } from 'react';
 
 import { AnalyticsConsentControls } from '@/components/analytics/AnalyticsConsentControls';
-import { PageAnalytics } from '@/components/analytics/PageAnalytics';
+import {
+  PageAnalytics,
+  recordCoverRegistration,
+} from '@/components/analytics/PageAnalytics';
 import { getAnalyticsConsentStore } from '@/lib/analytics';
 import {
   act,
@@ -69,16 +72,38 @@ describe('Cookie Policy analytics controls', () => {
     });
     expect(screen.getByRole('status').textContent).toMatch(/off/i);
   });
+  it('lets a page-view-only visitor opt in to cover activity or disable analytics', () => {
+    localStorage.setItem('monkeys.analytics-consent.v1', 'granted');
+    render(<AnalyticsConsentControls {...props} />);
+    expect(screen.getByRole('status').textContent).toMatch(/page views only/i);
+    const disable = screen.getByRole('button', { name: 'Disable analytics' });
+    expect(disable.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /enable.*cover/i }));
+    expect(screen.getByRole('status').textContent).not.toMatch(
+      /page views only/i
+    );
+    expect(localStorage.getItem('monkeys.analytics-consent.v2')).toBe(
+      'granted'
+    );
+    fireEvent.click(disable);
+    expect(getAnalyticsConsentStore().get()).toBe(false);
+    expect(localStorage.getItem('monkeys.analytics-consent.v1')).toBeNull();
+  });
 });
 
 describe('layout page analytics integration', () => {
-  it('deduplicates StrictMode mount, remount and query changes but counts distinct coarse-equivalent routes', () => {
+  it('counts distinct page views and a registration redirect once across StrictMode renders', () => {
     getAnalyticsConsentStore().set(true);
-    const view = render(
+    const layout = () => (
       <StrictMode>
         <PageAnalytics {...props} />
       </StrictMode>
     );
+    const view = render(layout());
+    const navigate = (pathname: string) => {
+      route.pathname = pathname;
+      view.rerender(layout());
+    };
     const script = document.querySelector('#monkeys-ga4');
     expect(script).not.toBeNull();
     act(() => {
@@ -92,29 +117,23 @@ describe('layout page analytics integration', () => {
         .map((entry) => Array.from(entry))
         .filter((entry) => entry[0] === 'event');
     expect(events()).toHaveLength(1);
-    route.pathname = '/blog/second-private-title';
-    view.rerender(
-      <StrictMode>
-        <PageAnalytics {...props} />
-      </StrictMode>
-    );
+    navigate('/blog/second-private-title');
     expect(events()).toHaveLength(2);
-    route.pathname += '?email=private#phone';
-    view.rerender(
-      <StrictMode>
-        <PageAnalytics {...props} />
-      </StrictMode>
-    );
+    navigate(route.pathname + '?email=private#phone');
     expect(events()).toHaveLength(2);
-    route.pathname = '/settings';
-    view.rerender(
-      <StrictMode>
-        <PageAnalytics {...props} />
-      </StrictMode>
-    );
+    navigate('/settings');
     expect(
       (window as unknown as Record<string, unknown>)['ga-disable-G-0123456789']
     ).toBe(true);
+    navigate('/auth/register');
+    recordCoverRegistration();
+    expect(events()).toHaveLength(2);
+    navigate('/studio/magazine-cover');
+    expect(
+      events()
+        .slice(2)
+        .map((event) => event[1])
+    ).toEqual(['page_view', 'cover_registration']);
     expect(JSON.stringify(events())).not.toMatch(
       /private|email|phone|settings/
     );

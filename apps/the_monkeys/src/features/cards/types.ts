@@ -44,14 +44,18 @@ export interface CardContact {
 }
 
 export interface CardCustomization {
+  /** Unversioned documents retain the original six layouts. */
+  layoutVersion?: 2;
   primaryColor: string;
   accentColor: string;
   fontFamily: CardFontFamily;
   fontSize: 'sm' | 'md' | 'lg';
   avatarShape: 'circle' | 'square' | 'rounded';
   logoSize: 'sm' | 'md' | 'lg';
-  /** Render a scannable QR code (encodes the contact vCard). */
   showQr: boolean;
+  /** Absent means legacy vCard. Null requires a new choice. */
+  qrTarget?: 'contact' | 'link' | 'whatsapp' | null;
+  qrLink?: string;
   /** Show the profile photo on the card (users may prefer initials only). */
   showAvatar: boolean;
 }

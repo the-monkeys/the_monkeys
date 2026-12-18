@@ -23,7 +23,7 @@ const triggerDownload = (blob: Blob, filename: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const loadImage = (src: string): Promise<HTMLImageElement> =>
+export const loadImage = (src: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -105,7 +105,7 @@ export interface UseExportOpts {
 }
 
 /**
- * Wraps `html-to-image` `toBlob`. We dynamic-import the lib so it never lands
+ * Wraps `html-to-image` `toCanvas`. We dynamic-import the lib so it never lands
  * in the initial bundle for users who never open the studio.
  */
 export const useExport = (
@@ -134,24 +134,23 @@ export const useExport = (
       setIsExporting(true);
       setError(null);
       try {
-        const { toBlob } = await import('html-to-image');
+        const { toCanvas } = await import('html-to-image');
         const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
-        const blob = await toBlob(node, {
+        const canvas = await toCanvas(node, {
           cacheBust: true,
           width,
           height,
           pixelRatio,
           backgroundColor:
             format === 'jpeg' && !transparent ? '#ffffff' : undefined,
-          type: mimeType,
-          quality,
           // Skip nodes that are explicitly excluded (e.g. dev overlays).
           filter: (el) =>
             !(
               el instanceof HTMLElement && el.dataset.snapshotIgnore === 'true'
             ),
         });
-        if (!blob) throw new Error('html-to-image returned no blob');
+        // html-to-image's toBlob drops the requested MIME type and quality.
+        const blob = await canvasToBlob(canvas, mimeType, quality);
         const ext = format === 'jpeg' ? 'jpg' : 'png';
         const baseName = slugify(filename ?? 'snapshot');
 

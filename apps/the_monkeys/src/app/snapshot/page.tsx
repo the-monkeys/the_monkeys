@@ -30,6 +30,9 @@ export default function SnapshotPage() {
           <Button asChild variant='outline' className='min-h-11'>
             <Link href='/snapshot/new?view=x'>Create an X screenshot</Link>
           </Button>
+          <Button asChild variant='outline' className='min-h-11'>
+            <Link href='/studio/magazine-cover'>Make a magazine cover</Link>
+          </Button>
         </div>
       </header>
 
