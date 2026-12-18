@@ -23,7 +23,9 @@ import { loadImage, useExport } from '../hooks/useExport';
 import { MAGAZINE_TEMPLATES } from '../registry';
 import { SNAPSHOT_THEMES } from '../themes';
 import { ArticlePhoto } from './ArticlePhoto';
-import { Cover, CoverData, Design, formats, sample } from './Cover';
+import { Cover, CoverData, Design, formats, placements, sample } from './Cover';
+
+type Edits = Partial<CoverData> & { wideAlign?: CoverData['align'] };
 
 const primary =
   'inline-flex items-center justify-center gap-2 rounded-full bg-brand-orange px-6 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50';
@@ -116,13 +118,14 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
   );
   const unavailable = article && (!photo || article.owner !== user?.account_id);
   const [design, setDesign] = useState(start);
-  const [edits, setEdits] = useState<Partial<CoverData>>({});
+  const [edits, setEdits] = useState<Edits>({});
   const [image, setImage] = useState<{ url: string; transparent: boolean }>();
   const [format, setFormat] = useState<keyof typeof formats>('Instagram feed');
   const [fileType, setFileType] = useState<'png' | 'jpeg'>('png');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [width, height] = formats[format];
+  const wide = width > height;
   const node = useRef<HTMLDivElement>(null);
   const completed = useRef(false);
   const { exportImage, isExporting, error } = useExport(node, {
@@ -130,9 +133,10 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     height,
   });
   const data = { ...sample(design), ...edits };
+  if (wide && edits.wideAlign) data.align = edits.wideAlign;
   const busy =
     isExporting || loading || unavailable || (hideCredit && isFetching);
-  function update(patch: Partial<CoverData>) {
+  function update(patch: Edits) {
     setEdits((old) => ({ ...old, ...patch }));
     setMessage('');
   }
@@ -395,6 +399,27 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
               ))}
             </select>
           </label>
+          {wide && (
+            <div>
+              Text placement
+              <div
+                role='group'
+                aria-label='Text placement'
+                className='mt-1 flex gap-2'
+              >
+                {placements.map((placement) => (
+                  <button
+                    key={placement}
+                    aria-pressed={data.placement === placement}
+                    onClick={() => update({ placement, wideAlign: placement })}
+                    className='flex-1 rounded-lg border border-current/20 py-2 aria-pressed:border-brand-orange aria-pressed:bg-brand-orange/10'
+                  >
+                    {placement[0].toUpperCase() + placement.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className='flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-current/30 p-3 font-medium focus-within:ring-2'>
             <RiUploadLine size={18} />{' '}
             {loading ? 'Opening photo…' : 'Upload photo'}
@@ -579,7 +604,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
                     className={field}
                     value={data.align}
                     onChange={(e) =>
-                      update({ align: e.target.value as CoverData['align'] })
+                      update({ [wide ? 'wideAlign' : 'align']: e.target.value })
                     }
                   >
                     <option value='left'>Left</option>
