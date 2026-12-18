@@ -1,5 +1,7 @@
 import MagazinePage, { metadata } from '@/app/studio/magazine-cover/page';
 import { StudioFitText } from '@/components/StudioFitText';
+import { Cover, formats, sample } from '@/features/snapshot/magazine/Cover';
+import { MAGAZINE_TEMPLATES } from '@/features/snapshot/registry';
 import {
   cleanup,
   fireEvent,
@@ -39,6 +41,71 @@ beforeEach(() => {
       disconnect() {}
     }
   );
+});
+
+it.each(Object.entries(formats))(
+  'frames uploaded portraits like the preview in %s and preserves wide photos',
+  (_, [width, height]) => {
+    const design = MAGAZINE_TEMPLATES[0];
+    const props = {
+      design,
+      width,
+      height,
+      data: { ...sample(design), zoom: 180 },
+    };
+    const { container, rerender } = render(
+      <Cover {...props} photo='/magazine/founder.webp' />
+    );
+    const image = () => container.querySelector('img')!;
+    const frame = () => image().parentElement!.style;
+    const preview = frame().width;
+    rerender(<Cover {...props} photo='data:image/jpeg;base64,AAAA' />);
+    const load = (w: number, h: number) => {
+      Object.defineProperties(image(), {
+        naturalWidth: { value: w, configurable: true },
+        naturalHeight: { value: h, configurable: true },
+      });
+      fireEvent.load(image());
+    };
+    load(800, 1000);
+    expect(frame().width).toBe(preview);
+    expect(frame().width).toBe(width > height ? '42%' : width + 'px');
+    expect(frame().overflow).toBe('hidden');
+    load(1600, 900);
+    expect(frame().width).toBe(width + 'px');
+  }
+);
+
+it('moves wide layouts without changing portrait alignment or copy', () => {
+  render(<MagazinePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose The Founder' }));
+  const format = screen.getByLabelText('Format');
+  const change = (value: string) =>
+    fireEvent.change(format, { target: { value } });
+  const block = () => screen.getByText('Eli West').parentElement!.style;
+  for (const preset of ['X', 'LinkedIn']) {
+    change(preset);
+    for (const [side, left] of [
+      ['Center', '23.5%'],
+      ['Right', '43%'],
+      ['Left', '4%'],
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name: side }));
+      expect(block().left).toBe(left);
+      expect(screen.getByText('MONKEYS').parentElement!.style.width).toBe(
+        side === 'Center' ? '92%' : '52%'
+      );
+      expect(
+        screen.getByLabelText<HTMLSelectElement>('Text alignment').value
+      ).toBe(side.toLowerCase());
+    }
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+  change('Instagram feed');
+  expect(screen.queryByLabelText('Text placement')).toBeNull();
+  expect(block().left).toBe('5%');
+  change('X');
+  expect(block().left).toBe('43%');
 });
 
 it('loads the cover photo even when the browser defers image decoding', async () => {

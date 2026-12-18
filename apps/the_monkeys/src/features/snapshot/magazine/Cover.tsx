@@ -1,4 +1,4 @@
-import { CSSProperties } from 'react';
+import { CSSProperties, useState } from 'react';
 
 import { StudioFitText as Fit } from '@/components/StudioFitText';
 
@@ -15,6 +15,8 @@ export const formats = {
   Square: [1080, 1080],
 } as const;
 export type Design = (typeof MAGAZINE_TEMPLATES)[number];
+export const placements = ['left', 'center', 'right'] as const;
+type Alignment = (typeof placements)[number];
 
 export function sample(design: Design) {
   return {
@@ -31,7 +33,8 @@ export function sample(design: Design) {
     }),
     font: String(design.font),
     color: String(design.color),
-    align: design.align as 'left' | 'center' | 'right',
+    align: design.align as Alignment,
+    placement: 'left' as Alignment,
     size: 100,
     x: 50,
     y: 35,
@@ -65,6 +68,11 @@ export function Cover({
 }) {
   const wide = width > height;
   const samplePhoto = photo.startsWith('/magazine/');
+  const [landscape, setLandscape] = useState(false);
+  const split = wide && !d.overlap && (samplePhoto || !landscape);
+  const centered = wide && d.placement === 'center';
+  const right = wide && d.placement === 'right';
+  const column = right ? '43%' : centered ? '23.5%' : '4%';
   const couple = design.id === 'couple';
   const creator = design.id === 'creator';
   const professional = design.id === 'professional';
@@ -92,7 +100,14 @@ export function Cover({
     letterSpacing: graduate ? 7 : 4,
     textTransform: 'uppercase',
   };
-  const side = wide ? 'to right' : professional ? '30deg' : 'to top';
+  const side =
+    wide && !centered
+      ? right
+        ? 'to left'
+        : 'to right'
+      : professional && !centered
+        ? '30deg'
+        : 'to top';
   const top =
     height *
     (wide ? 0.34 + 0.1 * (d.position / 100) : 0.36 + 0.22 * (d.position / 100));
@@ -115,24 +130,39 @@ export function Cover({
         letterSpacing: 'normal',
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={photo}
-        alt=''
-        draggable={false}
-        loading={samplePhoto ? 'lazy' : 'eager'}
+      <div
         style={{
           ...layer,
-          // Preserve the full sample portrait in landscape presets.
-          ...(wide && samplePhoto && { left: '58%', width: '42%' }),
-          objectFit: 'cover',
-          objectPosition: d.x + '% ' + d.y + '%',
-          transform: 'scale(' + d.zoom / 100 + ')',
-          transformOrigin: d.x + '% ' + d.y + '%',
-          maxWidth: 'none',
+          ...(split && {
+            left: right ? 0 : centered ? '29%' : '58%',
+            width: '42%',
+            maskImage: centered
+              ? 'linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent)'
+              : undefined,
+          }),
+          overflow: 'hidden',
           zIndex: d.overlap ? 2 : 0,
         }}
-      />
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={photo}
+          alt=''
+          draggable={false}
+          loading={samplePhoto ? 'lazy' : 'eager'}
+          onLoad={({ currentTarget: img }) =>
+            setLandscape(img.naturalWidth > img.naturalHeight)
+          }
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: d.x + '% ' + d.y + '%',
+            transform: 'scale(' + d.zoom / 100 + ')',
+            transformOrigin: d.x + '% ' + d.y + '%',
+          }}
+        />
+      </div>
       <div
         style={{ ...layer, background: bg, opacity: d.tint / 100, zIndex: 2 }}
       />
@@ -152,11 +182,12 @@ export function Cover({
       <div
         style={{
           position: 'absolute',
-          left: '4%',
+          left: right ? '44%' : '4%',
           top: '2.3%',
-          width: wide ? '52%' : '92%',
+          width: wide && !centered ? '52%' : '92%',
           color: d.color,
-          textAlign: professional || creator ? 'left' : 'center',
+          textAlign:
+            professional || creator ? (wide ? d.placement : 'left') : 'center',
           fontFamily: font,
         }}
       >
@@ -203,7 +234,7 @@ export function Cover({
                     position: 'relative',
                     zIndex: 4,
                     textShadow: `0 0 2px rgba(${shade},.95), 0 1px 5px rgba(${shade},.85)`,
-                    maxWidth: '100%',
+                    maxWidth: centered ? width * 0.24 : '100%',
                     left: x + '%',
                     transform:
                       'translate(-' +
@@ -230,7 +261,7 @@ export function Cover({
           position: 'absolute',
           fontFamily: font,
           left: wide
-            ? '4%'
+            ? column
             : align === 'right'
               ? '15%'
               : align === 'center'
@@ -243,10 +274,11 @@ export function Cover({
           flexDirection: 'column',
           justifyContent: 'flex-end',
           gap: blockHeight * 0.023,
-          ...(professional && {
-            borderLeft: '8px solid ' + d.color,
-            paddingLeft: 32,
-          }),
+          ...(professional &&
+            !centered && {
+              [right ? 'borderRight' : 'borderLeft']: '8px solid ' + d.color,
+              [right ? 'paddingRight' : 'paddingLeft']: 32,
+            }),
           zIndex: 4,
         }}
       >
@@ -313,7 +345,8 @@ export function Cover({
             position: 'absolute',
             zIndex: 4,
             bottom: '2.4%',
-            left: '4%',
+            left: wide ? column : '4%',
+            ...(wide && { width: '53%', textAlign: d.placement }),
             font: '500 ' + (wide ? 17 : 22) + 'px Arial, sans-serif',
             letterSpacing: 1.2,
             opacity: 0.86,
