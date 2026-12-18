@@ -60,7 +60,7 @@ export function MagazineStudio() {
           Create yours <RiArrowRightLine size={18} />
         </button>
       </header>
-      <div className='grid gap-7 sm:grid-cols-3 sm:gap-4 lg:gap-7'>
+      <div className='grid gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5'>
         {MAGAZINE_TEMPLATES.map((design) => (
           <button
             key={design.id}
@@ -255,7 +255,17 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     </label>
   );
   const slider = (
-    key: 'zoom' | 'x' | 'y' | 'position' | 'size' | 'tint',
+    key:
+      | 'zoom'
+      | 'x'
+      | 'y'
+      | 'position'
+      | 'size'
+      | 'tint'
+      | 'editionX'
+      | 'editionY'
+      | 'dateX'
+      | 'dateY',
     label: string,
     min = 0,
     max = 100
@@ -344,14 +354,23 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
           </p>
         </div>
         <div className='min-w-0 space-y-4 text-sm [&_*]:scroll-mb-24 max-md:[&_*]:scroll-mt-[calc(27svh+13rem)]'>
-          <div className='flex gap-1 rounded-xl bg-stone-100 p-1 dark:bg-white/10'>
+          <div
+            className='grid grid-cols-2 gap-2'
+            role='group'
+            aria-label='Cover design'
+          >
             {MAGAZINE_TEMPLATES.map((item) => (
               <button
-                className='flex-1 rounded-lg px-1 py-2 text-xs font-medium aria-pressed:bg-white aria-pressed:text-black aria-pressed:shadow-sm'
+                className='flex min-w-0 items-center gap-2 rounded-lg border border-current/15 p-1.5 text-left text-xs font-medium aria-pressed:border-brand-orange aria-pressed:bg-brand-orange/5 aria-pressed:ring-1 aria-pressed:ring-brand-orange sm:text-sm'
                 key={item.id}
                 aria-pressed={design.id === item.id}
                 onClick={() => setDesign(item)}
               >
+                <span
+                  aria-hidden
+                  className='h-9 w-7 shrink-0 rounded bg-cover bg-center'
+                  style={{ backgroundImage: 'url(' + preview(item) + ')' }}
+                />
                 {item.label}
               </button>
             ))}
@@ -452,6 +471,20 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
                 {textField('role', 'Designation', 60)}
                 {textField('date', 'Issue date', 30)}
                 {textField('edition', 'Edition', 38)}
+              </div>
+              <div className='mt-4 space-y-3'>
+                {slider('editionX', 'Edition left/right')}
+                {slider('editionY', 'Edition up/down')}
+                {slider('dateX', 'Date left/right')}
+                {slider('dateY', 'Date up/down')}
+                <button
+                  className='text-xs underline'
+                  onClick={() =>
+                    update({ editionX: 0, editionY: 0, dateX: 100, dateY: 0 })
+                  }
+                >
+                  Reset positions
+                </button>
               </div>
             </details>
             <details className={section}>

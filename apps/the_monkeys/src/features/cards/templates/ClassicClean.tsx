@@ -39,7 +39,7 @@ const Render = ({
         fontFamily: getCardFont(c),
         flexDirection: 'row',
         padding: 56,
-        gap: 44,
+        gap: 34,
         alignItems: 'stretch',
       }}
     >
@@ -69,7 +69,7 @@ const Render = ({
           <CardAvatar
             src={avatarUrl}
             fallback={name}
-            size={getAvatarSize(c) + 24}
+            size={getAvatarSize(c) + 96}
             shape={c.avatarShape}
             accent={c.accentColor}
             ring={theme.border}
@@ -94,19 +94,19 @@ const Render = ({
           jobTitle={contact.jobTitle}
           company={contact.company}
           department={contact.department}
-          nameSize={getScaledSize(44, c)}
+          nameSize={getScaledSize(58, c)}
           foreground={theme.foreground}
           accent={c.accentColor}
           muted={theme.muted}
         />
 
-        <Divider color={theme.border} length={90} thickness={2} />
+        <Divider color={theme.border} length={160} thickness={2} />
 
         <ContactList
           contact={contact}
           color={theme.foreground}
           accent={c.accentColor}
-          fontSize={getScaledSize(15, c)}
+          fontSize={getScaledSize(22, c)}
         />
 
         <SocialLinksRow
@@ -133,13 +133,17 @@ const Render = ({
           <div
             style={{
               display: 'flex',
-              fontSize: getScaledSize(11, c),
+              fontSize: getScaledSize(15, c),
               color: theme.muted,
               letterSpacing: 1,
               textTransform: 'uppercase' as const,
             }}
           >
-            Scan to save
+            {c.qrTarget === 'link'
+              ? 'Open link'
+              : c.qrTarget === 'whatsapp'
+                ? 'WhatsApp'
+                : 'Scan to save'}
           </div>
         </div>
       )}

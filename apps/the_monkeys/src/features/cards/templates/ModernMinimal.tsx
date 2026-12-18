@@ -43,7 +43,9 @@ const Render = ({
           flexDirection: 'row',
           alignItems: 'flex-end',
           justifyContent: 'space-between',
-          padding: '48px 56px 28px',
+          padding: '48px 56px',
+          backgroundImage:
+            'radial-gradient(circle at 91% 120%, transparent 35%, #ffffff2b 35.2% 43%, transparent 43.2% 52%, #ffffff18 52.2% 64%, transparent 64.2%)',
           flex: 1,
           gap: 32,
         }}
@@ -51,7 +53,7 @@ const Render = ({
         <NameBlock
           name={name}
           jobTitle={contact.jobTitle}
-          nameSize={getScaledSize(52, c)}
+          nameSize={getScaledSize(72, c)}
           nameColor='#FFFFFF'
           nameWeight={800}
           foreground='#FFFFFF'
@@ -75,13 +77,20 @@ const Render = ({
         }}
       >
         <div
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            flex: 1,
+            minWidth: 0,
+            overflowWrap: 'anywhere',
+          }}
         >
           {(contact.company || contact.department) && (
             <div
               style={{
                 display: 'flex',
-                fontSize: getScaledSize(16, c),
+                fontSize: getScaledSize(23, c),
                 color: theme.foreground,
                 fontWeight: 700,
                 marginBottom: 2,
@@ -96,7 +105,7 @@ const Render = ({
             contact={contact}
             color={theme.muted}
             accent={c.accentColor}
-            fontSize={getScaledSize(14, c)}
+            fontSize={getScaledSize(22, c)}
             gap={6}
           />
         </div>

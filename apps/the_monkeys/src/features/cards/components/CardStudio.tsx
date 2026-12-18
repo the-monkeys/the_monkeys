@@ -30,6 +30,7 @@ import { downloadVCard } from '../lib/vcard';
 import { getTemplateById } from '../registry';
 import { CardState } from '../types';
 import { CardPreview } from './CardPreview';
+import { CardQrOptions } from './CardQrOptions';
 import { CardTemplatePicker } from './CardTemplatePicker';
 import { CardThemePicker } from './CardThemePicker';
 import { ContactFields } from './ContactFields';
@@ -130,7 +131,10 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   const template = getTemplateById(state.templateId);
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const qrDataUrl = useCardQr(state.input, state.customization.showQr);
+  const { qrDataUrl, qrPending, qrError } = useCardQr(
+    state.input,
+    state.customization
+  );
 
   const { exportImage, isExporting, error } = useExportCard(cardRef, {
     width: template.width,
@@ -169,11 +173,12 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   const hasName = state.input.contact.firstName || state.input.contact.lastName;
 
+  const exportDisabled = !hasName || qrPending || !!qrError;
   const [copied, setCopied] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
 
   const handleCopy = async () => {
-    if (!hasName) return;
+    if (exportDisabled) return;
     setIsCopying(true);
     try {
       const blob = await exportImage({
@@ -198,8 +203,9 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
     <div className='flex flex-col gap-6 lg:flex-row lg:gap-8'>
       {/* Preview column — `contents` on mobile so sticky preview shares a
           parent with the form; otherwise the short preview row cannot stick. */}
-      <div className='contents lg:sticky lg:top-20 lg:flex lg:w-[520px] lg:flex-col lg:gap-4 lg:self-start xl:w-[600px]'>
+      <div className='contents lg:sticky lg:top-20 lg:flex lg:w-1/2 lg:max-w-[520px] lg:flex-col lg:gap-4 lg:self-start xl:max-w-[600px]'>
         <StudioPreviewSticky
+          className='max-lg:[@media(max-height:659px)]:static'
           actionsClassName='md:flex lg:hidden'
           actions={
             <StudioMobileExportIcons
@@ -214,7 +220,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
               copied={copied}
               copying={isCopying}
               exporting={isExporting}
-              disabled={!hasName}
+              disabled={exportDisabled}
             />
           }
         >
@@ -243,7 +249,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             copied={copied}
             onDownloadVCard={handleVCard}
             filename={filename}
-            disabled={!hasName}
+            disabled={exportDisabled}
           />
         </div>
       </div>
@@ -258,7 +264,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
             type='button'
             onClick={handleSave}
             className='rounded-md bg-brand-orange px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50'
-            disabled={!hasName || saveStatus === 'saving'}
+            disabled={!hasName || !!qrError || saveStatus === 'saving'}
           >
             {saveStatus === 'saved'
               ? '✓ Saved'
@@ -272,9 +278,24 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
         <Accordion
           type='multiple'
-          defaultValue={['contact', 'template', 'appearance']}
+          defaultValue={['contact', 'qr', 'template', 'appearance']}
           className='w-full'
         >
+          <AccordionItem value='template'>
+            <AccordionTrigger className='text-sm font-semibold'>
+              Template &amp; Theme
+            </AccordionTrigger>
+            <AccordionContent>
+              <div className='flex flex-col gap-4'>
+                <CardTemplatePicker
+                  value={state.templateId}
+                  onChange={setTemplate}
+                />
+                <CardThemePicker value={state.themeId} onChange={setTheme} />
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+
           {/* Contact Info */}
           <AccordionItem value='contact'>
             <AccordionTrigger className='text-sm font-semibold'>
@@ -284,6 +305,20 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
               <ContactFields
                 contact={state.input.contact}
                 onChange={updateContact}
+              />
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem value='qr'>
+            <AccordionTrigger className='text-sm font-semibold'>
+              QR code{qrError ? ' · Check destination' : ''}
+            </AccordionTrigger>
+            <AccordionContent>
+              <CardQrOptions
+                customization={state.customization}
+                onChange={updateCustomization}
+                qrDataUrl={qrDataUrl}
+                qrError={qrError}
               />
             </AccordionContent>
           </AccordionItem>
@@ -335,22 +370,6 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
                 links={state.input.socialLinks}
                 onChange={setSocialLinks}
               />
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* Template */}
-          <AccordionItem value='template'>
-            <AccordionTrigger className='text-sm font-semibold'>
-              Template &amp; Theme
-            </AccordionTrigger>
-            <AccordionContent>
-              <div className='flex flex-col gap-4'>
-                <CardTemplatePicker
-                  value={state.templateId}
-                  onChange={setTemplate}
-                />
-                <CardThemePicker value={state.themeId} onChange={setTheme} />
-              </div>
             </AccordionContent>
           </AccordionItem>
 

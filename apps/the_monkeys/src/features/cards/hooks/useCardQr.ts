@@ -1,58 +1,72 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import QRCode from 'qrcode';
 
 import { generateVCard } from '../lib/vcard';
-import { CardInput } from '../types';
+import { CardCustomization, CardInput } from '../types';
 
-/**
- * Derives a scannable QR code (PNG data URL) that encodes the card's contact
- * as a vCard, so anyone can scan it and save the contact instantly.
- *
- * Generation is async and debounced by React's effect scheduling; the returned
- * value is `undefined` until the first code is ready or when `enabled` is false.
- */
-export const useCardQr = (
-  input: CardInput,
-  enabled: boolean
-): string | undefined => {
-  const [dataUrl, setDataUrl] = useState<string | undefined>(undefined);
+function payload({ contact, socialLinks }: CardInput, c: CardCustomization) {
+  if (!c.showQr) return {};
+  if (c.qrTarget === 'link') {
+    try {
+      const url = new URL(c.qrLink?.trim() ?? '');
+      if (url.protocol === 'https:' && !url.username && !url.password)
+        return { value: url.href };
+    } catch {
+      /* Show the same guidance for incomplete and invalid links. */
+    }
+    return { error: 'Enter an HTTPS link without a username or password.' };
+  }
+  if (c.qrTarget === 'whatsapp') {
+    const phone = contact.phone?.replace(/[\s().-]/g, '');
+    if (!phone || !/^\+[1-9]\d{6,14}$/.test(phone))
+      return {
+        error: 'Add a phone number with its country code, starting with +.',
+      };
+    return { value: 'https://wa.me/' + phone.slice(1) };
+  }
+  if (!contact.firstName && !contact.lastName && !contact.email) return {};
+  return { value: generateVCard(contact, socialLinks) };
+}
 
-  const hasContact = Boolean(
-    input.contact.firstName || input.contact.lastName || input.contact.email
-  );
-
-  const vcard = useMemo(
-    () => generateVCard(input.contact, input.socialLinks),
-    [input.contact, input.socialLinks]
-  );
-
+export function useCardQr(input: CardInput, c: CardCustomization) {
+  const { value, error } = payload(input, c);
+  const [result, setResult] = useState<{ value: string; image?: string }>();
   useEffect(() => {
-    if (!enabled || !hasContact) {
-      setDataUrl(undefined);
+    if (!value) {
+      setResult(undefined);
       return;
     }
-
     let cancelled = false;
-    QRCode.toDataURL(vcard, {
-      errorCorrectionLevel: 'M',
-      margin: 0,
-      width: 512,
-      color: { dark: '#0A0A0AFF', light: '#FFFFFFFF' },
-    })
-      .then((url) => {
-        if (!cancelled) setDataUrl(url);
+    const timer = setTimeout(() => {
+      QRCode.toDataURL(value, {
+        errorCorrectionLevel: 'M',
+        margin: 4,
+        width: 768,
       })
-      .catch(() => {
-        if (!cancelled) setDataUrl(undefined);
-      });
-
+        .then((image) => {
+          if (!cancelled) setResult({ value, image });
+        })
+        .catch(() => {
+          if (!cancelled) setResult({ value });
+        });
+    }, 125);
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
-  }, [vcard, enabled, hasContact]);
-
-  return dataUrl;
-};
+  }, [value]);
+  // Never export the previous code while a newly edited destination is encoding.
+  const current = result?.value === value ? result : undefined;
+  return {
+    qrDataUrl: current?.image,
+    qrPending: !!value && !current,
+    qrError:
+      error ||
+      (current && !current.image
+        ? 'Could not create a QR code. Shorten the details or turn QR off.'
+        : undefined),
+  };
+}

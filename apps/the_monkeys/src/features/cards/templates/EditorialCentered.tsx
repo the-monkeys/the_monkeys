@@ -43,7 +43,10 @@ const Render = ({
         height: CARD_HEIGHT,
         ...getCardBackground(theme),
         color: theme.foreground,
-        fontFamily: getCardFont(c),
+        fontFamily:
+          c.fontFamily === 'inter' ? 'Georgia, serif' : getCardFont(c),
+        outline: '2px solid ' + theme.border,
+        outlineOffset: -21,
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
@@ -71,7 +74,7 @@ const Render = ({
         <CardAvatar
           src={avatarUrl}
           fallback={name}
-          size={getAvatarSize(c)}
+          size={getAvatarSize(c) + 56}
           shape={c.avatarShape}
           accent={c.accentColor}
           ring={theme.border}
@@ -81,10 +84,11 @@ const Render = ({
       <div
         style={{
           display: 'flex',
-          fontSize: getScaledSize(46, c),
+          fontSize: getScaledSize(65, c),
           fontWeight: 700,
           color: theme.foreground,
-          letterSpacing: -0.5,
+          letterSpacing: -1.6,
+          overflowWrap: 'anywhere',
           lineHeight: 1.1,
           textAlign: 'center',
         }}
@@ -96,7 +100,7 @@ const Render = ({
         <div
           style={{
             display: 'flex',
-            fontSize: getScaledSize(15, c),
+            fontSize: getScaledSize(20, c),
             color: c.accentColor,
             fontWeight: 600,
             letterSpacing: 2,
@@ -118,6 +122,7 @@ const Render = ({
           display: 'flex',
           flexDirection: 'row',
           flexWrap: 'wrap',
+          maxWidth: '100%',
           justifyContent: 'center',
           gap: 24,
         }}
@@ -128,7 +133,7 @@ const Render = ({
             text={text}
             color={theme.muted}
             accent={c.accentColor}
-            fontSize={getScaledSize(14, c)}
+            fontSize={getScaledSize(22, c)}
           />
         ))}
       </div>

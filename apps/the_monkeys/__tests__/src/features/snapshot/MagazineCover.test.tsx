@@ -40,6 +40,47 @@ beforeEach(() => {
   );
 });
 
+it.each([
+  'The Creator',
+  'Lifestyle',
+  'The Professional',
+  'The Graduate',
+  'The Couple',
+])('opens %s and preserves personal text when changing designs', (label) => {
+  render(<MagazinePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose ' + label }));
+  expect(
+    screen.getByRole('button', { name: label }).getAttribute('aria-pressed')
+  ).toBe('true');
+  fireEvent.change(screen.getByLabelText('Main headline'), {
+    target: { value: 'A personal story' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'The Founder' }));
+  expect(screen.getByDisplayValue('A personal story')).toBeTruthy();
+});
+
+it('moves the issue labels separately and resets both without losing custom text', () => {
+  render(<MagazinePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Choose The Founder' }));
+  fireEvent.click(screen.getByText('Magazine details'));
+  fireEvent.change(screen.getByLabelText('Issue date'), {
+    target: { value: 'Winter 2026' },
+  });
+  const date = screen.getByText('Winter 2026').parentElement!;
+  const initial = date.style.transform;
+  fireEvent.change(screen.getByLabelText('Edition up/down'), {
+    target: { value: '20' },
+  });
+  expect(date.style.transform).toBe(initial);
+  fireEvent.change(screen.getByLabelText('Date left/right'), {
+    target: { value: '50' },
+  });
+  expect(date.style.transform).not.toBe(initial);
+  fireEvent.click(screen.getByText('Reset positions'));
+  expect(date.style.transform).toBe(initial);
+  expect(screen.getByDisplayValue('Winter 2026')).toBeTruthy();
+});
+
 it('shares the chosen image format without sending private fields and handles cancellation', async () => {
   const share = vi
     .fn()

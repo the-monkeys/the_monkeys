@@ -4,6 +4,8 @@
  */
 import { CSSProperties } from 'react';
 
+import { StudioFitText as Fit } from '@/components/StudioFitText';
+
 import {
   AVATAR_SIZE_MAP,
   CardContact,
@@ -224,6 +226,7 @@ export const CardAvatar: React.FC<{
           width: size,
           height: size,
           borderRadius: radius,
+          flexShrink: 0,
           objectFit: 'cover',
           display: 'flex',
           ...ringStyle,
@@ -240,6 +243,7 @@ export const CardAvatar: React.FC<{
         width: size,
         height: size,
         borderRadius: radius,
+        flexShrink: 0,
         backgroundColor: accent,
         color: '#FFFFFF',
         fontWeight: 700,
@@ -247,7 +251,13 @@ export const CardAvatar: React.FC<{
         ...ringStyle,
       }}
     >
-      {fallback.slice(0, 2).toUpperCase() || '★'}
+      {fallback
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0))
+        .join('')
+        .toUpperCase() || '★'}
     </div>
   );
 };
@@ -362,53 +372,38 @@ export const NameBlock: React.FC<{
         display: 'flex',
         flexDirection: 'column',
         gap,
-        alignItems:
-          align === 'center'
-            ? 'center'
-            : align === 'right'
-              ? 'flex-end'
-              : 'flex-start',
+        minWidth: 0,
+        width: '100%',
         textAlign: align,
       }}
     >
-      <div
+      <Fit
+        text={name || 'Your Name'}
+        max={nameSize}
+        height={nameSize * 1.16}
         style={{
-          display: 'flex',
-          fontSize: nameSize,
           fontWeight: nameWeight,
           color: nameColor ?? foreground,
-          letterSpacing: -0.5,
-          lineHeight: 1.08,
+          letterSpacing: '-.035em',
         }}
-      >
-        {name || 'Your Name'}
-      </div>
-      {jobTitle && (
-        <div
-          style={{
-            display: 'flex',
-            fontSize: Math.round(nameSize * 0.4),
-            fontWeight: 600,
-            color: accent,
-            letterSpacing: titleUppercase ? 2 : 0,
-            textTransform: titleUppercase ? ('uppercase' as const) : 'none',
-          }}
-        >
-          {jobTitle}
-        </div>
-      )}
-      {org && (
-        <div
-          style={{
-            display: 'flex',
-            fontSize: Math.round(nameSize * 0.36),
-            fontWeight: 500,
-            color: muted,
-          }}
-        >
-          {org}
-        </div>
-      )}
+      />
+      <Fit
+        text={jobTitle || ''}
+        max={Math.round(nameSize * 0.4)}
+        height={nameSize * 0.48}
+        style={{
+          fontWeight: 600,
+          color: accent,
+          letterSpacing: titleUppercase ? '.065em' : 0,
+          textTransform: titleUppercase ? 'uppercase' : 'none',
+        }}
+      />
+      <Fit
+        text={org}
+        max={Math.round(nameSize * 0.36)}
+        height={nameSize * 0.44}
+        style={{ fontWeight: 500, color: muted }}
+      />
     </div>
   );
 };
@@ -428,6 +423,7 @@ export const ContactLine: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 10,
+        minWidth: 0,
         color,
         fontSize,
         lineHeight: 1.35,
@@ -443,7 +439,13 @@ export const ContactLine: React.FC<{
           flexShrink: 0,
         }}
       />
-      <span style={{ display: 'flex' }}>{text}</span>
+      <Fit
+        text={text}
+        max={fontSize}
+        height={fontSize * 2.18}
+        wrap
+        style={{ minWidth: 0 }}
+      />
     </div>
   );
 };

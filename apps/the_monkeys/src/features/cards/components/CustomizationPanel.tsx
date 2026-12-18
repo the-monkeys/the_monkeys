@@ -219,13 +219,5 @@ export const CustomizationPanel = ({
       checked={c.showAvatar !== false}
       onChange={(showAvatar) => onChange({ showAvatar })}
     />
-
-    <ToggleRow
-      id='card-show-qr'
-      label='QR Code'
-      hint='Adds a scannable code that saves your contact'
-      checked={c.showQr}
-      onChange={(showQr) => onChange({ showQr })}
-    />
   </div>
 );

@@ -15,7 +15,7 @@ export default function CardsPage() {
           faqs: CARDS_SEO.faqs,
           featureList: [
             'Digital business card templates',
-            'QR code to save contact',
+            'QR code for contacts, booking links, portfolios or WhatsApp',
             'Download PNG, JPEG, or vCard',
             'Photo, logo, and social links',
           ],

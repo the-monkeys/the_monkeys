@@ -36,7 +36,10 @@ const Render = ({
         width: CARD_WIDTH,
         height: CARD_HEIGHT,
         backgroundColor: INK,
-        fontFamily: getCardFont(c),
+        backgroundImage:
+          'repeating-radial-gradient(ellipse at 110% -40%,transparent 0 20px, #ffffff18 21px 22px, transparent 23px 32px)',
+        fontFamily:
+          c.fontFamily === 'inter' ? 'Georgia, serif' : getCardFont(c),
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: 56,
@@ -70,7 +73,7 @@ const Render = ({
         jobTitle={contact.jobTitle}
         company={contact.company}
         department={contact.department}
-        nameSize={getScaledSize(46, c)}
+        nameSize={getScaledSize(63, c)}
         nameWeight={300}
         nameColor={PAPER}
         foreground={PAPER}
@@ -92,12 +95,19 @@ const Render = ({
             gap: 28,
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              minWidth: 0,
+            }}
+          >
             <ContactList
               contact={contact}
-              color={soft}
+              color={PAPER}
               accent={c.accentColor}
-              fontSize={getScaledSize(14, c)}
+              fontSize={getScaledSize(22, c)}
               gap={6}
             />
             <SocialLinksRow

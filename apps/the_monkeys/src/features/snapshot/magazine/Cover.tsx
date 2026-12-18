@@ -1,4 +1,6 @@
-import { CSSProperties, useEffect, useRef } from 'react';
+import { CSSProperties } from 'react';
+
+import { StudioFitText as Fit } from '@/components/StudioFitText';
 
 import { hexLuminance } from '../lib/canvasContrast';
 import { MAGAZINE_TEMPLATES } from '../registry';
@@ -35,59 +37,16 @@ export function sample(design: Design) {
     y: 35,
     zoom: 100,
     position: 100,
+    editionX: 0,
+    editionY: 0,
+    dateX: 100,
+    dateY: 0,
     theme: 'dark',
     tint: 0,
     overlap: false,
   };
 }
 export type CoverData = ReturnType<typeof sample>;
-
-// Fit the actual glyphs, including wide characters and unbroken names, at export size.
-function Fit({
-  text,
-  max,
-  height,
-  style,
-  wrap = false,
-}: {
-  text: string;
-  max: number;
-  height: number;
-  style?: CSSProperties;
-  wrap?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !el.clientWidth) return;
-    let low = 1,
-      high = Math.floor(max);
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      el.style.fontSize = mid + 'px';
-      if (el.scrollWidth > el.clientWidth || el.scrollHeight > height)
-        high = mid - 1;
-      else low = mid;
-    }
-    el.style.fontSize = low + 'px';
-  });
-  if (!text.trim()) return null;
-  return (
-    <div
-      ref={ref}
-      style={{
-        fontFamily: 'inherit',
-        fontSize: max,
-        lineHeight: 1.06,
-        whiteSpace: wrap ? 'pre-line' : 'nowrap',
-        overflowWrap: 'anywhere',
-        ...style,
-      }}
-    >
-      {text}
-    </div>
-  );
-}
 
 export function Cover({
   design,
@@ -105,7 +64,13 @@ export function Cover({
   height: number;
 }) {
   const wide = width > height;
-  const story = design.id === 'cover-story';
+  const samplePhoto = photo.startsWith('/magazine/');
+  const couple = design.id === 'couple';
+  const creator = design.id === 'creator';
+  const professional = design.id === 'professional';
+  const graduate = design.id === 'graduate';
+  const story = design.id === 'cover-story' || design.id === 'lifestyle';
+  const italic = story || couple;
   const bold = design.id === 'spotlight';
   const theme = getThemeById(d.theme);
   const bg = theme.backgroundImage || theme.background;
@@ -124,12 +89,18 @@ export function Cover({
   const label: CSSProperties = {
     fontFamily: 'Arial, sans-serif',
     fontWeight: 700,
-    letterSpacing: 4,
+    letterSpacing: graduate ? 7 : 4,
     textTransform: 'uppercase',
   };
-  const side = wide ? 'to right' : 'to top';
-  const top = wide ? 0.19 : 0.36 + 0.22 * (d.position / 100);
-  const blockHeight = height * (wide ? 0.61 : 0.34);
+  const side = wide ? 'to right' : professional ? '30deg' : 'to top';
+  const top =
+    height *
+    (wide ? 0.34 + 0.1 * (d.position / 100) : 0.36 + 0.22 * (d.position / 100));
+  const labelTravel = Math.min(
+    height * (wide ? 0.15 : 0.3),
+    top - titleH - height * 0.023 - 42
+  );
+  const blockHeight = height * (wide ? 0.46 : 0.34);
   const font = d.font + ', ' + (d.font === 'Arial' ? 'sans-serif' : 'serif');
   return (
     <div
@@ -149,8 +120,11 @@ export function Cover({
         src={photo}
         alt=''
         draggable={false}
+        loading={samplePhoto ? 'lazy' : 'eager'}
         style={{
           ...layer,
+          // Preserve the full sample portrait in landscape presets.
+          ...(wide && samplePhoto && { left: '58%', width: '42%' }),
           objectFit: 'cover',
           objectPosition: d.x + '% ' + d.y + '%',
           transform: 'scale(' + d.zoom / 100 + ')',
@@ -183,39 +157,69 @@ export function Cover({
           top: '2.3%',
           width: wide ? '52%' : '92%',
           color: d.color,
-          textAlign: 'center',
+          textAlign: professional || creator ? 'left' : 'center',
           fontFamily: font,
         }}
       >
         <Fit
           text={d.masthead}
-          max={200 * scale}
+          max={(professional ? 146 : 200) * scale}
           height={titleH}
           style={{
-            fontWeight: story ? 400 : 900,
-            fontStyle: story ? 'italic' : 'normal',
-            letterSpacing: bold ? '-0.075em' : '-0.045em',
+            fontWeight: italic ? 400 : 900,
+            fontStyle: italic || creator ? 'italic' : 'normal',
+            letterSpacing:
+              design.id === 'lifestyle'
+                ? '.16em'
+                : graduate
+                  ? '.05em'
+                  : bold || creator
+                    ? '-.075em'
+                    : '-.045em',
           }}
         />
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
-            gap: 24,
             color: ink,
           }}
         >
-          <div style={{ maxWidth: '62%' }}>
-            <Fit
-              text={d.edition}
-              max={wide ? 19 : 26}
-              height={35}
-              style={label}
-            />
-          </div>
-          <div style={{ maxWidth: '35%' }}>
-            <Fit text={d.date} max={wide ? 19 : 26} height={35} style={label} />
-          </div>
+          {(['edition', 'date'] as const).map((key) => {
+            const x = d[key === 'edition' ? 'editionX' : 'dateX'];
+            const y = d[key === 'edition' ? 'editionY' : 'dateY'];
+            return (
+              <div
+                key={key}
+                style={{
+                  width: key === 'edition' ? '57%' : '40%',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'relative',
+                    maxWidth: '100%',
+                    left: x + '%',
+                    transform:
+                      'translate(-' +
+                      x +
+                      '%, ' +
+                      Math.round((y * labelTravel) / 100) +
+                      'px)',
+                  }}
+                >
+                  <Fit
+                    text={d[key]}
+                    max={wide ? 19 : 26}
+                    height={35}
+                    style={label}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
       <div
@@ -230,12 +234,16 @@ export function Cover({
                 ? '7.5%'
                 : '5%',
           width: wide ? '53%' : align === 'center' ? '85%' : '80%',
-          top: height * top + (wide ? (height * 0.09 * d.position) / 100 : 0),
+          top,
           height: blockHeight,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'flex-end',
           gap: blockHeight * 0.023,
+          ...(professional && {
+            borderLeft: '8px solid ' + d.color,
+            paddingLeft: 32,
+          }),
           zIndex: 4,
         }}
       >
@@ -260,7 +268,13 @@ export function Cover({
             letterSpacing: '-.04em',
             fontWeight: story ? 400 : 900,
             color: story ? ink : d.color,
-            textTransform: story ? 'none' : 'uppercase',
+            textTransform: italic || professional ? 'none' : 'uppercase',
+            fontStyle: couple ? 'italic' : 'normal',
+            ...(creator && {
+              backgroundColor: d.color,
+              color: lightInk ? '#151515' : '#fff',
+              paddingInline: 14,
+            }),
           }}
         />
         <Fit
@@ -272,10 +286,14 @@ export function Cover({
         {!story && (
           <Fit
             text={d.headline}
-            max={(wide ? 55 : 73) * scale}
+            max={(wide ? 55 : graduate ? 96 : 73) * scale}
             height={blockHeight * 0.29}
             wrap
-            style={{ fontWeight: bold ? 700 : 400, letterSpacing: '-.025em' }}
+            style={{
+              fontWeight: bold || professional ? 700 : 400,
+              fontStyle: graduate ? 'italic' : 'normal',
+              letterSpacing: '-.025em',
+            }}
           />
         )}
         <Fit

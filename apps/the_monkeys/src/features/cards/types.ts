@@ -50,8 +50,10 @@ export interface CardCustomization {
   fontSize: 'sm' | 'md' | 'lg';
   avatarShape: 'circle' | 'square' | 'rounded';
   logoSize: 'sm' | 'md' | 'lg';
-  /** Render a scannable QR code (encodes the contact vCard). */
   showQr: boolean;
+  /** Existing cards default to a contact vCard. */
+  qrTarget?: 'contact' | 'link' | 'whatsapp';
+  qrLink?: string;
   /** Show the profile photo on the card (users may prefer initials only). */
   showAvatar: boolean;
 }

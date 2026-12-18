@@ -48,7 +48,12 @@ const Render = ({
           height: CARD_HEIGHT,
           backgroundColor: c.primaryColor,
           padding: 44,
-          justifyContent: 'space-between',
+          justifyContent: 'center',
+          gap: 32,
+          backgroundImage:
+            'linear-gradient(145deg, ' +
+            hexToRgba(c.accentColor, 0.5) +
+            ', transparent 64%)',
           alignItems: 'center',
         }}
       >
@@ -56,7 +61,7 @@ const Render = ({
           <CardAvatar
             src={avatarUrl}
             fallback={name}
-            size={getAvatarSize(c) + 36}
+            size={getAvatarSize(c) + 128}
             shape={c.avatarShape}
             accent={c.accentColor}
             ring={hexToRgba('#FFFFFF', 0.25)}
@@ -66,10 +71,10 @@ const Render = ({
         <NameBlock
           name={name}
           jobTitle={contact.jobTitle}
-          nameSize={getScaledSize(30, c)}
+          nameSize={getScaledSize(44, c)}
           nameColor='#FFFFFF'
           foreground='#FFFFFF'
-          accent={c.accentColor}
+          accent='#ffffff'
           muted={hexToRgba('#FFFFFF', 0.7)}
           align='center'
         />
@@ -88,6 +93,8 @@ const Render = ({
           display: 'flex',
           flexDirection: 'column',
           flex: 1,
+          minWidth: 0,
+          overflowWrap: 'anywhere',
           backgroundColor: theme.background,
           padding: '48px 48px',
           justifyContent: 'space-between',
@@ -113,7 +120,7 @@ const Render = ({
                 <div
                   style={{
                     display: 'flex',
-                    fontSize: getScaledSize(20, c),
+                    fontSize: getScaledSize(32, c),
                     fontWeight: 700,
                     color: theme.foreground,
                   }}
@@ -144,7 +151,7 @@ const Render = ({
           contact={contact}
           color={theme.foreground}
           accent={c.accentColor}
-          fontSize={getScaledSize(15, c)}
+          fontSize={getScaledSize(22, c)}
         />
 
         <div
@@ -159,13 +166,18 @@ const Render = ({
           <div
             style={{
               display: 'flex',
-              fontSize: getScaledSize(12, c),
+              fontSize: getScaledSize(16, c),
               color: theme.muted,
               letterSpacing: 1,
               textTransform: 'uppercase' as const,
             }}
           >
-            {showQr ? 'Scan to save contact' : ''}
+            {showQr &&
+              (c.qrTarget === 'link'
+                ? 'Scan to open link'
+                : c.qrTarget === 'whatsapp'
+                  ? 'Chat on WhatsApp'
+                  : 'Scan to save contact')}
           </div>
           {showQr && (
             <CardQr src={qrDataUrl} size={128} border={theme.border} />
