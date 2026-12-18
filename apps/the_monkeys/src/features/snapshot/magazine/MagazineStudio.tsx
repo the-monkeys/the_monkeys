@@ -97,7 +97,9 @@ export function MagazineStudio() {
 }
 
 function Editor({ start, back }: { start: Design; back: () => void }) {
-  const { data: user } = useAuth();
+  const { data: user, refetch, isFetching } = useAuth();
+  const [hiddenBy, setHiddenBy] = useState<string>();
+  const hideCredit = !!user?.account_id && hiddenBy === user.account_id;
   const [picker, setPicker] = useState(false);
   const [article, setArticle] = useState<{ url: string; owner: string }>();
   const onPhotoError = useCallback(() => {
@@ -124,7 +126,8 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     height,
   });
   const data = { ...sample(design), ...edits };
-  const busy = isExporting || loading || unavailable;
+  const busy =
+    isExporting || loading || unavailable || (hideCredit && isFetching);
   function update(patch: Partial<CoverData>) {
     setEdits((old) => ({ ...old, ...patch }));
     setMessage('');
@@ -171,6 +174,14 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
 
   async function output(action: 'download' | 'share' | 'copy') {
     setMessage('');
+    if (hideCredit) {
+      const session = await refetch();
+      if (!session.isSuccess || session.data?.account_id !== hiddenBy) {
+        setHiddenBy(undefined);
+        setMessage('Sign in again to hide the Monkeys Studio credit.');
+        return;
+      }
+    }
     const blob = await exportImage({
       format: action === 'copy' ? 'png' : fileType,
       pixelRatio: 1,
@@ -293,6 +304,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
                 <Cover
                   design={design}
                   data={data}
+                  showCredit={!hideCredit}
                   photo={photo || image?.url || preview(design)}
                   width={width}
                   height={height}
@@ -377,6 +389,21 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
               }}
             />
           </label>
+          {user?.account_id && (
+            <label className='flex cursor-pointer items-center gap-2'>
+              <input
+                type='checkbox'
+                className='h-4 w-4 accent-brand-orange'
+                checked={!hideCredit}
+                disabled={busy}
+                onChange={(e) => {
+                  setMessage('');
+                  setHiddenBy(e.target.checked ? undefined : user.account_id);
+                }}
+              />
+              Show Monkeys Studio credit
+            </label>
+          )}
           {user?.username && (
             <div>
               <button

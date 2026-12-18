@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const source = vi.hoisted(() => ({
   user: undefined as undefined | { username: string; account_id: string },
+  refetch: vi.fn(),
   detail: vi.fn(),
   list: vi.fn(),
 }));
@@ -20,7 +21,7 @@ vi.mock('html-to-image', () => ({
   }),
 }));
 vi.mock('@/hooks/auth/useAuth', () => ({
-  default: () => ({ data: source.user }),
+  default: () => ({ data: source.user, refetch: source.refetch }),
 }));
 vi.mock('@/hooks/blog/useGetPublishedBlogByUsername', () => ({
   default: source.list,
@@ -141,4 +142,43 @@ it('only offers fresh, public article photos from the signed-in author after opt
   source.detail.mockReturnValue({ blog, isFresh: true });
   rerender(<MagazinePage />);
   expect(screen.getByText('Photo 1')).toBeTruthy();
+});
+
+it('only lets the current signed-in creator hide the cover credit', () => {
+  const credit = 'Made with Monkeys Studio · monkeys.com.co';
+  const toggle = () => screen.queryByLabelText('Show Monkeys Studio credit');
+  const { rerender } = render(<MagazinePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Create yours' }));
+  expect(screen.getByText(credit)).toBeTruthy();
+  expect(toggle()).toBeNull();
+
+  source.user = { username: 'a', account_id: 'one' };
+  rerender(<MagazinePage />);
+  fireEvent.click(screen.getByLabelText('Show Monkeys Studio credit'));
+  fireEvent.click(screen.getByRole('button', { name: 'Spotlight' }));
+  expect(screen.queryByText(credit)).toBeNull();
+  source.user = { username: 'b', account_id: 'two' };
+  rerender(<MagazinePage />);
+  expect(screen.getByText(credit)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Show Monkeys Studio credit'));
+  source.user = undefined;
+  rerender(<MagazinePage />);
+  expect(screen.getByText(credit)).toBeTruthy();
+  expect(toggle()).toBeNull();
+});
+
+it('stops a credit-free export if the session expires while editing', async () => {
+  source.user = { username: 'a', account_id: 'one' };
+  source.refetch.mockResolvedValueOnce({ data: null, isSuccess: true });
+  const share = vi.fn();
+  vi.stubGlobal('navigator', { canShare: () => true, share });
+  render(<MagazinePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Create yours' }));
+  fireEvent.click(screen.getByLabelText('Show Monkeys Studio credit'));
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+  expect(await screen.findByText(/Sign in again to hide/)).toBeTruthy();
+  expect(
+    screen.getByText('Made with Monkeys Studio · monkeys.com.co')
+  ).toBeTruthy();
+  expect(share).not.toHaveBeenCalled();
 });

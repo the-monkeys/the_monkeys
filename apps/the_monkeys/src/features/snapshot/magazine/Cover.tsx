@@ -92,12 +92,14 @@ function Fit({
 export function Cover({
   design,
   data: d,
+  showCredit = true,
   photo,
   width,
   height,
 }: {
   design: Design;
   data: CoverData;
+  showCredit?: boolean;
   photo: string;
   width: number;
   height: number;
@@ -284,19 +286,21 @@ export function Cover({
           style={{ fontFamily: 'Arial, sans-serif', lineHeight: 1.2 }}
         />
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          zIndex: 4,
-          bottom: '2.4%',
-          left: '4%',
-          font: '500 ' + (wide ? 17 : 22) + 'px Arial, sans-serif',
-          letterSpacing: 1.2,
-          opacity: 0.86,
-        }}
-      >
-        Made with Monkeys Studio · monkeys.com.co
-      </div>
+      {showCredit && (
+        <div
+          style={{
+            position: 'absolute',
+            zIndex: 4,
+            bottom: '2.4%',
+            left: '4%',
+            font: '500 ' + (wide ? 17 : 22) + 'px Arial, sans-serif',
+            letterSpacing: 1.2,
+            opacity: 0.86,
+          }}
+        >
+          Made with Monkeys Studio · monkeys.com.co
+        </div>
+      )}
     </div>
   );
 }
