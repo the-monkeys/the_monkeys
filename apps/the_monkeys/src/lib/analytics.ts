@@ -48,7 +48,11 @@ export function getBingVerification(
     : undefined;
 }
 
+const coverPath = '/studio/magazine-cover';
+const repeatKey = 'monkeys.cover-created.v1';
+export type CoverEvent = 'cover_completed' | 'cover_download' | 'cover_share';
 const PUBLIC_SECTIONS: Record<string, string> = {
+  [coverPath]: 'Magazine cover',
   '/': 'Home',
   '/blog': 'Articles',
   '/events': 'Events',
@@ -204,7 +208,7 @@ function clearGaCookies() {
   }
 }
 
-/** Owns one tag for the document. No form, click, search, identity or conversion listeners. */
+/** Owns one tag for the document. Only fixed, consented events are sent. */
 export function createPageAnalytics(
   options: AnalyticsOptions,
   consent = getAnalyticsConsentStore()
@@ -227,6 +231,8 @@ export function createPageAnalytics(
   let configured = false;
   let bootstrapped = false;
   let analyticsStorageGranted = false;
+  let registrationPending = false;
+  let createdThisVisit = false;
   const referrer = sanitizeAnalyticsReferrer(document.referrer);
   const disable = () => {
     if (id) flags[`ga-disable-${id}`] = true;
@@ -265,6 +271,14 @@ export function createPageAnalytics(
     if (!active || !enabled || !granted || !page || failed) {
       stop();
       if (!granted) {
+        registrationPending = false;
+        if (enabled) {
+          try {
+            localStorage.removeItem(repeatKey);
+          } catch {
+            /* storage blocked */
+          }
+        }
         lastObservedPath = null;
         pendingPages.length = 0;
         if (enabled) clearGaCookies();
@@ -322,11 +336,41 @@ export function createPageAnalytics(
         send_to: id,
       });
     }
+    if (registrationPending && currentPath === coverPath) {
+      registrationPending = false;
+      command('event', 'cover_registration', { send_to: id });
+    }
   }
   disable();
   return {
+    coverRegistered() {
+      // Called after successful OTP verification. No tracking on the auth page.
+      registrationPending = enabled && consent.get();
+    },
+    coverEvent(event: CoverEvent) {
+      if (
+        !active ||
+        currentPath !== coverPath ||
+        !enabled ||
+        !analyticsStorageGranted ||
+        !consent.get()
+      )
+        return;
+      if (event === 'cover_completed' && !createdThisVisit) {
+        createdThisVisit = true;
+        try {
+          if (localStorage.getItem(repeatKey) === '1')
+            command('event', 'cover_repeat', { send_to: id });
+          localStorage.setItem(repeatKey, '1');
+        } catch {
+          /* never require storage for exports */
+        }
+      }
+      command('event', event, { send_to: id });
+    },
     setPathname(value: string | null) {
       currentPath = pathnameOnly(value ?? '');
+      if (currentPath !== coverPath) createdThisVisit = false;
       refresh();
     },
     connect() {

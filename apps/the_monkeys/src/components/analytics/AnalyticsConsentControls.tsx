@@ -45,9 +45,10 @@ export function AnalyticsConsentControls({
         Optional Google Analytics
       </h2>
       <p>
-        Help us understand visits to public sections of Monkeys. Google may also
-        record basic device and session information. This is off until you
-        enable it.
+        Help us understand visits to public sections of Monkeys, magazine cover
+        creation, repeat use, downloads, shares and sign-ups. Cover photos and
+        text are excluded. Google may also record basic device and session
+        information. This is off until you enable it.
       </p>
       <p>
         This choice applies to Google Analytics in this browser. It does not

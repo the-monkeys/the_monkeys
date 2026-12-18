@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
+import { recordCoverRegistration } from '@/components/analytics/PageAnalytics';
 import Icon from '@/components/icon';
 import PasswordInput from '@/components/input/PasswordInput';
 import { Loader } from '@/components/loader';
@@ -139,7 +140,10 @@ export default function RegisterUserForm() {
         title: 'Account created successfully',
       });
 
-      router.replace(safeCallbackPath(params.get('callbackURL')) || '/feed');
+      const destination =
+        safeCallbackPath(params.get('callbackURL')) || '/feed';
+      if (destination === '/studio/magazine-cover') recordCoverRegistration();
+      router.replace(destination);
     } catch (err: unknown) {
       const serverMessage = axios.isAxiosError(err)
         ? err.response?.data?.message

@@ -46,6 +46,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('keeps cover metrics separate and event data private and consent-gated', () => {
+  const controller = start();
+  const path = '/studio/magazine-cover';
+  controller.setPathname(path + '?text=private');
+  controller.coverEvent('cover_download');
+  expect(views()).toHaveLength(0);
+  consent.set(true);
+  load();
+  controller.coverEvent('cover_completed');
+  controller.coverEvent('cover_download');
+  controller.coverEvent('cover_share');
+  controller.setPathname('/auth/register');
+  controller.coverEvent('cover_completed');
+  controller.coverRegistered();
+  controller.setPathname(path);
+  controller.coverEvent('cover_completed');
+  consent.set(false);
+  controller.coverEvent('cover_share');
+  expect(views().map((v) => v[1])).toEqual([
+    'page_view',
+    'cover_completed',
+    'cover_download',
+    'cover_share',
+    'page_view',
+    'cover_registration',
+    'cover_repeat',
+    'cover_completed',
+  ]);
+  expect(JSON.stringify(views())).not.toContain('private');
+});
+
 describe('analytics configuration and public context', () => {
   it.each([
     '',
