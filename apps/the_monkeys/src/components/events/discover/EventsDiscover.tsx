@@ -147,7 +147,10 @@ const EventGrid = memo(function EventGrid({
   sidebar?: React.ReactNode;
 }) {
   return (
-    <div className='relative' aria-busy={updating || undefined}>
+    <div
+      className='relative mx-auto max-w-5xl'
+      aria-busy={updating || undefined}
+    >
       {updating && (
         <p className='mb-3 font-inter text-sm text-gray-500'>Updating…</p>
       )}
@@ -367,11 +370,11 @@ function InterestsPanel({
   setCustomTagLive: (value: string) => void;
 }) {
   return (
-    <aside className='h-fit rounded-2xl border border-white/10 bg-[#17171d] p-5 shadow-lg'>
-      <p className='font-inter text-xs font-semibold uppercase tracking-wider text-gray-400'>
+    <aside className='hidden h-fit rounded-2xl border border-orange-100 bg-orange-50/50 p-5 shadow-lg dark:border-white/10 dark:bg-[#17171d] sm:block'>
+      <p className='font-inter text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400'>
         Interests
       </p>
-      <h2 className='mt-2 font-inter text-lg font-semibold text-white'>
+      <h2 className='mt-2 font-inter text-lg font-semibold text-text-light dark:text-white'>
         Filter by interests
       </h2>
       <div className='mt-4 [&_button]:min-h-9 [&_button]:rounded-full [&_button]:border-brand-orange/40 [&_button]:px-3 [&_button]:py-1.5 [&_button]:text-sm [&_button]:text-brand-orange [&_button:hover]:bg-brand-orange/10 [&_button[aria-pressed=true]]:bg-brand-orange [&_button[aria-pressed=true]]:text-white'>
@@ -396,7 +399,7 @@ function InterestsPanel({
           type='button'
           aria-pressed={moreOpen}
           onClick={() => setMoreOpen(!moreOpen)}
-          className='min-h-10 w-full rounded-lg border border-white/15 px-3 py-2 font-inter text-sm text-white hover:bg-white/5'
+          className='min-h-10 w-full rounded-lg border border-orange-200 px-3 py-2 font-inter text-sm text-text-light hover:bg-orange-100/50 dark:border-white/15 dark:text-white dark:hover:bg-white/5'
         >
           <span className='mr-2'>＋</span>
           {moreOpen ? 'Close interests' : 'More interests'}
@@ -408,7 +411,7 @@ function InterestsPanel({
             value={customTagLive}
             onChange={(event) => setCustomTagLive(event.target.value)}
             placeholder='Type an interest'
-            className='min-h-10 w-full rounded-lg border border-white/15 bg-[#111116] px-3 font-inter text-sm text-white placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/50'
+            className='min-h-10 w-full rounded-lg border border-orange-200 bg-white/80 px-3 font-inter text-sm text-text-light placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/50 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-500'
           />
         )}
       </div>
@@ -755,20 +758,20 @@ function EventsDiscoverDirectory({
   return (
     <div className='space-y-8'>
       {/* ---- Hero: search + category chips ---- */}
-      <section className='relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] px-5 py-7 shadow-xl sm:px-8 sm:py-9'>
+      <section className='relative isolate overflow-hidden rounded-2xl border border-orange-100 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.16),transparent_55%),linear-gradient(110deg,#fff7f3,#fffaf8_55%,#fff1eb)] px-5 py-7 shadow-xl dark:border-white/10 dark:bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] sm:px-8 sm:py-9'>
         <div
           aria-hidden='true'
           className='pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border border-brand-orange/20'
         />
         <div className='relative grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center'>
           <div>
-            <h1 className='font-inter text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl'>
+            <h1 className='font-inter text-3xl font-bold leading-tight tracking-tight text-text-light dark:text-white sm:text-4xl'>
               Find your people.
             </h1>
-            <p className='mt-1 font-inter text-xl font-medium text-white sm:text-2xl'>
+            <p className='mt-1 font-inter text-xl font-medium text-text-light dark:text-white sm:text-2xl'>
               Make time for something memorable.
             </p>
-            <p className='mt-3 max-w-xl font-inter text-sm text-white/60 sm:text-base'>
+            <p className='mt-3 max-w-xl font-inter text-sm text-text-light/60 dark:text-white/60 sm:text-base'>
               Talks, workshops, and meetups happening near you and online.
             </p>
           </div>
@@ -788,7 +791,7 @@ function EventsDiscoverDirectory({
                 value={qLive}
                 onChange={(e) => setQLive(e.target.value)}
                 placeholder='Search events, topics, or keywords...'
-                className='h-12 w-full rounded-xl border-white/15 bg-[#111116] pl-11 text-white placeholder:text-gray-400 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20'
+                className='h-12 w-full rounded-xl border-orange-200 bg-white/80 pl-11 text-text-light placeholder:text-gray-500 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-400'
               />
             </label>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-end'>
@@ -805,7 +808,7 @@ function EventsDiscoverDirectory({
                     setNationwide(false);
                   }}
                   placeholder='City or location'
-                  className='h-12 w-full rounded-xl border-white/15 bg-[#111116] pl-11 pr-10 text-white placeholder:text-gray-400 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20'
+                  className='h-12 w-full rounded-xl border-orange-200 bg-white/80 pl-11 pr-10 text-text-light placeholder:text-gray-500 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-400'
                 />
                 {locationLive && (
                   <button
@@ -818,7 +821,7 @@ function EventsDiscoverDirectory({
                       setNationwide(false);
                       locationInputRef.current?.focus();
                     }}
-                    className='absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-white/10 hover:text-white'
+                    className='absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-500 hover:bg-orange-100 hover:text-text-light dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white'
                   >
                     <Icon name='RiClose' size={16} />
                   </button>
@@ -918,7 +921,7 @@ function EventsDiscoverDirectory({
                   );
                 }}
               >
-                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-white/15 bg-[#19191f] px-2.5 font-inter text-xs text-white hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <div className='flex items-center gap-2'>
                     <Icon
                       name='RiNavigation'
@@ -945,7 +948,7 @@ function EventsDiscoverDirectory({
                 value={dateFilter}
                 onValueChange={(v) => setDateFilter(v as typeof dateFilter)}
               >
-                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-white/15 bg-[#19191f] px-2.5 font-inter text-xs text-white hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <div className='flex items-center gap-2'>
                     <Icon
                       name='RiCalendar'
@@ -967,7 +970,7 @@ function EventsDiscoverDirectory({
                 value={typeFilter}
                 onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}
               >
-                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-white/15 bg-[#19191f] px-2.5 font-inter text-xs text-white hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <div className='flex items-center gap-2'>
                     <Icon name='RiUser' size={16} className='text-gray-500' />
                     <SelectValue placeholder='All types' />
@@ -985,7 +988,7 @@ function EventsDiscoverDirectory({
                 value={sortBy}
                 onValueChange={(v) => setSortBy(v as typeof sortBy)}
               >
-                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-white/15 bg-[#19191f] px-2.5 font-inter text-xs text-white hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <span className='mr-1 text-gray-500'>Sort:</span>
                   <SelectValue placeholder='Soonest' />
                 </SelectTrigger>
@@ -1132,7 +1135,7 @@ function EventsDiscoverDirectory({
       </section>
 
       {/* ---- Bottom Feature Strip ---- */}
-      <section className='grid grid-cols-1 gap-6 rounded-2xl border border-border-light bg-gray-50/50 p-6 dark:border-border-dark/40 dark:bg-black/20 sm:grid-cols-2 lg:grid-cols-4 sm:p-8'>
+      <section className='mt-10 grid grid-cols-1 gap-6 rounded-2xl border border-orange-100 bg-orange-50/50 p-6 dark:border-border-dark/40 dark:bg-black/20 sm:grid-cols-2 lg:grid-cols-4 sm:p-8'>
         <div className='flex items-center gap-4'>
           <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
             <Icon name='RiCompass' size={24} />

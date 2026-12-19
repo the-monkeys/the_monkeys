@@ -66,20 +66,20 @@ export default function EventsPageClient() {
   const events = tab === 'hosting' ? sortedHosted : going.data?.events || [];
 
   return (
-    <div className='dark w-full min-w-0'>
+    <div className='w-full min-w-0'>
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(parseEventTab(value))}
         className='mb-6'
       >
-        <TabsList className='flex justify-start gap-1 border-b border-white/10'>
+        <TabsList className='flex justify-start gap-1 border-b border-border-light dark:border-white/10'>
           {EVENT_TABS.map((id) => (
             <TabsTrigger
               key={id}
               value={id}
-              className='px-3 py-2 font-inter text-sm text-gray-400'
+              className='px-3 py-2 font-inter text-sm text-gray-600 dark:text-gray-400'
             >
-              <span className='opacity-80 transition-opacity group-hover:opacity-100 group-data-[state=active]:font-medium group-data-[state=active]:text-white'>
+              <span className='opacity-80 transition-opacity group-hover:opacity-100 group-data-[state=active]:font-medium group-data-[state=active]:text-text-light dark:group-data-[state=active]:text-white'>
                 {EVENT_TAB_LABELS[id]}
                 {id === 'hosting' && draftCount > 0 ? ` (${draftCount})` : ''}
               </span>
