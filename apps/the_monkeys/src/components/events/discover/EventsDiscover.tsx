@@ -147,10 +147,7 @@ const EventGrid = memo(function EventGrid({
   sidebar?: React.ReactNode;
 }) {
   return (
-    <div
-      className='relative mx-auto max-w-5xl'
-      aria-busy={updating || undefined}
-    >
+    <div className='relative max-w-5xl' aria-busy={updating || undefined}>
       {updating && (
         <p className='mb-3 font-inter text-sm text-gray-500'>Updating…</p>
       )}
@@ -768,7 +765,7 @@ function EventsDiscoverDirectory({
   };
 
   return (
-    <div className='space-y-8'>
+    <div className='space-y-10'>
       {/* ---- Hero: search + category chips ---- */}
       <section className='relative isolate overflow-hidden rounded-2xl border border-orange-100 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.16),transparent_55%),linear-gradient(110deg,#fff7f3,#fffaf8_55%,#fff1eb)] px-5 py-7 shadow-xl dark:border-white/10 dark:bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] sm:px-8 sm:py-9'>
         <div
@@ -1145,60 +1142,6 @@ function EventsDiscoverDirectory({
               )}
             </nav>
           )}
-      </section>
-
-      {/* ---- Bottom Feature Strip ---- */}
-      <section className='mt-10 grid grid-cols-1 gap-6 rounded-2xl border border-orange-100 bg-orange-50/50 p-6 dark:border-border-dark/40 dark:bg-black/20 sm:grid-cols-2 lg:grid-cols-4 sm:p-8'>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiCompass' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Discover events
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              tailored to you
-            </p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiGroup' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Meet people
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              who share your interests
-            </p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiBookShelf' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Learn and grow
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>together</p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiCalendar' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Host events
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              and build community
-            </p>
-          </div>
-        </div>
       </section>
 
       {/* ---- Popular communities ---- */}
