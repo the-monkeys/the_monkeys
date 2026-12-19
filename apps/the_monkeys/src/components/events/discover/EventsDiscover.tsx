@@ -487,18 +487,23 @@ function EventsDiscoverDirectory({
   );
   const [radiusLocked, setRadiusLocked] = useState(snapshot);
   const [nationwide, setNationwide] = useState(
-    snapshot && !initial.location && !initial.radius
+    !initial.location && !initial.radius
   );
   const currentRadius =
     radiusSteps[Math.min(radiusIndex, radiusSteps.length - 1)];
 
   // Initialize location label from IP when it loads
   useEffect(() => {
-    if (!ipLocation.isLoading && !manualOverride && ipLocation.city) {
+    if (
+      !ipLocation.isLoading &&
+      !manualOverride &&
+      !nationwide &&
+      ipLocation.city
+    ) {
       setLocationLive(ipLocation.city);
       setLocation(ipLocation.city);
     }
-  }, [ipLocation.isLoading, ipLocation.city, manualOverride]);
+  }, [ipLocation.isLoading, ipLocation.city, manualOverride, nationwide]);
 
   // Handle manual user input
   useEffect(() => {
@@ -528,6 +533,7 @@ function EventsDiscoverDirectory({
   const hasCoords = isUsablePin(ipLocation.latitude, ipLocation.longitude);
   const pinActive = !manualOverride && !nationwide && hasCoords;
   const filterByLocation = manualOverride && !nationwide && !!trimmedLocation;
+  const keywordSearchActive = !!q.trim();
   const baseFilters: ListFilters = useMemo(() => {
     const geo = nearMeQuery({
       lat: ipLocation.latitude,
@@ -560,6 +566,7 @@ function EventsDiscoverDirectory({
     };
   }, [
     q,
+    keywordSearchActive,
     effectiveLocation,
     activeTag,
     typeFilter,
@@ -584,7 +591,11 @@ function EventsDiscoverDirectory({
   if (pagination.scope !== scope) setPagination({ scope, page: 1 });
   const filters = { ...baseFilters, offset: (page - 1) * 12 };
 
-  const geoReady = !ipLocation.isLoading || nationwide || manualOverride;
+  const geoReady =
+    !ipLocation.isLoading ||
+    nationwide ||
+    manualOverride ||
+    keywordSearchActive;
   const popular = useEventList(filters, geoReady);
   const nearbyGroups = useMemo(() => {
     if (manualOverride) return { city: trimmedLocation || undefined };
@@ -633,6 +644,7 @@ function EventsDiscoverDirectory({
     [
       popularEvents,
       q,
+      keywordSearchActive,
       activeTag,
       typeFilter,
       dateFilter,
@@ -708,7 +720,7 @@ function EventsDiscoverDirectory({
     !!activeTag ||
     !!q.trim() ||
     manualOverride ||
-    nationwide ||
+    (nationwide && radiusLocked) ||
     dateFilter !== 'upcoming' ||
     typeFilter !== 'all' ||
     sortBy !== 'soonest' ||
@@ -805,6 +817,7 @@ function EventsDiscoverDirectory({
                   value={locationLive}
                   onChange={(e) => {
                     setLocationLive(e.target.value);
+                    setManualOverride(true);
                     setNationwide(false);
                   }}
                   placeholder='City or location'
@@ -818,7 +831,7 @@ function EventsDiscoverDirectory({
                       setLocationLive('');
                       setLocation('');
                       setManualOverride(true);
-                      setNationwide(false);
+                      setNationwide(true);
                       locationInputRef.current?.focus();
                     }}
                     className='absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-500 hover:bg-orange-100 hover:text-text-light dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white'
@@ -893,7 +906,7 @@ function EventsDiscoverDirectory({
                     setLocation('');
                     setLocationLive('');
                     setManualOverride(false);
-                    setNationwide(false);
+                    setNationwide(true);
                     setRadiusLocked(false);
                     setRadiusIndex(defaultRadiusStepIndex());
                     setDateFilter('upcoming');
