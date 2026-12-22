@@ -6,8 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 
 import { EventGridCard } from '@/components/events/EventGridCard';
-import { CategoryChips } from '@/components/geo/CategoryChips';
-import { RadiusChips, RadiusChoice } from '@/components/geo/RadiusChips';
+import type { RadiusChoice } from '@/components/geo/RadiusChips';
 import { GroupGridCard } from '@/components/groups/GroupGridCard';
 import Icon from '@/components/icon';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -26,11 +25,19 @@ import {
   directoryPage,
   directorySnapshot,
 } from '@/lib/directoryPageData';
-import { uniqueSeriesEvents } from '@/lib/eventTime';
+import { EVENT_CATEGORIES } from '@/lib/eventCategories';
+import {
+  isEventEnded,
+  parseEventTime,
+  uniqueSeriesEvents,
+} from '@/lib/eventTime';
 import {
   defaultRadiusStepIndex,
   geoRadiusSteps,
+  geocodeAddress,
+  isUsablePin,
   nearMeQuery,
+  reverseGeocodeCity,
 } from '@/lib/geoSearch';
 import { absoluteUrl, faqPage } from '@/lib/seo';
 import { EventItem, ListFilters } from '@/services/events/eventTypes';
@@ -72,21 +79,35 @@ function SectionHeader({
   title,
   action,
   subtitle,
+  compact = false,
 }: {
   eyebrow?: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   action?: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className='mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between'>
-      <div className='shrink-0'>
+    <div
+      className={
+        compact
+          ? 'mb-5 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center'
+          : 'mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between'
+      }
+    >
+      <div className={compact ? 'min-w-0' : 'shrink-0'}>
         {eyebrow && (
           <p className='font-inter text-[11px] font-bold uppercase tracking-[0.2em] text-brand-orange'>
             {eyebrow}
           </p>
         )}
-        <h2 className='mt-1 font-newsreader text-2xl font-bold sm:text-3xl text-text-light dark:text-text-dark'>
+        <h2
+          className={
+            compact
+              ? 'mt-1 font-newsreader text-xl font-bold leading-tight text-text-light dark:text-text-dark sm:text-2xl xl:text-[1.35rem] 2xl:text-2xl'
+              : 'mt-1 font-newsreader text-2xl font-bold text-text-light dark:text-text-dark sm:text-3xl'
+          }
+        >
           {title}
         </h2>
         {subtitle && <div className='mt-1'>{subtitle}</div>}
@@ -119,27 +140,296 @@ function GridSkeleton({ count = 4 }: { count?: number }) {
 const EventGrid = memo(function EventGrid({
   events,
   updating,
+  className,
+  sidebar,
 }: {
   events: EventItem[];
   updating?: boolean;
+  className?: string;
+  sidebar?: React.ReactNode;
 }) {
   return (
-    <div className='relative' aria-busy={updating || undefined}>
+    <div className='relative max-w-5xl' aria-busy={updating || undefined}>
       {updating && (
         <p className='mb-3 font-inter text-sm text-gray-500'>Updating…</p>
       )}
       <div
-        className={`grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${
+        className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${className || 'lg:grid-cols-3 xl:grid-cols-4'} ${
           updating ? 'pointer-events-none opacity-60' : ''
         }`}
       >
-        {uniqueSeriesEvents(events).map((event) => (
-          <EventGridCard key={event.id || event.slug} event={event} />
-        ))}
+        {uniqueSeriesEvents(events)
+          .slice(0, 2)
+          .map((event) => (
+            <EventGridCard key={event.id || event.slug} event={event} />
+          ))}
+        {sidebar}
+        {uniqueSeriesEvents(events)
+          .slice(2)
+          .map((event) => (
+            <EventGridCard key={event.id || event.slug} event={event} />
+          ))}
       </div>
     </div>
   );
 });
+
+function distanceBetweenKm(
+  latitudeA: number,
+  longitudeA: number,
+  latitudeB: number,
+  longitudeB: number
+) {
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = radians(latitudeB - latitudeA);
+  const longitudeDelta = radians(longitudeB - longitudeA);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(radians(latitudeA)) *
+      Math.cos(radians(latitudeB)) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function matchesEventLocation(event: EventItem, query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return true;
+  const haystack = [
+    event.location,
+    event.venue?.name,
+    event.venue?.address_line1,
+    event.venue?.address_line2,
+    event.venue?.city,
+    event.venue?.region,
+    event.venue?.country,
+    event.venue?.postal_code,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  if (!haystack) return false;
+  if (haystack.includes(normalized)) return true;
+  const tokens = normalized.split(/[\s,]+/).filter(Boolean);
+  return tokens.length > 1 && tokens.every((token) => haystack.includes(token));
+}
+
+function filterAndSortEvents({
+  events,
+  query,
+  tag,
+  type,
+  date,
+  sort,
+  location,
+  filterByLocation,
+  latitude,
+  longitude,
+  radius,
+  useRadius,
+}: {
+  events: EventItem[];
+  query: string;
+  tag: string;
+  type: 'all' | 'in-person' | 'virtual' | 'hybrid';
+  date: 'upcoming' | 'this-week' | 'this-month';
+  sort: 'soonest' | 'popular' | 'newest' | 'nearest';
+  location: string;
+  filterByLocation: boolean;
+  latitude: number;
+  longitude: number;
+  radius: number;
+  useRadius: boolean;
+}) {
+  const now = new Date();
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const nextWeekStart = new Date(weekStart);
+  nextWeekStart.setDate(weekStart.getDate() + 7);
+  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedTag = tag.trim().toLowerCase();
+  const normalizedLocation = location.trim().toLowerCase();
+
+  const filtered = uniqueSeriesEvents(events).filter((event) => {
+    if (isEventEnded(event)) return false;
+    const startsAt = parseEventTime(event.start_time);
+    const endsAt = parseEventTime(event.end_time);
+    const activeUntil = endsAt ?? startsAt;
+    if (startsAt && activeUntil && activeUntil < now) return false;
+    if (
+      date === 'this-week' &&
+      (!startsAt || startsAt < weekStart || startsAt >= nextWeekStart)
+    )
+      return false;
+    if (
+      date === 'this-month' &&
+      (!startsAt ||
+        startsAt.getFullYear() !== now.getFullYear() ||
+        startsAt.getMonth() !== now.getMonth())
+    )
+      return false;
+
+    // A distance search is for physical venues. Do not let global online
+    // events fill the results when there are no events near the searched pin;
+    // users can still choose the explicit Online type filter to find them.
+    if (
+      (useRadius || (filterByLocation && !!normalizedLocation)) &&
+      type === 'all' &&
+      event.event_type === 'virtual'
+    ) {
+      return false;
+    }
+
+    if (type !== 'all') {
+      const expectedType = type === 'in-person' ? 'in_person' : type;
+      if (event.event_type !== expectedType) return false;
+    }
+
+    if (
+      normalizedTag &&
+      !event.tags?.some((eventTag) => eventTag.toLowerCase() === normalizedTag)
+    )
+      return false;
+
+    if (normalizedQuery) {
+      const searchable = [
+        event.title,
+        event.description,
+        event.location,
+        event.venue?.name,
+        event.venue?.address_line1,
+        event.venue?.address_line2,
+        event.venue?.city,
+        event.venue?.region,
+        event.venue?.country,
+        ...(event.tags || []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!searchable.includes(normalizedQuery)) return false;
+    }
+
+    if (filterByLocation && normalizedLocation && type !== 'virtual') {
+      if (!matchesEventLocation(event, normalizedLocation)) return false;
+    }
+
+    const isPhysicalEvent =
+      event.event_type === 'in_person' || event.event_type === 'hybrid';
+    if (useRadius && isPhysicalEvent) {
+      const eventLatitude = event.venue?.latitude;
+      const eventLongitude = event.venue?.longitude;
+      if (isUsablePin(eventLatitude, eventLongitude)) {
+        if (
+          distanceBetweenKm(
+            latitude,
+            longitude,
+            eventLatitude!,
+            eventLongitude!
+          ) > radius
+        )
+          return false;
+      } else if (
+        !normalizedLocation ||
+        !matchesEventLocation(event, normalizedLocation)
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  const eventTime = (event: EventItem, key: 'start_time' | 'created_at') =>
+    parseEventTime(event[key])?.getTime() ?? Number.POSITIVE_INFINITY;
+  const eventDistance = (event: EventItem) => {
+    const eventLatitude = event.venue?.latitude;
+    const eventLongitude = event.venue?.longitude;
+    if (!isUsablePin(eventLatitude, eventLongitude))
+      return Number.POSITIVE_INFINITY;
+    return distanceBetweenKm(
+      latitude,
+      longitude,
+      eventLatitude!,
+      eventLongitude!
+    );
+  };
+
+  return filtered.sort((a, b) => {
+    if (sort === 'popular')
+      return (b.attendee_count || 0) - (a.attendee_count || 0);
+    if (sort === 'newest')
+      return eventTime(b, 'created_at') - eventTime(a, 'created_at');
+    if (sort === 'nearest') return eventDistance(a) - eventDistance(b);
+    return eventTime(a, 'start_time') - eventTime(b, 'start_time');
+  });
+}
+
+function InterestsPanel({
+  activeTag,
+  applyTag,
+  moreOpen,
+  setMoreOpen,
+  customTagLive,
+  setCustomTagLive,
+}: {
+  activeTag: string;
+  applyTag: (tag: string) => void;
+  moreOpen: boolean;
+  setMoreOpen: (open: boolean) => void;
+  customTagLive: string;
+  setCustomTagLive: (value: string) => void;
+}) {
+  return (
+    <aside className='hidden h-fit rounded-2xl border border-orange-100 bg-orange-50/50 p-5 shadow-lg dark:border-white/10 dark:bg-[#17171d] sm:block'>
+      <p className='font-inter text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400'>
+        Interests
+      </p>
+      <h2 className='mt-2 font-inter text-lg font-semibold text-text-light dark:text-white'>
+        Filter by interests
+      </h2>
+      <div className='mt-4 [&_button]:min-h-9 [&_button]:rounded-full [&_button]:border-brand-orange/40 [&_button]:px-3 [&_button]:py-1.5 [&_button]:text-sm [&_button]:text-brand-orange [&_button:hover]:bg-brand-orange/10 [&_button[aria-pressed=true]]:bg-brand-orange [&_button[aria-pressed=true]]:text-white'>
+        <div className='-mx-1 flex flex-wrap gap-2'>
+          {(moreOpen ? EVENT_CATEGORIES : EVENT_CATEGORIES.slice(0, 8)).map(
+            (category) => (
+              <button
+                key={category.tag}
+                type='button'
+                aria-pressed={activeTag === category.tag}
+                onClick={() => applyTag(category.tag)}
+                className={`whitespace-nowrap border px-3 py-1.5 font-inter transition-colors ${activeTag === category.tag ? 'border-brand-orange bg-brand-orange text-white' : 'border-brand-orange/40 text-brand-orange hover:bg-brand-orange/10'}`}
+              >
+                {category.label}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+      <div className='mt-3 flex flex-wrap items-center gap-2'>
+        <button
+          type='button'
+          aria-pressed={moreOpen}
+          onClick={() => setMoreOpen(!moreOpen)}
+          className='min-h-10 w-full rounded-lg border border-orange-200 px-3 py-2 font-inter text-sm text-text-light hover:bg-orange-100/50 dark:border-white/15 dark:text-white dark:hover:bg-white/5'
+        >
+          <span className='mr-2'>＋</span>
+          {moreOpen ? 'Close interests' : 'More interests'}
+          <span aria-hidden='true'> ↗</span>
+        </button>
+        {moreOpen && (
+          <input
+            aria-label='Custom interest'
+            value={customTagLive}
+            onChange={(event) => setCustomTagLive(event.target.value)}
+            placeholder='Type an interest'
+            className='min-h-10 w-full rounded-lg border border-orange-200 bg-white/80 px-3 font-inter text-sm text-text-light placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/50 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-500'
+          />
+        )}
+      </div>
+    </aside>
+  );
+}
 
 // -----------------------------------------------------------------------------
 // Main landing
@@ -164,6 +454,13 @@ function EventsDiscoverDirectory({
   const snapshot = directorySnapshot(params);
   const [restoreLocation, setRestoreLocation] = useState(snapshot);
   const detectedLocation = useIPLocation();
+  const [browserPin, setBrowserPin] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [browserLocationRequested, setBrowserLocationRequested] =
+    useState(false);
+  const [browserCity, setBrowserCity] = useState('');
   const ipLocation = restoreLocation
     ? {
         ...detectedLocation,
@@ -173,12 +470,24 @@ function EventsDiscoverDirectory({
         latitude: initial.user_lat || 0,
         longitude: initial.user_lng || 0,
       }
-    : detectedLocation;
+    : browserPin
+      ? {
+          ...detectedLocation,
+          isLoading: false,
+          city: '',
+          latitude: browserPin.latitude,
+          longitude: browserPin.longitude,
+        }
+      : detectedLocation;
   const [qLive, setQLive] = useState(initial.q || '');
   const [q, setQ] = useState(initial.q || '');
 
   const [locationLive, setLocationLive] = useState(initial.location || '');
   const [location, setLocation] = useState(initial.location || '');
+  const [locationPin, setLocationPin] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   // Track whether the user has manually typed a location (disables auto-radius)
   const [manualOverride, setManualOverride] = useState(
@@ -207,20 +516,37 @@ function EventsDiscoverDirectory({
       ? radiusSteps.indexOf(initial.radius)
       : defaultRadiusStepIndex()
   );
-  const [radiusLocked, setRadiusLocked] = useState(snapshot);
+  // A location search by itself is an exact text search. Only a selected
+  // distance (or an explicit everywhere choice) enables geographic radius
+  // filtering.
+  const [radiusLocked, setRadiusLocked] = useState(
+    snapshot && (!!initial.radius || params.get('scope') === 'everywhere')
+  );
   const [nationwide, setNationwide] = useState(
-    snapshot && !initial.location && !initial.radius
+    !initial.location && !initial.radius
   );
   const currentRadius =
     radiusSteps[Math.min(radiusIndex, radiusSteps.length - 1)];
 
   // Initialize location label from IP when it loads
   useEffect(() => {
-    if (!ipLocation.isLoading && !manualOverride && ipLocation.city) {
+    if (
+      !ipLocation.isLoading &&
+      !manualOverride &&
+      !nationwide &&
+      !browserLocationRequested &&
+      ipLocation.city
+    ) {
       setLocationLive(ipLocation.city);
       setLocation(ipLocation.city);
     }
-  }, [ipLocation.isLoading, ipLocation.city, manualOverride]);
+  }, [
+    ipLocation.isLoading,
+    ipLocation.city,
+    manualOverride,
+    nationwide,
+    browserLocationRequested,
+  ]);
 
   // Handle manual user input
   useEffect(() => {
@@ -234,6 +560,34 @@ function EventsDiscoverDirectory({
     return () => clearTimeout(t);
   }, [qLive, locationLive, location]);
 
+  const trimmedLocation = location.trim();
+
+  // A manually entered city must become the centre of the distance search.
+  // Without this, entering a city disables the radius and only does a text
+  // match against the event's address.
+  useEffect(() => {
+    if (!manualOverride || !trimmedLocation) {
+      setLocationPin(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      geocodeAddress(trimmedLocation, ipLocation.city)
+        .then((pin) => {
+          if (!cancelled) setLocationPin(pin);
+        })
+        .catch(() => {
+          if (!cancelled) setLocationPin(null);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [manualOverride, trimmedLocation, ipLocation.city]);
+
   useEffect(() => {
     if (!moreOpen) return;
     const t = setTimeout(() => {
@@ -243,22 +597,46 @@ function EventsDiscoverDirectory({
     return () => clearTimeout(t);
   }, [moreOpen, customTagLive]);
 
-  const hasCoords = ipLocation.latitude !== 0 && ipLocation.longitude !== 0;
-  const pinActive = !manualOverride && !nationwide && hasCoords;
+  const effectiveLocation = manualOverride
+    ? trimmedLocation
+    : browserLocationRequested
+      ? browserCity
+      : trimmedLocation || ipLocation.city.trim();
+  const searchLatitude = locationPin?.latitude ?? ipLocation.latitude;
+  const searchLongitude = locationPin?.longitude ?? ipLocation.longitude;
+  const hasCoords = isUsablePin(searchLatitude, searchLongitude);
+  const pinActive =
+    radiusLocked &&
+    !nationwide &&
+    hasCoords &&
+    (!manualOverride || !!locationPin);
+  // Once the city has coordinates, the radius is authoritative. Text matching
+  // remains the fallback while the geocoder is still resolving (or fails).
+  const filterByLocation =
+    manualOverride && !nationwide && !!trimmedLocation && !pinActive;
+  const keywordSearchActive = !!q.trim();
   const baseFilters: ListFilters = useMemo(() => {
     const geo = nearMeQuery({
-      lat: ipLocation.latitude,
-      lng: ipLocation.longitude,
+      // Do not use the user's IP coordinates while a manually entered place
+      // is still being geocoded; that would apply Mumbai's label to a radius
+      // centred somewhere else.
+      lat: manualOverride && !locationPin ? undefined : searchLatitude,
+      lng: manualOverride && !locationPin ? undefined : searchLongitude,
       radiusKm: currentRadius,
-      nationwide: nationwide || manualOverride,
+      nationwide,
     });
-    const cityLabel = location.trim() || ipLocation.city.trim();
     return {
       limit: 12,
       offset: 0,
       q: q.trim() || undefined,
-      // Send the city with near-me so unpinned local events still match.
-      location: !nationwide && cityLabel ? cityLabel : undefined,
+      // When a location has been geocoded, the radius is the location filter.
+      // Sending `location=Delhi` as well would make the API require a textual
+      // Delhi match and incorrectly exclude nearby places such as Noida.
+      // Keep the text location only as a fallback while geocoding is pending.
+      location:
+        !nationwide && effectiveLocation && !pinActive
+          ? effectiveLocation
+          : undefined,
       tags: activeTag || undefined,
       type:
         typeFilter === 'all'
@@ -277,7 +655,7 @@ function EventsDiscoverDirectory({
     };
   }, [
     q,
-    location,
+    effectiveLocation,
     activeTag,
     typeFilter,
     dateFilter,
@@ -286,9 +664,9 @@ function EventsDiscoverDirectory({
     nationwide,
     pinActive,
     currentRadius,
-    ipLocation.city,
-    ipLocation.latitude,
-    ipLocation.longitude,
+    locationPin,
+    searchLatitude,
+    searchLongitude,
   ]);
 
   const scope = directoryHref('events', baseFilters, 1);
@@ -302,35 +680,73 @@ function EventsDiscoverDirectory({
   if (pagination.scope !== scope) setPagination({ scope, page: 1 });
   const filters = { ...baseFilters, offset: (page - 1) * 12 };
 
-  const geoReady = !ipLocation.isLoading || nationwide || manualOverride;
+  const geoReady =
+    !ipLocation.isLoading ||
+    nationwide ||
+    manualOverride ||
+    keywordSearchActive;
   const popular = useEventList(filters, geoReady);
   const nearbyGroups = useMemo(() => {
-    if (manualOverride) return { city: location.trim() || undefined };
+    if (manualOverride) return { city: trimmedLocation || undefined };
     if (nationwide) return {};
     const geo = nearMeQuery({
       lat: ipLocation.latitude,
       lng: ipLocation.longitude,
       radiusKm: currentRadius,
     });
-    const city = location.trim() || ipLocation.city.trim() || undefined;
+    const city = effectiveLocation || undefined;
     if (geo.radius) return { ...geo, city };
     if (ipLocation.countryName) return { country: ipLocation.countryName };
     return { city };
   }, [
     manualOverride,
     nationwide,
-    location,
+    trimmedLocation,
+    effectiveLocation,
     currentRadius,
-    ipLocation.city,
     ipLocation.latitude,
     ipLocation.longitude,
     ipLocation.countryName,
   ]);
   const communities = useGroupList({ limit: 8, ...nearbyGroups }, geoReady);
 
-  const popularEvents = popular.data?.events || [];
+  const popularEvents = useMemo(
+    () => popular.data?.events || [],
+    [popular.data?.events]
+  );
+  const filteredEvents = useMemo(
+    () =>
+      filterAndSortEvents({
+        events: popularEvents,
+        query: q,
+        tag: activeTag,
+        type: typeFilter,
+        date: dateFilter,
+        sort: sortBy,
+        location: effectiveLocation,
+        filterByLocation,
+        latitude: searchLatitude,
+        longitude: searchLongitude,
+        radius: currentRadius,
+        useRadius: pinActive,
+      }),
+    [
+      popularEvents,
+      q,
+      activeTag,
+      typeFilter,
+      dateFilter,
+      sortBy,
+      effectiveLocation,
+      filterByLocation,
+      searchLatitude,
+      searchLongitude,
+      currentRadius,
+      pinActive,
+    ]
+  );
   const groups = communities.data?.groups || [];
-  const nearbyInPerson = popularEvents.filter(
+  const nearbyInPerson = filteredEvents.filter(
     (e) => e.event_type === 'in_person'
   );
   const lookingForInPerson = typeFilter === 'all' || typeFilter === 'in-person';
@@ -389,50 +805,119 @@ function EventsDiscoverDirectory({
   };
 
   const hasActiveFilters =
-    !!activeTag || !!q.trim() || manualOverride || nationwide;
-  const displayLocation = nationwide ? 'everywhere' : location.trim() || 'you';
+    !!activeTag ||
+    !!q.trim() ||
+    manualOverride ||
+    (nationwide && radiusLocked) ||
+    dateFilter !== 'upcoming' ||
+    typeFilter !== 'all' ||
+    sortBy !== 'soonest' ||
+    (radiusLocked && currentRadius !== radiusSteps[defaultRadiusStepIndex()]);
+  const displayLocation =
+    nationwide || (manualOverride && !trimmedLocation)
+      ? 'everywhere'
+      : effectiveLocation || 'you';
 
   const applyRadius = (v: RadiusChoice) => {
     setRestoreLocation(false);
     setRadiusLocked(true);
-    setManualOverride(false);
     if (v === 'everywhere') {
+      setBrowserPin(null);
+      setBrowserLocationRequested(false);
+      setBrowserCity('');
       setNationwide(true);
+      setLocation('');
+      setLocationLive('');
+      setLocationPin(null);
       return;
     }
+
+    // Keep a manually selected city as the centre when the user changes the
+    // radius (for example, Mumbai + Within 50 km).
+    // Use the live input too: the debounced `location` state may not have
+    // caught up when the user selects a radius immediately after typing.
+    const selectedLocation = locationLive.trim() || trimmedLocation;
+    if (manualOverride && selectedLocation) {
+      if (selectedLocation !== trimmedLocation) {
+        setLocation(selectedLocation);
+      }
+      setNationwide(false);
+      const i = radiusSteps.indexOf(v);
+      if (i >= 0) setRadiusIndex(i);
+      return;
+    }
+
+    setManualOverride(false);
+    setBrowserLocationRequested(true);
+    setBrowserPin(null);
+    setBrowserCity('');
     setNationwide(false);
     const i = radiusSteps.indexOf(v);
     if (i >= 0) setRadiusIndex(i);
-    if (ipLocation.city) {
-      setLocation(ipLocation.city);
-      setLocationLive(ipLocation.city);
+    setLocation('');
+    setLocationLive('');
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const latitude = position.coords.latitude;
+          const longitude = position.coords.longitude;
+          setBrowserPin({ latitude, longitude });
+          reverseGeocodeCity(latitude, longitude)
+            .then(setBrowserCity)
+            .catch(() => setBrowserCity(''));
+        },
+        () => {
+          // Keep the IP-based coordinates as a fallback when permission is
+          // denied or the browser cannot resolve the current position.
+        },
+        { enableHighAccuracy: true, maximumAge: 300_000, timeout: 10_000 }
+      );
     }
   };
 
+  const handleFindEvents = () => {
+    setQ(qLive);
+    if (locationLive !== location) {
+      setLocation(locationLive);
+      setManualOverride(true);
+    } else if (
+      locationLive.trim() &&
+      !manualOverride &&
+      locationLive.trim() !== ipLocation.city.trim()
+    ) {
+      setManualOverride(true);
+    }
+    gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className='space-y-14 sm:space-y-20'>
+    <div className='space-y-10'>
       {/* ---- Hero: search + category chips ---- */}
-      <section className='relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-orange to-[#E03A1F] px-5 py-10 sm:px-10 sm:py-14 shadow-md'>
-        <div className='relative max-w-4xl'>
-          {/* Eyebrow */}
-          <p className='font-inter text-[11px] font-bold uppercase tracking-[0.22em] text-white/80'>
-            Community
-          </p>
-
-          {/* Headline */}
-          <h1 className='mt-3 font-newsreader text-3xl font-bold leading-[1.08] sm:text-5xl lg:text-[3.5rem] text-white'>
-            Find your people. Join the next meetup.
-          </h1>
-
-          {/* Supporting copy */}
-          <p className='mt-3 max-w-xl font-inter text-sm text-white/90 sm:text-base'>
-            Talks, workshops, and live sessions happening near you and online.
-          </p>
-
-          {/* Search controls */}
-          <div className='mt-7 flex flex-col gap-3 sm:flex-row sm:items-end'>
-            {/* Event/topic search — largest */}
-            <label className='relative flex-1 min-w-0'>
+      <section className='relative isolate overflow-hidden rounded-2xl border border-orange-100 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.16),transparent_55%),linear-gradient(110deg,#fff7f3,#fffaf8_55%,#fff1eb)] px-5 py-7 shadow-xl dark:border-white/10 dark:bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] sm:px-8 sm:py-9'>
+        <div
+          aria-hidden='true'
+          className='pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border border-brand-orange/20'
+        />
+        <div className='relative grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center'>
+          <div>
+            <h1 className='font-inter text-3xl font-bold leading-tight tracking-tight text-text-light dark:text-white sm:text-4xl'>
+              Find your people.
+            </h1>
+            <p className='mt-1 font-inter text-xl font-medium text-text-light dark:text-white sm:text-2xl'>
+              Make time for something memorable.
+            </p>
+            <p className='mt-3 max-w-xl font-inter text-sm text-text-light/60 dark:text-white/60 sm:text-base'>
+              Talks, workshops, and meetups happening near you and online.
+            </p>
+          </div>
+          <form
+            className='space-y-3'
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleFindEvents();
+            }}
+          >
+            <label className='relative block min-w-0'>
               <span className='sr-only'>Search events or topics</span>
               <span className='pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400'>
                 <Icon name='RiSearch' size={18} />
@@ -440,92 +925,104 @@ function EventsDiscoverDirectory({
               <Input
                 value={qLive}
                 onChange={(e) => setQLive(e.target.value)}
-                placeholder='Search events or topics'
-                className='h-12 w-full rounded-xl border-border-light bg-white pl-11 text-text-light placeholder:text-gray-400 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-border-dark/40 dark:bg-background-dark dark:text-text-dark'
+                placeholder='Search events, topics, or keywords...'
+                className='h-12 w-full rounded-xl border-orange-200 bg-white/80 pl-11 text-text-light placeholder:text-gray-500 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-400'
               />
             </label>
-
-            {/* Location selector — secondary */}
-            <label className='relative w-full shrink-0 sm:w-52'>
-              <span className='sr-only'>Location</span>
-              <span className='pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400'>
-                <Icon name='RiMapPinUser' size={18} />
-              </span>
-              <Input
-                ref={locationInputRef}
-                value={locationLive}
-                onChange={(e) => {
-                  setLocationLive(e.target.value);
-                  setNationwide(false);
-                }}
-                placeholder={locationLive ? locationLive : 'City or online'}
-                className='h-12 w-full rounded-xl border-border-light bg-white pl-11 text-text-light placeholder:text-gray-400 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-border-dark/40 dark:bg-background-dark dark:text-text-dark'
-              />
-            </label>
-          </div>
-          <div className='mt-3'>
-            <RadiusChips
-              variant='hero'
-              value={nationwide ? 'everywhere' : currentRadius}
-              onChange={applyRadius}
-            />
-          </div>
-
-          {/* Category chips - transparent with white text/border */}
-          <div className='mt-6'>
-            <CategoryChips
-              variant='hero'
-              selected={activeTag ? [activeTag] : []}
-              onToggle={applyTag}
-            />
-            <div className='mt-2 flex flex-wrap items-center gap-2'>
-              <button
-                type='button'
-                aria-pressed={moreOpen}
-                onClick={() => setMoreOpen((v) => !v)}
-                className='min-h-11 whitespace-nowrap rounded-full border border-white/30 px-4 py-2 font-inter text-sm text-white/80 transition-colors duration-150 hover:border-white/60 hover:text-white'
-              >
-                More
-              </button>
-              {moreOpen && (
-                <input
-                  aria-label='Custom tag'
-                  value={customTagLive}
-                  onChange={(e) => setCustomTagLive(e.target.value)}
-                  placeholder='Any tag'
-                  className='min-h-11 min-w-[10rem] rounded-full border border-white/30 bg-transparent px-4 font-inter text-sm text-white placeholder:text-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40'
+            <div className='flex flex-col gap-3 sm:flex-row sm:items-end'>
+              <label className='relative min-w-0 flex-1'>
+                <span className='sr-only'>City or location</span>
+                <span className='pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400'>
+                  <Icon name='RiMapPinUser' size={18} />
+                </span>
+                <Input
+                  ref={locationInputRef}
+                  value={locationLive}
+                  onChange={(e) => {
+                    setLocationLive(e.target.value);
+                    setLocationPin(null);
+                    setBrowserPin(null);
+                    setBrowserLocationRequested(false);
+                    setBrowserCity('');
+                    setManualOverride(true);
+                    setNationwide(false);
+                  }}
+                  placeholder='City or location'
+                  className='h-12 w-full rounded-xl border-orange-200 bg-white/80 pl-11 pr-10 text-text-light placeholder:text-gray-500 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-400'
                 />
-              )}
+                {locationLive && (
+                  <button
+                    type='button'
+                    aria-label='Clear location'
+                    onClick={() => {
+                      setLocationLive('');
+                      setLocation('');
+                      setBrowserPin(null);
+                      setBrowserLocationRequested(false);
+                      setBrowserCity('');
+                      setManualOverride(true);
+                      setNationwide(true);
+                      locationInputRef.current?.focus();
+                    }}
+                    className='absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-500 hover:bg-orange-100 hover:text-text-light dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white'
+                  >
+                    <Icon name='RiClose' size={16} />
+                  </button>
+                )}
+              </label>
+              <Button type='submit' variant='brand' className='h-11 px-6'>
+                Find events
+              </Button>
             </div>
-          </div>
+          </form>
         </div>
       </section>
 
       {/* ---- Popular events ---- */}
       <section ref={gridRef} className='scroll-mt-24'>
         <SectionHeader
-          eyebrow="What's around"
+          compact
           title={
-            <span className='flex items-center gap-2'>
-              <span>Popular events near</span>
-              <span className='text-brand-orange'>{displayLocation}</span>
-              {!hasActiveFilters && (
-                <button
-                  type='button'
-                  onClick={() => {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    setTimeout(() => locationInputRef.current?.focus(), 500);
-                  }}
-                  className='ml-2 inline-flex items-center gap-1 font-inter text-[15px] font-medium text-gray-400 hover:text-brand-orange'
-                >
-                  Change
-                  <Icon name='RiArrowDownS' size={16} />
-                </button>
-              )}
-            </span>
+            typeFilter === 'virtual' ? (
+              <span>Upcoming online events</span>
+            ) : (
+              <span className='flex flex-wrap items-center gap-x-2'>
+                <span>Upcoming events near</span>
+                <span className='text-brand-orange'>{displayLocation}</span>
+                {!hasActiveFilters && (
+                  <button
+                    type='button'
+                    onClick={() => {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      setTimeout(() => locationInputRef.current?.focus(), 500);
+                    }}
+                    className='inline-flex items-center gap-1 font-inter text-xs font-medium text-gray-400 hover:text-brand-orange sm:text-sm'
+                  >
+                    Change
+                    <Icon name='RiArrowDownS' size={16} />
+                  </button>
+                )}
+              </span>
+            )
+          }
+          subtitle={
+            popular.data?.total !== undefined &&
+            !(popular.isPlaceholderData && popular.isFetching) ? (
+              <p className='font-inter text-sm text-gray-400'>
+                {filteredEvents.length < popularEvents.length
+                  ? filteredEvents.length
+                  : popular.data.total}{' '}
+                {(filteredEvents.length < popularEvents.length
+                  ? filteredEvents.length
+                  : popular.data.total) === 1
+                  ? 'event'
+                  : 'events'}{' '}
+                found
+              </p>
+            ) : undefined
           }
           action={
-            <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-nowrap xl:justify-end'>
               {hasActiveFilters && (
                 <button
                   type='button'
@@ -538,33 +1035,79 @@ function EventsDiscoverDirectory({
                     setQLive('');
                     setLocation('');
                     setLocationLive('');
+                    setLocationPin(null);
                     setManualOverride(false);
-                    setNationwide(false);
+                    setBrowserPin(null);
+                    setBrowserLocationRequested(false);
+                    setBrowserCity('');
+                    setNationwide(true);
                     setRadiusLocked(false);
                     setRadiusIndex(defaultRadiusStepIndex());
+                    setDateFilter('upcoming');
+                    setTypeFilter('all');
+                    setSortBy('soonest');
                   }}
-                  className='inline-flex items-center gap-1 font-inter text-sm font-medium text-brand-orange'
+                  className='inline-flex items-center gap-1 whitespace-nowrap font-inter text-xs font-medium text-brand-orange sm:text-sm'
                 >
                   Clear
                   <Icon name='RiClose' size={16} />
                 </button>
               )}
               <Select
+                value={
+                  filterByLocation
+                    ? 'exact'
+                    : nationwide
+                      ? 'everywhere'
+                      : String(currentRadius)
+                }
+                onValueChange={(value) => {
+                  if (value === 'exact') return;
+                  applyRadius(
+                    value === 'everywhere' ? 'everywhere' : Number(value)
+                  );
+                }}
+              >
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
+                  <div className='flex items-center gap-2'>
+                    <Icon
+                      name='RiNavigation'
+                      size={16}
+                      className='text-gray-400'
+                    />
+                    <span>Distance</span>
+                    <SelectValue />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='exact' className='hidden'>
+                    City / area
+                  </SelectItem>
+                  {radiusSteps.map((km) => (
+                    <SelectItem key={km} value={String(km)}>
+                      Within {km} km
+                    </SelectItem>
+                  ))}
+                  <SelectItem value='everywhere'>Everywhere</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select
                 value={dateFilter}
                 onValueChange={(v) => setDateFilter(v as typeof dateFilter)}
               >
-                <SelectTrigger className='h-9 w-auto rounded-full bg-white border border-border-light px-3.5 font-inter text-sm text-text-light hover:bg-gray-50 dark:border-border-dark/40 dark:bg-background-dark dark:text-text-dark dark:hover:bg-white/5'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <div className='flex items-center gap-2'>
                     <Icon
                       name='RiCalendar'
                       size={16}
                       className='text-gray-500'
                     />
-                    <SelectValue placeholder='Upcoming' />
+                    <span>Date:</span>
+                    <SelectValue placeholder='Any day' />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value='upcoming'>Upcoming</SelectItem>
+                  <SelectItem value='upcoming'>Any day</SelectItem>
                   <SelectItem value='this-week'>This week</SelectItem>
                   <SelectItem value='this-month'>This month</SelectItem>
                 </SelectContent>
@@ -574,14 +1117,14 @@ function EventsDiscoverDirectory({
                 value={typeFilter}
                 onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}
               >
-                <SelectTrigger className='h-9 w-auto rounded-full bg-white border border-border-light px-3.5 font-inter text-sm text-text-light hover:bg-gray-50 dark:border-border-dark/40 dark:bg-background-dark dark:text-text-dark dark:hover:bg-white/5'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <div className='flex items-center gap-2'>
                     <Icon name='RiUser' size={16} className='text-gray-500' />
-                    <SelectValue placeholder='All' />
+                    <SelectValue placeholder='All types' />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value='all'>All</SelectItem>
+                  <SelectItem value='all'>All types</SelectItem>
                   <SelectItem value='in-person'>In person</SelectItem>
                   <SelectItem value='virtual'>Online</SelectItem>
                   <SelectItem value='hybrid'>Hybrid</SelectItem>
@@ -592,7 +1135,7 @@ function EventsDiscoverDirectory({
                 value={sortBy}
                 onValueChange={(v) => setSortBy(v as typeof sortBy)}
               >
-                <SelectTrigger className='h-9 w-auto rounded-full bg-white border border-border-light px-3.5 font-inter text-sm text-text-light hover:bg-gray-50 dark:border-border-dark/40 dark:bg-background-dark dark:text-text-dark dark:hover:bg-white/5'>
+                <SelectTrigger className='h-9 w-auto whitespace-nowrap rounded-lg border-orange-200 bg-white/80 px-2.5 font-inter text-xs text-text-light hover:bg-orange-100/60 dark:border-white/15 dark:bg-[#19191f] dark:text-white dark:hover:bg-white/10 sm:h-10 sm:px-3 sm:text-sm xl:px-2.5 xl:text-[13px] 2xl:px-3 2xl:text-sm'>
                   <span className='mr-1 text-gray-500'>Sort:</span>
                   <SelectValue placeholder='Soonest' />
                 </SelectTrigger>
@@ -608,23 +1151,27 @@ function EventsDiscoverDirectory({
             </div>
           }
         />
-        {(!geoReady && !popular.data) || popular.isLoading ? (
+        {(!geoReady && !popular.data) ||
+        popular.isLoading ||
+        (popular.isPlaceholderData && popular.isFetching) ? (
           <GridSkeleton count={8} />
         ) : popular.isError ? (
           <p className='py-10 text-center font-inter text-sm text-gray-500'>
             Could not load events. Please try again.
           </p>
-        ) : popularEvents.length === 0 ? (
+        ) : filteredEvents.length === 0 ? (
           <div className='rounded-2xl border border-dashed border-border-light bg-black/[0.015] px-6 py-16 text-center dark:border-border-dark/40 dark:bg-white/[0.02]'>
             <div className='mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-orange/10 text-brand-orange'>
               <Icon name='RiCalendar' size={26} />
             </div>
             <h3 className='font-newsreader text-2xl font-bold'>
-              {nationwide
-                ? 'No matching events yet'
-                : location.trim()
-                  ? `No events around ${location.trim()} yet`
-                  : 'No events yet'}
+              {typeFilter === 'virtual'
+                ? 'No matching online events yet'
+                : nationwide || (manualOverride && !trimmedLocation)
+                  ? 'No matching events yet'
+                  : effectiveLocation
+                    ? `No events around ${effectiveLocation} yet`
+                    : 'No events yet'}
             </h3>
             <p className='mx-auto mt-2 max-w-sm font-inter text-sm text-gray-500'>
               This corner of the community is just getting started. Host the
@@ -636,7 +1183,7 @@ function EventsDiscoverDirectory({
                   Host an event
                 </Link>
               </Button>
-              {location.trim() && (
+              {effectiveLocation && typeFilter !== 'virtual' && (
                 <Button
                   variant='outline'
                   className='h-11'
@@ -644,6 +1191,8 @@ function EventsDiscoverDirectory({
                     setNationwide(true);
                     setRadiusLocked(true);
                     setManualOverride(false);
+                    setLocation('');
+                    setLocationLive('');
                   }}
                 >
                   Show everywhere
@@ -653,8 +1202,19 @@ function EventsDiscoverDirectory({
           </div>
         ) : (
           <EventGrid
-            events={popularEvents}
+            events={filteredEvents}
             updating={popular.isFetching && !popular.isLoading}
+            className='lg:grid-cols-3 xl:grid-cols-3'
+            sidebar={
+              <InterestsPanel
+                activeTag={activeTag}
+                applyTag={applyTag}
+                moreOpen={moreOpen}
+                setMoreOpen={setMoreOpen}
+                customTagLive={customTagLive}
+                setCustomTagLive={setCustomTagLive}
+              />
+            }
           />
         )}
         {qLive.trim() === q.trim() &&
@@ -721,68 +1281,14 @@ function EventsDiscoverDirectory({
           )}
       </section>
 
-      {/* ---- Bottom Feature Strip ---- */}
-      <section className='grid grid-cols-1 gap-6 rounded-2xl border border-border-light bg-gray-50/50 p-6 dark:border-border-dark/40 dark:bg-black/20 sm:grid-cols-2 lg:grid-cols-4 sm:p-8'>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiCompass' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Discover events
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              tailored to you
-            </p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiGroup' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Meet people
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              who share your interests
-            </p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiBookShelf' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Learn and grow
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>together</p>
-          </div>
-        </div>
-        <div className='flex items-center gap-4'>
-          <div className='flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange'>
-            <Icon name='RiCalendar' size={24} />
-          </div>
-          <div>
-            <h3 className='font-inter text-sm font-bold text-text-light dark:text-text-dark'>
-              Host events
-            </h3>
-            <p className='font-inter text-[13px] text-gray-500'>
-              and build community
-            </p>
-          </div>
-        </div>
-      </section>
-
       {/* ---- Popular communities ---- */}
       <section>
         <SectionHeader
           eyebrow='Communities'
           title={
-            location.trim() && !nationwide
-              ? `Popular communities in ${location.trim()}`
-              : nationwide
+            effectiveLocation && !nationwide
+              ? `Popular communities in ${effectiveLocation}`
+              : nationwide || (manualOverride && !trimmedLocation)
                 ? 'Popular communities everywhere'
                 : 'Popular communities'
           }
