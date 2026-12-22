@@ -34,8 +34,10 @@ import {
 import {
   defaultRadiusStepIndex,
   geoRadiusSteps,
+  geocodeAddress,
   isUsablePin,
   nearMeQuery,
+  reverseGeocodeCity,
 } from '@/lib/geoSearch';
 import { absoluteUrl, faqPage } from '@/lib/seo';
 import { EventItem, ListFilters } from '@/services/events/eventTypes';
@@ -268,6 +270,17 @@ function filterAndSortEvents({
     )
       return false;
 
+    // A distance search is for physical venues. Do not let global online
+    // events fill the results when there are no events near the searched pin;
+    // users can still choose the explicit Online type filter to find them.
+    if (
+      (useRadius || (filterByLocation && !!normalizedLocation)) &&
+      type === 'all' &&
+      event.event_type === 'virtual'
+    ) {
+      return false;
+    }
+
     if (type !== 'all') {
       const expectedType = type === 'in-person' ? 'in_person' : type;
       if (event.event_type !== expectedType) return false;
@@ -302,7 +315,9 @@ function filterAndSortEvents({
       if (!matchesEventLocation(event, normalizedLocation)) return false;
     }
 
-    if (useRadius && event.event_type === 'in_person') {
+    const isPhysicalEvent =
+      event.event_type === 'in_person' || event.event_type === 'hybrid';
+    if (useRadius && isPhysicalEvent) {
       const eventLatitude = event.venue?.latitude;
       const eventLongitude = event.venue?.longitude;
       if (isUsablePin(eventLatitude, eventLongitude)) {
@@ -439,6 +454,13 @@ function EventsDiscoverDirectory({
   const snapshot = directorySnapshot(params);
   const [restoreLocation, setRestoreLocation] = useState(snapshot);
   const detectedLocation = useIPLocation();
+  const [browserPin, setBrowserPin] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [browserLocationRequested, setBrowserLocationRequested] =
+    useState(false);
+  const [browserCity, setBrowserCity] = useState('');
   const ipLocation = restoreLocation
     ? {
         ...detectedLocation,
@@ -448,12 +470,24 @@ function EventsDiscoverDirectory({
         latitude: initial.user_lat || 0,
         longitude: initial.user_lng || 0,
       }
-    : detectedLocation;
+    : browserPin
+      ? {
+          ...detectedLocation,
+          isLoading: false,
+          city: '',
+          latitude: browserPin.latitude,
+          longitude: browserPin.longitude,
+        }
+      : detectedLocation;
   const [qLive, setQLive] = useState(initial.q || '');
   const [q, setQ] = useState(initial.q || '');
 
   const [locationLive, setLocationLive] = useState(initial.location || '');
   const [location, setLocation] = useState(initial.location || '');
+  const [locationPin, setLocationPin] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   // Track whether the user has manually typed a location (disables auto-radius)
   const [manualOverride, setManualOverride] = useState(
@@ -482,7 +516,12 @@ function EventsDiscoverDirectory({
       ? radiusSteps.indexOf(initial.radius)
       : defaultRadiusStepIndex()
   );
-  const [radiusLocked, setRadiusLocked] = useState(snapshot);
+  // A location search by itself is an exact text search. Only a selected
+  // distance (or an explicit everywhere choice) enables geographic radius
+  // filtering.
+  const [radiusLocked, setRadiusLocked] = useState(
+    snapshot && (!!initial.radius || params.get('scope') === 'everywhere')
+  );
   const [nationwide, setNationwide] = useState(
     !initial.location && !initial.radius
   );
@@ -495,12 +534,19 @@ function EventsDiscoverDirectory({
       !ipLocation.isLoading &&
       !manualOverride &&
       !nationwide &&
+      !browserLocationRequested &&
       ipLocation.city
     ) {
       setLocationLive(ipLocation.city);
       setLocation(ipLocation.city);
     }
-  }, [ipLocation.isLoading, ipLocation.city, manualOverride, nationwide]);
+  }, [
+    ipLocation.isLoading,
+    ipLocation.city,
+    manualOverride,
+    nationwide,
+    browserLocationRequested,
+  ]);
 
   // Handle manual user input
   useEffect(() => {
@@ -514,6 +560,34 @@ function EventsDiscoverDirectory({
     return () => clearTimeout(t);
   }, [qLive, locationLive, location]);
 
+  const trimmedLocation = location.trim();
+
+  // A manually entered city must become the centre of the distance search.
+  // Without this, entering a city disables the radius and only does a text
+  // match against the event's address.
+  useEffect(() => {
+    if (!manualOverride || !trimmedLocation) {
+      setLocationPin(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      geocodeAddress(trimmedLocation, ipLocation.city)
+        .then((pin) => {
+          if (!cancelled) setLocationPin(pin);
+        })
+        .catch(() => {
+          if (!cancelled) setLocationPin(null);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [manualOverride, trimmedLocation, ipLocation.city]);
+
   useEffect(() => {
     if (!moreOpen) return;
     const t = setTimeout(() => {
@@ -523,28 +597,46 @@ function EventsDiscoverDirectory({
     return () => clearTimeout(t);
   }, [moreOpen, customTagLive]);
 
-  const trimmedLocation = location.trim();
   const effectiveLocation = manualOverride
     ? trimmedLocation
-    : trimmedLocation || ipLocation.city.trim();
-  const hasCoords = isUsablePin(ipLocation.latitude, ipLocation.longitude);
-  const pinActive = !manualOverride && !nationwide && hasCoords;
-  const filterByLocation = manualOverride && !nationwide && !!trimmedLocation;
+    : browserLocationRequested
+      ? browserCity
+      : trimmedLocation || ipLocation.city.trim();
+  const searchLatitude = locationPin?.latitude ?? ipLocation.latitude;
+  const searchLongitude = locationPin?.longitude ?? ipLocation.longitude;
+  const hasCoords = isUsablePin(searchLatitude, searchLongitude);
+  const pinActive =
+    radiusLocked &&
+    !nationwide &&
+    hasCoords &&
+    (!manualOverride || !!locationPin);
+  // Once the city has coordinates, the radius is authoritative. Text matching
+  // remains the fallback while the geocoder is still resolving (or fails).
+  const filterByLocation =
+    manualOverride && !nationwide && !!trimmedLocation && !pinActive;
   const keywordSearchActive = !!q.trim();
   const baseFilters: ListFilters = useMemo(() => {
     const geo = nearMeQuery({
-      lat: ipLocation.latitude,
-      lng: ipLocation.longitude,
+      // Do not use the user's IP coordinates while a manually entered place
+      // is still being geocoded; that would apply Mumbai's label to a radius
+      // centred somewhere else.
+      lat: manualOverride && !locationPin ? undefined : searchLatitude,
+      lng: manualOverride && !locationPin ? undefined : searchLongitude,
       radiusKm: currentRadius,
-      nationwide: nationwide || manualOverride,
+      nationwide,
     });
     return {
       limit: 12,
       offset: 0,
       q: q.trim() || undefined,
-      // Send the city with near-me so unpinned local events still match.
+      // When a location has been geocoded, the radius is the location filter.
+      // Sending `location=Delhi` as well would make the API require a textual
+      // Delhi match and incorrectly exclude nearby places such as Noida.
+      // Keep the text location only as a fallback while geocoding is pending.
       location:
-        !nationwide && effectiveLocation ? effectiveLocation : undefined,
+        !nationwide && effectiveLocation && !pinActive
+          ? effectiveLocation
+          : undefined,
       tags: activeTag || undefined,
       type:
         typeFilter === 'all'
@@ -563,7 +655,6 @@ function EventsDiscoverDirectory({
     };
   }, [
     q,
-    keywordSearchActive,
     effectiveLocation,
     activeTag,
     typeFilter,
@@ -573,8 +664,9 @@ function EventsDiscoverDirectory({
     nationwide,
     pinActive,
     currentRadius,
-    ipLocation.latitude,
-    ipLocation.longitude,
+    locationPin,
+    searchLatitude,
+    searchLongitude,
   ]);
 
   const scope = directoryHref('events', baseFilters, 1);
@@ -633,23 +725,22 @@ function EventsDiscoverDirectory({
         sort: sortBy,
         location: effectiveLocation,
         filterByLocation,
-        latitude: ipLocation.latitude,
-        longitude: ipLocation.longitude,
+        latitude: searchLatitude,
+        longitude: searchLongitude,
         radius: currentRadius,
         useRadius: pinActive,
       }),
     [
       popularEvents,
       q,
-      keywordSearchActive,
       activeTag,
       typeFilter,
       dateFilter,
       sortBy,
       effectiveLocation,
       filterByLocation,
-      ipLocation.latitude,
-      ipLocation.longitude,
+      searchLatitude,
+      searchLongitude,
       currentRadius,
       pinActive,
     ]
@@ -730,22 +821,57 @@ function EventsDiscoverDirectory({
   const applyRadius = (v: RadiusChoice) => {
     setRestoreLocation(false);
     setRadiusLocked(true);
-    setManualOverride(false);
     if (v === 'everywhere') {
+      setBrowserPin(null);
+      setBrowserLocationRequested(false);
+      setBrowserCity('');
       setNationwide(true);
       setLocation('');
       setLocationLive('');
+      setLocationPin(null);
       return;
     }
+
+    // Keep a manually selected city as the centre when the user changes the
+    // radius (for example, Mumbai + Within 50 km).
+    // Use the live input too: the debounced `location` state may not have
+    // caught up when the user selects a radius immediately after typing.
+    const selectedLocation = locationLive.trim() || trimmedLocation;
+    if (manualOverride && selectedLocation) {
+      if (selectedLocation !== trimmedLocation) {
+        setLocation(selectedLocation);
+      }
+      setNationwide(false);
+      const i = radiusSteps.indexOf(v);
+      if (i >= 0) setRadiusIndex(i);
+      return;
+    }
+
+    setManualOverride(false);
+    setBrowserLocationRequested(true);
+    setBrowserPin(null);
+    setBrowserCity('');
     setNationwide(false);
     const i = radiusSteps.indexOf(v);
     if (i >= 0) setRadiusIndex(i);
-    if (ipLocation.city) {
-      setLocation(ipLocation.city);
-      setLocationLive(ipLocation.city);
-    } else {
-      setLocation('');
-      setLocationLive('');
+    setLocation('');
+    setLocationLive('');
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const latitude = position.coords.latitude;
+          const longitude = position.coords.longitude;
+          setBrowserPin({ latitude, longitude });
+          reverseGeocodeCity(latitude, longitude)
+            .then(setBrowserCity)
+            .catch(() => setBrowserCity(''));
+        },
+        () => {
+          // Keep the IP-based coordinates as a fallback when permission is
+          // denied or the browser cannot resolve the current position.
+        },
+        { enableHighAccuracy: true, maximumAge: 300_000, timeout: 10_000 }
+      );
     }
   };
 
@@ -814,6 +940,10 @@ function EventsDiscoverDirectory({
                   value={locationLive}
                   onChange={(e) => {
                     setLocationLive(e.target.value);
+                    setLocationPin(null);
+                    setBrowserPin(null);
+                    setBrowserLocationRequested(false);
+                    setBrowserCity('');
                     setManualOverride(true);
                     setNationwide(false);
                   }}
@@ -827,6 +957,9 @@ function EventsDiscoverDirectory({
                     onClick={() => {
                       setLocationLive('');
                       setLocation('');
+                      setBrowserPin(null);
+                      setBrowserLocationRequested(false);
+                      setBrowserCity('');
                       setManualOverride(true);
                       setNationwide(true);
                       locationInputRef.current?.focus();
@@ -902,7 +1035,11 @@ function EventsDiscoverDirectory({
                     setQLive('');
                     setLocation('');
                     setLocationLive('');
+                    setLocationPin(null);
                     setManualOverride(false);
+                    setBrowserPin(null);
+                    setBrowserLocationRequested(false);
+                    setBrowserCity('');
                     setNationwide(true);
                     setRadiusLocked(false);
                     setRadiusIndex(defaultRadiusStepIndex());

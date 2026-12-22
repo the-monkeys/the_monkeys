@@ -169,3 +169,17 @@ export async function geocodeAddress(
   const body = (await res.json()) as { latitude?: number; longitude?: number };
   return pinFromCoords(body.latitude, body.longitude);
 }
+
+export async function reverseGeocodeCity(
+  latitude: number,
+  longitude: number
+): Promise<string> {
+  const params = new URLSearchParams({
+    lat: String(latitude),
+    lng: String(longitude),
+  });
+  const res = await fetch(`/api/geocode/reverse?${params.toString()}`);
+  if (!res.ok) return '';
+  const body = (await res.json()) as { city?: string };
+  return body.city?.trim() || '';
+}
