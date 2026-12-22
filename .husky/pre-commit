@@ -1,5 +1,7 @@
+#!/usr/bin/env sh
+
 npm run lint
 
-if [$? neq 0 ]; then
+if [ $? -ne 0 ]; then
 	exit 1
 fi
