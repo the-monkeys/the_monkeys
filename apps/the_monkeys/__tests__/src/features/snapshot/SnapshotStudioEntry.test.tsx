@@ -69,6 +69,11 @@ describe('Studio URL entry order and controls', () => {
     expect(preview.textContent).toBe(
       'https://x.com/monkeys/status/1234567890123456789'
     );
+    // The preview stub never resolves, so neither export may capture a placeholder.
+    const downloads = screen.getAllByRole('button', { name: /^download/i });
+    expect(
+      downloads.every((button) => (button as HTMLButtonElement).disabled)
+    ).toBe(true);
     expect(
       screen.queryByText(/Paste a valid X or Twitter status link/)
     ).toBeNull();

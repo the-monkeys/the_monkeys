@@ -112,6 +112,7 @@ export const SnapshotStudio = ({
   const tweetCanvasSize = TWEET_ASPECT_DIMENSIONS[tweetOptions.aspect];
 
   const tweetId = useMemo(() => parseTweetId(tweetUrl), [tweetUrl]);
+  const tweetReady = !!tweetId && tweetForDownload?.id_str === tweetId;
 
   const { state, updateInput, setTemplate, setTheme, setAccent } =
     useSnapshotState({
@@ -196,7 +197,7 @@ export const SnapshotStudio = ({
   const handleExport = async (opts?: SnapshotExportOptions) => {
     if (isSourceLoading) return null;
     if (previewMode === 'x') {
-      if (!tweetId) return null;
+      if (!tweetReady) return null;
 
       if (tweetVideoVariant) {
         if (!tweetOptions.enableBrandedVideo) {
@@ -304,7 +305,7 @@ export const SnapshotStudio = ({
 
   const handleCopy = async () => {
     if (isSourceLoading) return;
-    if (previewMode === 'x' && !tweetId) return;
+    if (previewMode === 'x' && !tweetReady) return;
     setIsCopying(true);
     try {
       let blob: Blob | null = null;
@@ -350,6 +351,12 @@ export const SnapshotStudio = ({
             tweetId={tweetId}
             error={tweetLoadError}
           />
+          {tweetReady && tweetForDownload.source === 'oembed' && (
+            <p role='status' className='mt-2 text-xs text-foreground/70'>
+              Text preview from X. Photos, videos and engagement counts are
+              unavailable.
+            </p>
+          )}
         </div>
       ) : null}
       <section
@@ -375,7 +382,7 @@ export const SnapshotStudio = ({
                 copied={copied}
                 copying={isCopying}
                 exporting={activeExporting}
-                disabled={!tweetId || isSourceLoading}
+                disabled={!tweetReady || isSourceLoading}
               />
             ) : (
               <StudioMobileExportIcons
@@ -604,7 +611,7 @@ export const SnapshotStudio = ({
               {/* Copy to clipboard button */}
               <CopyImageButton
                 onClick={handleCopy}
-                disabled={isCopying || activeExporting || !tweetId}
+                disabled={isCopying || activeExporting || !tweetReady}
                 copied={copied}
                 copying={isCopying}
               />
@@ -613,7 +620,7 @@ export const SnapshotStudio = ({
               <button
                 type='button'
                 onClick={() => handleExport()}
-                disabled={activeExporting || isCopying || !tweetId}
+                disabled={activeExporting || isCopying || !tweetReady}
                 className='flex-1 flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-border-light/60 dark:border-border-dark/60 bg-background-light dark:bg-background-dark text-foreground hover:bg-foreground-light/5 dark:hover:bg-foreground-dark/5 transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed font-medium text-sm'
               >
                 {activeExporting ? (

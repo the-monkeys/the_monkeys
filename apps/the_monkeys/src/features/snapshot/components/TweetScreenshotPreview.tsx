@@ -250,7 +250,11 @@ const ScreenshotCard = ({
   const verified = Boolean(user?.is_blue_verified || user?.verified);
   const media = collectTweetMedia(tweet);
   const displayText = formatTweetDisplayText(tweet.text, media.length > 0);
-  const when = tweet.created_at ? new Date(tweet.created_at) : null;
+  // Public embeds supply a date without a time or timezone.
+  const when =
+    tweet.created_at && tweet.source !== 'oembed'
+      ? new Date(tweet.created_at)
+      : null;
   const timeLabel =
     when && !Number.isNaN(when.getTime())
       ? format(when, 'h:mm a · d MMM, yyyy')
@@ -262,7 +266,8 @@ const ScreenshotCard = ({
   const hasEngagement =
     views != null || replies != null || shares != null || likes != null;
   const cardWidth = Math.min(980, canvasWidth - CANVAS_PADDING * 2);
-  const showAuthor = options.showProfilePhoto || options.showAuthorInfo;
+  const showPhoto = options.showProfilePhoto && user?.profile_image_url_https;
+  const showAuthor = showPhoto || options.showAuthorInfo;
 
   return (
     <div
@@ -309,7 +314,7 @@ const ScreenshotCard = ({
             paddingRight: options.showXIcon ? 36 : 0,
           }}
         >
-          {options.showProfilePhoto ? (
+          {showPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={hiResAvatar(user?.profile_image_url_https ?? '')}
@@ -379,7 +384,7 @@ const ScreenshotCard = ({
         onMediaRef={onMediaRef}
       />
 
-      {options.showDateTime ? (
+      {options.showDateTime && timeLabel ? (
         <div style={{ fontSize: 14, color: muted, lineHeight: 1.3 }}>
           {timeLabel}
         </div>

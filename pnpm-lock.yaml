@@ -134,6 +134,9 @@ importers:
       next-themes:
         specifier: ^0.2.1
         version: 0.2.1(next@14.2.26(patch_hash=a6e3ec27bb47ec849dd3a4ded758a4431e81c2c8aeed70c30babbcf5f9a643b9)(@babel/core@7.26.10)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      parse5:
+        specifier: 7.2.1
+        version: 7.2.1
       prismjs:
         specifier: ^1.30.0
         version: 1.30.0

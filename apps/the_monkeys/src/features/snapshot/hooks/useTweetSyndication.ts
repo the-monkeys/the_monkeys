@@ -13,10 +13,12 @@ export const useTweetSyndication = (tweetId: string | null) => {
     if (!tweetId) {
       setTweet(null);
       setError(null);
+      setIsLoading(false);
       return;
     }
 
     let cancelled = false;
+    setTweet(null);
     setIsLoading(true);
     setError(null);
 

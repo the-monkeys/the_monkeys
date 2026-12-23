@@ -27,6 +27,7 @@ export interface TweetSyndicationVideoVariant {
 }
 
 export interface TweetSyndication {
+  source?: 'oembed';
   id_str: string;
   text: string;
   created_at: string;
