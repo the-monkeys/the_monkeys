@@ -9,7 +9,7 @@ export const NAV_STYLES = {
       'flex items-center rounded-md py-3 font-inter text-sm transition-all duration-200',
       'hover:bg-foreground-light/40 dark:hover:bg-foreground-dark/40',
       isActive
-        ? 'bg-foreground-light dark:bg-foreground-dark/40 font-medium opacity-90'
+        ? 'bg-brand-orange/10 dark:bg-brand-orange/15 font-semibold [&>svg]:text-brand-orange'
         : 'hover:text-text-light dark:text-text-dark',
       compact
         ? 'px-0 justify-center md:px-3 md:justify-start md:gap-3'

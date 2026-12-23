@@ -2,13 +2,18 @@
 
 import { useState } from 'react';
 
-import { LandingCapabilityNav } from '@/components/landing/LandingCapabilityNav';
+import { HomeTabs } from '@/components/landing/HomeTabs';
+import {
+  LandingCapabilityNav,
+  type LandingFeedFilter,
+} from '@/components/landing/LandingCapabilityNav';
 import {
   LandingDiscussions,
   LandingGroups,
 } from '@/components/landing/LandingCommunity';
 import { LandingDiscoveryRail } from '@/components/landing/LandingDiscoveryRail';
 import { LandingEditorialFeed } from '@/components/landing/LandingEditorialFeed';
+import { LandingFeaturedEvent } from '@/components/landing/LandingFeaturedEvent';
 import { LandingHero } from '@/components/landing/LandingHero';
 import { LandingMorePosts } from '@/components/landing/LandingMorePosts';
 import { LandingContentAccess } from '@/components/moderation/LandingContentAccess';
@@ -79,13 +84,18 @@ function PostErrorState() {
 }
 
 const LandingPageClient = () => {
-  const [feedFilter, setFeedFilter] = useState<'all' | 'articles'>('all');
+  const [feedFilter, setFeedFilter] = useState<LandingFeedFilter>('all');
+  const [trending, setTrending] = useState(false);
+  const showPosts = feedFilter === 'all' || feedFilter === 'articles';
   const auth = useAuth();
   const catalog = {
     viewer: auth.data?.account_id || auth.data?.username,
     enabled: hasKnownViewer(auth),
   };
-  const postQuery = useGetHomepageBlogs({ limit: LANDING_POST_LIMIT }, catalog);
+  const latestQuery = useGetHomepageBlogs(
+    { limit: LANDING_POST_LIMIT },
+    catalog
+  );
   const community = useLandingCommunity();
   const trendingQuery = useGetHomepageBlogs(
     {
@@ -94,6 +104,7 @@ const LandingPageClient = () => {
     },
     catalog
   );
+  const postQuery = trending ? trendingQuery : latestQuery;
   const eventQuery = useEventList(LANDING_EVENT_FILTERS, true, true);
   const weeklyEventQuery = useEventList(
     LANDING_THIS_WEEK_EVENT_FILTERS,
@@ -112,7 +123,7 @@ const LandingPageClient = () => {
     ? "This week's events"
     : 'Upcoming events';
   const policySources = [
-    postQuery.policySource,
+    latestQuery.policySource,
     trendingQuery.policySource,
     eventQuery.policySource,
     weeklyEventQuery.policySource,
@@ -123,7 +134,7 @@ const LandingPageClient = () => {
 
   return (
     <LandingContentAccess viewer={catalog.viewer} sources={policySources}>
-      <div className='min-h-screen'>
+      <div className='min-h-screen min-w-0 pt-4 lg:pt-7'>
         {devTest && (
           <div className='mb-3 rounded-md bg-alert-green/15 py-1 text-center font-inter text-xs text-alert-green'>
             GrowthBook Feature Testing Enabled
@@ -131,32 +142,84 @@ const LandingPageClient = () => {
         )}
 
         <LandingHero
-          leadFallback={
-            postQuery.isLoading || postQuery.isError ? (
-              <LeadLoadingState failed={postQuery.isError} />
-            ) : undefined
-          }
-          lead={
-            !postQuery.isLoading && !postQuery.isError
-              ? postSlots.lead
-              : undefined
-          }
-          featuredEvent={
-            !eventQuery.isLoading && !eventQuery.isError
-              ? eventSlots.featured
-              : undefined
-          }
-          communityContent={
-            <LandingDiscussions discussions={community.discussions} />
-          }
-          groupsContent={<LandingGroups groups={community.groups} rail />}
-          primaryContent={
+          controls={
             <>
+              <HomeTabs current='Discover'>
+                {showPosts && (
+                  <label className='relative mb-2 flex items-center justify-center rounded-md focus-within:ring-2 focus-within:ring-brand-orange max-sm:h-8 max-sm:w-8'>
+                    <svg
+                      aria-hidden='true'
+                      width='20'
+                      height='20'
+                      viewBox='0 0 24 24'
+                      fill='none'
+                      stroke='currentColor'
+                      strokeWidth='1.8'
+                      className='sm:hidden'
+                    >
+                      <path d='M3 6h18M6 12h12M9 18h6' />
+                    </svg>
+                    <select
+                      aria-label='Sort posts'
+                      className='bg-transparent py-1 text-sm font-medium max-sm:absolute max-sm:inset-0 max-sm:w-full max-sm:opacity-0 dark:bg-background-dark'
+                      value={trending ? 'trending' : 'featured'}
+                      onChange={(e) =>
+                        setTrending(e.target.value === 'trending')
+                      }
+                    >
+                      <option value='featured'>Featured</option>
+                      <option value='trending'>Trending</option>
+                    </select>
+                  </label>
+                )}
+              </HomeTabs>
               <LandingCapabilityNav
                 upcomingCount={eventQuery.data?.total}
                 activeFeedFilter={feedFilter}
                 onFeedFilterChange={setFeedFilter}
               />
+            </>
+          }
+          leadFallback={
+            showPosts && (postQuery.isLoading || postQuery.isError) ? (
+              <LeadLoadingState failed={postQuery.isError} />
+            ) : undefined
+          }
+          lead={
+            showPosts && !postQuery.isLoading && !postQuery.isError
+              ? postSlots.lead
+              : undefined
+          }
+          featuredEvent={
+            feedFilter !== 'events' &&
+            !eventQuery.isLoading &&
+            !eventQuery.isError
+              ? eventSlots.featured
+              : undefined
+          }
+          communityContent={
+            (feedFilter === 'all' || feedFilter === 'discussions') && (
+              <LandingDiscussions discussions={community.discussions} />
+            )
+          }
+          groupsContent={<LandingGroups groups={community.groups} rail />}
+          primaryContent={
+            feedFilter === 'discussions' ? null : feedFilter === 'events' ? (
+              <div className='space-y-4'>
+                {eventSlots.featured ? (
+                  <LandingFeaturedEvent event={eventSlots.featured} />
+                ) : (
+                  <p role='status'>
+                    {eventQuery.isLoading
+                      ? 'Loading events…'
+                      : eventQuery.isError
+                        ? 'Events are temporarily unavailable.'
+                        : 'No upcoming events.'}
+                  </p>
+                )}
+                <LandingEditorialFeed posts={[]} events={eventSlots.upcoming} />
+              </div>
+            ) : (
               <div className='min-w-0'>
                 {postQuery.isLoading ? (
                   <PostLoadingState />
@@ -174,7 +237,7 @@ const LandingPageClient = () => {
                   />
                 )}
               </div>
-            </>
+            )
           }
           secondaryContent={
             <LandingDiscoveryRail
@@ -188,7 +251,7 @@ const LandingPageClient = () => {
             />
           }
         />
-        {!postQuery.isLoading && !postQuery.isError ? (
+        {showPosts && !postQuery.isLoading && !postQuery.isError ? (
           <LandingMorePosts
             posts={[...postSlots.latest, ...postSlots.community]}
           />

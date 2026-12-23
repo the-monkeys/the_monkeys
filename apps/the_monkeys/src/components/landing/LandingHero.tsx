@@ -19,6 +19,7 @@ import { fromMetaBlog } from '@/utils/blogCardAdapters';
 import { isNonValidBannerImage } from '@/utils/imageUtils';
 import { purifyHTMLString } from '@/utils/purifyHTML';
 
+import { Orbit } from './HomeTabs';
 import { LandingFeaturedEvent } from './LandingFeaturedEvent';
 
 const focusRing =
@@ -26,6 +27,7 @@ const focusRing =
 
 export function LandingHero({
   lead,
+  controls,
   leadFallback,
   featuredEvent,
   primaryContent,
@@ -34,6 +36,7 @@ export function LandingHero({
   groupsContent,
 }: {
   lead?: MetaBlog;
+  controls?: ReactNode;
   leadFallback?: ReactNode;
   featuredEvent?: EventItem;
   primaryContent?: ReactNode;
@@ -62,142 +65,129 @@ export function LandingHero({
   return (
     <section>
       {!lead ? <h1 className='sr-only'>Monkeys</h1> : null}
-      <FeaturedAuthorsStrip title='Live & hosts' variant='compact' />
 
       {hasLandingContent && (
-        <div className='flex flex-col gap-4 pb-8 pt-4 xl:grid xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,1fr)] xl:items-start xl:gap-4'>
-          <section aria-label='Featured posts and feed' className='contents'>
-            {!lead && leadFallback ? (
-              <div className='min-w-0 xl:col-start-1 xl:row-start-1 xl:h-full'>
-                {leadFallback}
-              </div>
-            ) : null}
-            {lead && (
-              <PostCardGate
-                layout='lead'
-                imageMenu='mobile'
-                content={lead}
-                target={{ kind: 'blog', id: lead.blog_id }}
-                href={postHref}
-                className='xl:col-start-1 xl:row-start-1 xl:h-full'
-              >
-                <article
-                  aria-label='Featured post'
-                  className='group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-light/70 bg-background-light shadow-sm dark:border-border-dark/40 dark:bg-background-dark xl:col-start-1 xl:row-start-1 xl:h-full'
+        <div className='grid min-w-0 grid-cols-1 items-start gap-6 pb-6 xl:grid-cols-[minmax(0,1.95fr)_minmax(19rem,1fr)] xl:gap-8'>
+          <section aria-label='Featured posts and feed' className='min-w-0'>
+            {controls}
+            <div className='min-w-0 space-y-5'>
+              {!lead && leadFallback ? (
+                <div className='min-w-0'>{leadFallback}</div>
+              ) : null}
+              {lead && (
+                <PostCardGate
+                  layout='lead'
+                  imageMenu='mobile'
+                  content={lead}
+                  target={{ kind: 'blog', id: lead.blog_id }}
+                  href={postHref}
                 >
-                  <Link
-                    href={postHref}
-                    aria-labelledby={`landing-lead-${lead.blog_id}`}
-                    className={`grid min-w-0 flex-1 grid-cols-1 items-start gap-x-3 gap-y-2 p-3 pb-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-stretch sm:gap-x-4 sm:p-4 sm:pb-0 xl:grid-cols-[minmax(10rem,0.8fr)_minmax(0,1.6fr)] ${focusRing}`}
+                  <article
+                    aria-label='Featured post'
+                    className='group flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-border-light/70 bg-background-light shadow-sm dark:border-border-dark/40 dark:bg-background-dark'
                   >
-                    <div className='row-start-2 min-w-0 sm:col-start-2 sm:row-start-1 sm:pr-10'>
-                      <span className='font-inter text-[10px] font-bold uppercase tracking-[0.16em] text-brand-orange'>
-                        Lead post
-                      </span>
-                      {topic && (
-                        <span className='ml-2 font-inter text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400'>
-                          {topic}
-                        </span>
-                      )}
-                    </div>
-                    <h1
-                      id={`landing-lead-${lead.blog_id}`}
-                      className='row-start-3 min-w-0 break-words font-newsreader text-2xl font-semibold leading-[1.12] tracking-[-0.025em] text-text-light [overflow-wrap:anywhere] dark:text-text-dark sm:col-start-2 sm:row-start-2 sm:pr-9 sm:text-3xl'
-                      dangerouslySetInnerHTML={{ __html: title }}
-                    />
-                    <div className='relative col-start-1 row-start-1 aspect-video overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-900 sm:row-span-3 sm:aspect-auto sm:min-h-40'>
-                      {isNonValidBannerImage(lead.first_image) ? (
-                        <BlogPlaceholderImage
-                          title={title}
-                          className='absolute inset-0 object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]'
-                          sizes='(min-width: 1280px) 25vw, (min-width: 640px) 160px, calc(100vw - 4rem)'
-                        />
-                      ) : (
-                        <BlogImage
-                          content={lead}
-                          title={title}
-                          image={lead.first_image}
-                          className='absolute inset-0 object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]'
-                          sizes='(min-width: 1280px) 25vw, (min-width: 640px) 160px, calc(100vw - 4rem)'
-                        />
-                      )}
-                    </div>
-                    {description && (
-                      <p
-                        className='row-start-4 min-w-0 line-clamp-2 font-inter text-sm leading-5 text-gray-600 dark:text-gray-400 sm:col-start-2 sm:row-start-3 sm:self-start'
-                        dangerouslySetInnerHTML={{ __html: description }}
-                      />
-                    )}
-                  </Link>
-                  <div className='mt-auto p-3 sm:px-4'>
-                    <div
-                      role='group'
-                      aria-label='Featured post byline and actions'
-                      className='flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border-light/70 pt-2 dark:border-border-dark/40'
+                    <Link
+                      href={postHref}
+                      aria-labelledby={`landing-lead-${lead.blog_id}`}
+                      className={`relative isolate flex min-h-[380px] min-[375px]:min-h-[320px] flex-1 flex-col justify-end gap-3 overflow-hidden bg-[#10151b] p-5 text-white sm:min-h-[400px] sm:p-7 ${focusRing}`}
                     >
-                      <div className='min-w-0 text-gray-500 dark:text-gray-400'>
-                        <UserInfoCardShowcase
-                          authorID={lead.owner_account_id}
-                          date={published}
-                        />
+                      <div className='mb-auto flex flex-wrap items-center gap-2 pr-10 text-[11px] font-bold uppercase tracking-[0.14em]'>
+                        <Orbit size={24} /> In focus{' '}
+                        {topic && (
+                          <span className='ml-2 max-w-full truncate text-white/80'>
+                            {topic}
+                          </span>
+                        )}
                       </div>
-                      <div className='flex shrink-0 items-center gap-3'>
-                        <BlogActionBar
-                          blogId={lead.blog_id}
-                          blogURL={postHref}
-                          size={17}
-                          initialLikeCount={lead.like_count}
+                      <h1
+                        id={`landing-lead-${lead.blog_id}`}
+                        className='line-clamp-4 max-w-[27ch] font-dm_sans text-3xl font-bold leading-[1.07] tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.5rem]'
+                        dangerouslySetInnerHTML={{ __html: title }}
+                      />
+                      <div className='absolute inset-0 -z-10 after:absolute after:inset-0 after:bg-[linear-gradient(180deg,rgba(0,0,0,0.60),transparent_32%,rgba(0,0,0,0.90))]'>
+                        {isNonValidBannerImage(lead.first_image) ? (
+                          <BlogPlaceholderImage
+                            title={title}
+                            className='absolute inset-0 object-cover object-[center_65%] transition-transform duration-700 ease-out group-hover:scale-[1.025]'
+                            sizes='(min-width: 1280px) 680px, 95vw'
+                          />
+                        ) : (
+                          <BlogImage
+                            content={lead}
+                            title={title}
+                            image={lead.first_image}
+                            className='absolute inset-0 object-cover object-[center_65%] transition-transform duration-700 ease-out group-hover:scale-[1.025]'
+                            sizes='(min-width: 1280px) 680px, 95vw'
+                          />
+                        )}
+                      </div>
+                      {description && (
+                        <p
+                          className='line-clamp-2 max-w-prose text-sm leading-5 text-white/90'
+                          dangerouslySetInnerHTML={{ __html: description }}
                         />
-                        <Link
-                          href={postHref}
-                          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 font-inter text-sm font-semibold text-brand-orange transition hover:opacity-80 ${focusRing}`}
-                        >
-                          Read post
-                          <Icon name='RiArrowRight' size={16} />
-                        </Link>
+                      )}
+                    </Link>
+                    <div className='mt-auto p-3 sm:px-4'>
+                      <div
+                        role='group'
+                        aria-label='Featured post byline and actions'
+                        className='flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1'
+                      >
+                        <div className='min-w-0 text-gray-500 dark:text-gray-400'>
+                          <UserInfoCardShowcase
+                            authorID={lead.owner_account_id}
+                            date={published}
+                          />
+                        </div>
+                        <div className='flex shrink-0 items-center gap-3'>
+                          <BlogActionBar
+                            blogId={lead.blog_id}
+                            blogURL={postHref}
+                            size={17}
+                            initialLikeCount={lead.like_count}
+                          />
+                          <Link
+                            href={postHref}
+                            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 font-inter text-sm font-semibold text-brand-orange transition hover:opacity-80 ${focusRing}`}
+                          >
+                            Read post
+                            <Icon name='RiArrowRight' size={16} />
+                          </Link>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              </PostCardGate>
-            )}
-            {(communityContent || primaryContent) && (
-              <div className='contents min-w-0 xl:col-start-1 xl:row-start-2 xl:flex xl:flex-col xl:gap-4'>
-                {communityContent && (
-                  <div className='min-w-0'>{communityContent}</div>
-                )}
-                {primaryContent && (
-                  <div className='order-1 min-w-0'>{primaryContent}</div>
-                )}
-              </div>
-            )}
+                  </article>
+                </PostCardGate>
+              )}
+              {communityContent}
+              {primaryContent}
+            </div>
           </section>
-
           <section
             aria-label='Featured events and discovery'
-            className='contents'
+            className='min-w-0 space-y-5'
           >
-            {(groupsContent || secondaryContent) && (
-              <div className='contents min-w-0 xl:col-start-2 xl:row-start-2 xl:flex xl:flex-col xl:gap-4'>
-                {groupsContent && (
-                  <div className='min-w-0'>{groupsContent}</div>
-                )}
-                {secondaryContent && (
-                  <div className='order-2 min-w-0'>{secondaryContent}</div>
-                )}
-              </div>
-            )}
+            <Link
+              href='/orbiter'
+              prefetch={false}
+              className='hidden items-center gap-2 rounded-[14px] bg-[#191b20] px-4 py-3.5 font-semibold text-white hover:bg-black dark:border dark:border-border-dark xl:flex'
+            >
+              <Orbit size={25} /> Orbiter{' '}
+              <span className='ml-auto text-sm font-medium'>Latest briefs</span>
+              <Icon name='RiArrowRight' size={18} />
+            </Link>
             {featuredEvent && (
-              <div
-                data-layout='featured-event'
-                className='min-w-0 xl:col-start-2 xl:row-start-1'
-              >
+              <div data-layout='featured-event'>
                 <LandingFeaturedEvent event={featuredEvent} />
               </div>
             )}
+            {groupsContent}
+            {secondaryContent}
           </section>
         </div>
       )}
+      <FeaturedAuthorsStrip title='Live & hosts' variant='compact' />
     </section>
   );
 }

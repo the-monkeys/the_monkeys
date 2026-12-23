@@ -5,6 +5,7 @@ import { buildTopicSitemap } from '@/app/topics/sitemap';
 import { nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { SITE_URL } from '@/lib/seo';
 import {
+  fetchOrbiterPosts,
   fetchPublicCatalogPartition,
   fetchPublicCatalogPartitions,
   isCatalogPartition,
@@ -80,7 +81,17 @@ export async function publicSitemapResponse(
       headers: { 'Cache-Control': 'no-store' },
     });
   try {
-    if (staticPage) return sitemapUrlsResponse(buildMainSitemap([]));
+    if (staticPage) {
+      const urls = buildMainSitemap([]);
+      const briefs = await fetchOrbiterPosts().catch(() => []);
+      if (briefs.length)
+        urls.push({
+          url: SITE_URL + '/orbiter',
+          changeFrequency: 'daily',
+          priority: 0.8,
+        });
+      return sitemapUrlsResponse(urls);
+    }
     if (partition !== null) {
       const { posts, restricted } = await fetchPublicCatalogPartition(
         partition,

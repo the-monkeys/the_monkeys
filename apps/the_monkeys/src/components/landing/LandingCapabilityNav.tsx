@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 import { AuthPromptDialog } from '@/components/auth/AuthPromptDialog';
+import Icon from '@/components/icon';
 import useAuth from '@/hooks/auth/useAuth';
 import {
   Dialog,
@@ -16,12 +17,12 @@ import {
 } from '@the-monkeys/ui/atoms/dialog';
 
 const linkClass =
-  'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border-light/80 bg-background-light px-3 py-1 font-inter text-xs font-medium text-text-light transition hover:border-brand-orange/50 hover:text-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange dark:border-border-dark/60 dark:bg-background-dark dark:text-text-dark sm:min-h-8 sm:px-3 sm:text-[11px]';
+  'inline-flex min-h-11 shrink-0 items-center rounded-full border border-border-light/80 bg-background-light px-2 py-1 font-inter text-xs font-medium text-text-light transition hover:border-brand-orange/50 hover:text-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange dark:border-border-dark/60 dark:bg-background-dark dark:text-text-dark sm:min-h-8 sm:px-3 sm:text-sm';
 
 const activeLinkClass =
-  'inline-flex min-h-11 shrink-0 items-center rounded-full border border-text-light bg-text-light px-3 py-1 font-inter text-xs font-semibold text-background-light transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 dark:border-text-dark dark:bg-text-dark dark:text-background-dark dark:focus-visible:ring-offset-background-dark sm:min-h-8 sm:px-3 sm:text-[11px]';
+  'inline-flex min-h-11 shrink-0 items-center rounded-full border border-text-light bg-text-light px-2 py-1 font-inter text-xs font-semibold text-background-light transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 dark:border-text-dark dark:bg-text-dark dark:text-background-dark dark:focus-visible:ring-offset-background-dark sm:min-h-8 sm:px-3 sm:text-sm';
 
-export type LandingFeedFilter = 'all' | 'articles';
+export type LandingFeedFilter = 'all' | 'articles' | 'discussions' | 'events';
 
 export function LandingCapabilityNav({
   upcomingCount,
@@ -40,30 +41,43 @@ export function LandingCapabilityNav({
     <>
       <nav
         aria-label='Explore Monkeys'
-        className='overflow-x-auto overscroll-x-contain py-2 [&::-webkit-scrollbar]:hidden'
+        className='relative overflow-x-auto overscroll-x-contain pb-4 [&::-webkit-scrollbar]:hidden'
         style={{ scrollbarWidth: 'none' }}
       >
-        <div className='flex min-w-max items-center gap-1.5 sm:gap-1'>
+        <div className='flex min-w-max items-center gap-1 sm:gap-1.5'>
+          {(
+            [
+              ['all', 'All', 'All stories & events'],
+              ['articles', 'Posts', 'Articles & analysis'],
+              ['discussions', 'Discussions', 'Discussions'],
+              ['events', 'Events', 'Events'],
+            ] as const
+          ).map(([filter, label, accessible]) => (
+            <Link
+              key={filter}
+              href='#latest-posts'
+              aria-label={accessible}
+              aria-current={activeFeedFilter === filter ? 'page' : undefined}
+              className={
+                activeFeedFilter === filter ? activeLinkClass : linkClass
+              }
+              onClick={(e) => {
+                if (onFeedFilterChange) {
+                  e.preventDefault();
+                  onFeedFilterChange(filter);
+                }
+              }}
+            >
+              {label}
+            </Link>
+          ))}
           <Link
-            href='#latest-posts'
-            aria-current={activeFeedFilter === 'all' ? 'page' : undefined}
-            onClick={() => onFeedFilterChange?.('all')}
-            className={activeFeedFilter === 'all' ? activeLinkClass : linkClass}
+            href='/events'
+            title='Upcoming events'
+            className={`${linkClass} ml-auto gap-1.5`}
           >
-            All stories &amp; events
-          </Link>
-          <Link
-            href='#latest-posts'
-            aria-current={activeFeedFilter === 'articles' ? 'page' : undefined}
-            onClick={() => onFeedFilterChange?.('articles')}
-            className={
-              activeFeedFilter === 'articles' ? activeLinkClass : linkClass
-            }
-          >
-            Articles &amp; analysis
-          </Link>
-          <Link href='/events' className={`${linkClass} gap-1.5`}>
-            Upcoming events
+            <Icon name='RiCalendar' size={16} />
+            <span className='sr-only'>Upcoming events</span>
             {typeof upcomingCount === 'number' && upcomingCount > 0 ? (
               <span className='rounded-full bg-brand-orange/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand-orange'>
                 {upcomingCount}
@@ -73,8 +87,13 @@ export function LandingCapabilityNav({
           {isAuthenticated ? (
             <Dialog>
               <DialogTrigger asChild>
-                <button type='button' className={linkClass}>
-                  Live streams
+                <button
+                  type='button'
+                  className={linkClass}
+                  title='Live streams'
+                >
+                  <Icon name='RiRadioButton' size={16} />
+                  <span className='sr-only'>Live streams</span>
                 </button>
               </DialogTrigger>
               <DialogContent className='w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-border-light bg-background-light p-6 dark:border-border-dark dark:bg-background-dark'>
@@ -93,23 +112,32 @@ export function LandingCapabilityNav({
               type='button'
               className={linkClass}
               disabled={isAuthLoading}
+              title='Live streams'
               onClick={() => setLiveStreamAuthOpen(true)}
             >
-              Live streams
+              <Icon name='RiRadioButton' size={16} />
+              <span className='sr-only'>Live streams</span>
             </button>
           )}
           {isAuthenticated ? (
-            <Link href='/library?source=bookmarks' className={linkClass}>
-              Bookmarked
+            <Link
+              title='Bookmarked'
+              href='/library?source=bookmarks'
+              className={linkClass}
+            >
+              <Icon name='RiBookmark' size={16} />
+              <span className='sr-only'>Bookmarked</span>
             </Link>
           ) : (
             <button
               type='button'
               className={linkClass}
               disabled={isAuthLoading}
+              title='Bookmarked'
               onClick={() => setBookmarkAuthOpen(true)}
             >
-              Bookmarked
+              <Icon name='RiBookmark' size={16} />
+              <span className='sr-only'>Bookmarked</span>
             </button>
           )}
         </div>

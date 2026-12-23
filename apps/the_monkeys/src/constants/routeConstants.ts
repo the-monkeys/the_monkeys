@@ -3,6 +3,8 @@ import { IconName } from '@/components/icon';
 export const HOME_ROUTE = '/';
 export const LOGIN_ROUTE = '/auth/login';
 export const FEED_ROUTE = '/feed';
+export const isHomeFeed = (path: string) =>
+  ['/', FEED_ROUTE, '/orbiter', '/orbiter/inbox'].includes(path);
 export const ABOUT_ROUTE = '/about';
 export const ACTIVITY_ROUTE = '/activity';
 export const LIBRARY_ROUTE = '/library';
@@ -32,14 +34,16 @@ export type NavItem = {
 };
 
 export const DISCOVER_ITEMS: NavItem[] = [
+  { href: HOME_ROUTE, label: 'Home', icon: 'RiHome' },
   {
     href: FEED_ROUTE,
     label: 'For You',
     icon: 'RiNewspaper',
     requiresAuth: true,
   },
-  { href: EVENTS_ROUTE, label: 'Events', icon: 'RiGroup' },
   { href: DISCUSSIONS_ROUTE, label: 'Discussions', icon: 'RiChat1' },
+  { href: EVENTS_ROUTE, label: 'Events', icon: 'RiCalendar' },
+  { href: GROUPS_ROUTE, label: 'Groups', icon: 'RiGroup' },
   {
     // Studio (Image template + X screenshot) is open to everyone; only the
     // Business Card tab inside it is gated (see CardsAuthGuard).
