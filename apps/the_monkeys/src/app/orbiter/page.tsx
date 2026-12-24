@@ -41,9 +41,14 @@ export async function generateMetadata({ searchParams }: PageProps) {
       'Follow world news, markets, technology and science on Orbiter. Read Monkeys briefs and browse recent headlines by topic or publisher.',
     path: '/orbiter',
   });
-  if (searchParams?.q || !(posts?.length || feed?.headlines.some(isArticle))) {
-    metadata.robots = noIndexFollowRobots;
+  // Headlines can push all the indexable briefs below the visible window.
+  let hasBrief = Boolean(posts?.length || feed?.headlines.some(isArticle));
+  if (!hasBrief && feed && feed.total > feed.headlines.length) {
+    hasBrief = await fetchOrbiterHeadlines('', 1, undefined, '', '', true)
+      .then((page) => page.headlines.some(isArticle))
+      .catch(() => false);
   }
+  if (searchParams?.q || !hasBrief) metadata.robots = noIndexFollowRobots;
   return metadata;
 }
 
@@ -98,21 +103,23 @@ export default async function OrbiterPage({ searchParams }: PageProps) {
           </Link>
         )}
       </HomeTabs>
-      {links.length && !query ? (
+      {!query && (links.length || headlines?.headlines.length) ? (
         <JsonLd
           data={{
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Orbiter',
             url,
-            mainEntity: {
-              '@type': 'ItemList',
-              itemListElement: links.map((link, i) => ({
-                '@type': 'ListItem',
-                position: i + 1,
-                url: link,
-              })),
-            },
+            mainEntity: links.length
+              ? {
+                  '@type': 'ItemList',
+                  itemListElement: links.map((link, i) => ({
+                    '@type': 'ListItem',
+                    position: i + 1,
+                    url: link,
+                  })),
+                }
+              : undefined,
           }}
         />
       ) : null}

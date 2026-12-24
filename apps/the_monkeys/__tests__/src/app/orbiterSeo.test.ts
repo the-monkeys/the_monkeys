@@ -43,6 +43,24 @@ it('gives the newsroom its own canonical, preview and crawler controls', async (
   ).toMatchObject({ index: false });
 });
 
+it('keeps the hub indexable when the newest headlines push briefs below the first page', async () => {
+  const wire = { ...story, is_substantive: false };
+  const get = vi.fn(async (endpoint: string) =>
+    Response.json(
+      endpoint.endsWith('limit=1&index=1')
+        ? { headlines: [story], total: 1 }
+        : { headlines: [wire], total: 13 }
+    )
+  );
+  vi.stubGlobal('fetch', get);
+  expect((await generateMetadata({})).robots).toMatchObject({ index: true });
+  get.mockImplementation(async () =>
+    Response.json({ headlines: [wire], total: 1 })
+  );
+  expect((await generateMetadata({})).robots).toMatchObject({ index: false });
+  expect(get).toHaveBeenCalledTimes(3);
+});
+
 it('keeps article previews on Monkeys and excludes wire-only pages', async () => {
   const slug = 'new-findings-' + story.story_id;
   const canonical = url + '/' + slug;
