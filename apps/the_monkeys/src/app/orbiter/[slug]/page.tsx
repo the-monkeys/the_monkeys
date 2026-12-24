@@ -6,6 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
+  briefDate,
   fetchOrbiterStory,
   isArticle,
   storyPath,
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...(article
         ? {
             type: 'article',
-            publishedTime: story.reviewed_at,
+            publishedTime: briefDate(story),
             section: story.category,
           }
         : { type: 'website' }),
@@ -85,6 +86,8 @@ export default async function StoryReader({ params }: Props) {
     params.slug
   );
   const photo = photograph(story);
+  const automated = story.review_status === 'automated_brief';
+  const published = briefDate(story);
   const publisher = { '@type': 'Organization', name: 'Monkeys', url: SITE_URL };
   return (
     <div className='min-w-0 pb-14 [overflow-wrap:anywhere]'>
@@ -97,8 +100,8 @@ export default async function StoryReader({ params }: Props) {
             url,
             headline: title,
             image: [image],
-            datePublished: story.reviewed_at,
-            dateModified: story.reviewed_at,
+            datePublished: published,
+            dateModified: published,
             author: publisher,
             publisher,
             articleSection: story.category,
@@ -125,7 +128,11 @@ export default async function StoryReader({ params }: Props) {
               {story.category || 'News'}
             </span>
             <span aria-hidden='true'>/</span>
-            {article ? 'Monkeys brief' : 'News wire'}
+            {!article
+              ? 'News wire'
+              : automated
+                ? 'Automated brief'
+                : 'Monkeys brief'}
           </div>
           <h1 className='text-pretty font-newsreader text-[34px] font-semibold leading-[1.06] tracking-[-.035em] sm:text-[46px] xl:text-[52px]'>
             {title}
@@ -178,9 +185,11 @@ export default async function StoryReader({ params }: Props) {
                 <p key={i}>{text}</p>
               ))}
               <p className='text-xs text-gray-600 dark:text-gray-400'>
-                Monkeys brief published{' '}
-                <time dateTime={story.reviewed_at}>
-                  {date.format(new Date(story.reviewed_at!))}
+                {automated
+                  ? 'Monkeys brief generated'
+                  : 'Monkeys brief published'}{' '}
+                <time dateTime={published}>
+                  {date.format(new Date(published!))}
                 </time>
               </p>
             </div>

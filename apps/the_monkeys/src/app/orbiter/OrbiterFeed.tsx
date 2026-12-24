@@ -97,6 +97,10 @@ function NewsLink({
             {story.source_name}
           </span>
           <Timestamp date={story.source_published_at} />
+          {story.is_substantive &&
+            story.review_status === 'automated_brief' && (
+              <span className='font-normal'>Automated brief</span>
+            )}
         </div>
         <h3
           className={`text-pretty font-bold tracking-[-.02em] underline-offset-4 group-hover:underline ${headlineStyle[layout]}`}

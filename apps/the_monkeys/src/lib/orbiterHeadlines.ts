@@ -11,6 +11,8 @@ export type Headline = {
   category?: string;
   intro?: string;
   is_substantive?: boolean;
+  review_status?: string;
+  generated_at?: string;
   reviewed_at?: string;
   image_url?: string;
   image_credit?: string;
@@ -29,9 +31,15 @@ export function storyPath(story: Headline) {
   );
 }
 
+export function briefDate(story: Headline) {
+  return story.review_status === 'automated_brief'
+    ? story.generated_at
+    : story.reviewed_at;
+}
+
 export function isArticle(story: Headline) {
   return Boolean(
-    story.is_substantive && story.intro && story.reviewed_at && storyPath(story)
+    story.is_substantive && story.intro && briefDate(story) && storyPath(story)
   );
 }
 

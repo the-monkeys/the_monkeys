@@ -204,7 +204,8 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
     story_id: '2'.repeat(24),
     category: 'Energy',
     is_substantive: true,
-    reviewed_at: '2026-12-24T06:40:00Z',
+    review_status: 'automated_brief',
+    generated_at: '2026-12-24T06:40:00Z',
     intro: 'The opening of an independent brief.',
   };
   const wire = {
@@ -233,6 +234,7 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
   expect(link?.querySelector('img')?.alt).toContain('Offshore');
   expect(link?.textContent).toContain(lead.intro);
   expect(link?.textContent).toContain(lead.source_author);
+  expect(link?.textContent).toContain('Automated brief');
   expect(
     screen.getByText(wire.headline).closest('a')?.getAttribute('href')
   ).toMatch(/^\/orbiter\//);

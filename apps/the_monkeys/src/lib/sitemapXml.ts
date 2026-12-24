@@ -3,6 +3,7 @@ import type { MetadataRoute } from 'next';
 import { buildMainSitemap } from '@/app/sitemap';
 import { buildTopicSitemap } from '@/app/topics/sitemap';
 import {
+  briefDate,
   fetchOrbiterHeadlines,
   isArticle,
   storyPath,
@@ -102,7 +103,7 @@ export async function publicSitemapResponse(
       for (const story of articles) {
         urls.push({
           url: SITE_URL + storyPath(story),
-          lastModified: story.reviewed_at,
+          lastModified: briefDate(story),
         });
       }
       return sitemapUrlsResponse(urls);
