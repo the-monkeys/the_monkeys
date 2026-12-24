@@ -2,6 +2,11 @@ import type { MetadataRoute } from 'next';
 
 import { buildMainSitemap } from '@/app/sitemap';
 import { buildTopicSitemap } from '@/app/topics/sitemap';
+import {
+  fetchOrbiterHeadlines,
+  isArticle,
+  storyPath,
+} from '@/lib/orbiterHeadlines';
 import { nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { SITE_URL } from '@/lib/seo';
 import {
@@ -83,13 +88,23 @@ export async function publicSitemapResponse(
   try {
     if (staticPage) {
       const urls = buildMainSitemap([]);
-      const briefs = await fetchOrbiterPosts().catch(() => []);
-      if (briefs.length)
+      const [briefs, news] = await Promise.all([
+        fetchOrbiterPosts().catch(() => []),
+        fetchOrbiterHeadlines('', 0, undefined, '', '', true).catch(() => null),
+      ]);
+      const articles = news?.headlines.filter(isArticle) ?? [];
+      if (briefs.length || articles.length)
         urls.push({
           url: SITE_URL + '/orbiter',
-          changeFrequency: 'daily',
+          changeFrequency: 'hourly',
           priority: 0.8,
         });
+      for (const story of articles) {
+        urls.push({
+          url: SITE_URL + storyPath(story),
+          lastModified: story.reviewed_at,
+        });
+      }
       return sitemapUrlsResponse(urls);
     }
     if (partition !== null) {

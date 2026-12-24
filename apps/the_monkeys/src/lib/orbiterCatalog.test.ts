@@ -1,10 +1,44 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { fetchOrbiterHeadlines } from './orbiterHeadlines';
 import { fetchOrbiterPosts } from './seoCatalog';
 import { publicSitemapResponse } from './sitemapXml';
 
 afterEach(() => vi.unstubAllGlobals());
 const request = new Request('https://monkeys.com.co/sitemap.xml?static=1');
+
+it('uses only the public headlines route and tolerates an older gateway', async () => {
+  const h = {
+    headline: 'Public headline',
+    source_name: 'Publisher',
+    source_url: 'https://example.org/news',
+    source_published_at: '2026-12-23T01:30:00Z',
+  };
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: false, status: 404 })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        headlines: [
+          null,
+          h,
+          { ...h, source_url: 'javascript:alert(1)' },
+          { ...h, source_published_at: 'invalid' },
+        ],
+      }),
+    });
+  vi.stubGlobal('fetch', get);
+  expect(await fetchOrbiterHeadlines()).toEqual({ headlines: [], total: 0 });
+  expect(await fetchOrbiterHeadlines()).toEqual({ headlines: [h], total: 1 });
+  expect(
+    get.mock.calls.every(
+      ([url, opts]) =>
+        url.endsWith('/orbiter/headlines?limit=12') &&
+        opts.credentials === 'omit'
+    )
+  ).toBe(true);
+});
 
 it('only lists the collection for approved public posts, never the inbox', async () => {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -32,6 +66,39 @@ it('only lists the collection for approved public posts, never the inbox', async
   const xml = await (await publicSitemapResponse(request, 'posts')).text();
   expect(xml).toContain('https://monkeys.com.co/orbiter</loc>');
   expect(xml).not.toContain('inbox');
+});
+it('includes substantive stories without indexing wire headlines or remote URLs', async () => {
+  const story = {
+    headline: 'Oil field',
+    source_name: 'Daily',
+    source_url: 'https://example.org/energy',
+    source_published_at: '2026-12-24T05:00:00Z',
+    reviewed_at: '2026-12-24T06:00:00Z',
+    intro: 'A brief',
+    is_substantive: true,
+    story_id: 'f'.repeat(24),
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes('index=1')
+          ? {
+              headlines: [
+                story,
+                { ...story, story_id: 'a'.repeat(24), is_substantive: false },
+              ],
+            }
+          : { catalog_version: '1', blogs: [] },
+    }))
+  );
+  const xml = await (await publicSitemapResponse(request, 'posts')).text();
+  expect(xml).toContain(
+    'https://monkeys.com.co/orbiter/oil-field-' + story.story_id
+  );
+  expect(xml).not.toContain('a'.repeat(24));
+  expect(xml).not.toContain('example.org');
 });
 it('keeps existing static entries available if the selector is unavailable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }));

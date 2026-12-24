@@ -1,0 +1,120 @@
+import { generateSlug } from '@/app/blog/utils/generateSlug';
+import { API_URL_V2 } from '@/constants/api';
+
+export type Headline = {
+  story_id?: string;
+  headline: string;
+  source_name: string;
+  source_url: string;
+  source_published_at: string;
+  source_author?: string;
+  category?: string;
+  intro?: string;
+  is_substantive?: boolean;
+  reviewed_at?: string;
+  image_url?: string;
+  image_credit?: string;
+};
+
+export type NewsStory = Headline & { paragraphs?: string[] };
+export type StoryPage = { story: NewsStory; related: Headline[] };
+
+export function storyPath(story: Headline) {
+  if (!story.story_id || !/^[a-f0-9]{24}$/.test(story.story_id)) return null;
+  return (
+    '/orbiter/' +
+    generateSlug(story.headline.slice(0, 96)) +
+    '-' +
+    story.story_id
+  );
+}
+
+export function isArticle(story: Headline) {
+  return Boolean(
+    story.is_substantive && story.intro && story.reviewed_at && storyPath(story)
+  );
+}
+
+const serverBase = (API_URL_V2 || 'https://monkeys.com.co/api/v2').replace(
+  /\/$/,
+  ''
+);
+
+export async function fetchOrbiterStory(id: string): Promise<StoryPage | null> {
+  if (!/^[a-f0-9]{24}$/.test(id)) return null;
+  const res = await fetch(serverBase + '/orbiter/stories/' + id, {
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(4000),
+  });
+  if ([401, 403, 404, 410].includes(res.status)) return null;
+  if (!res.ok) throw new Error('Orbiter reader unavailable');
+  const data: StoryPage = await res.json();
+  if (
+    data.story?.story_id !== id ||
+    !/^https:\/\//i.test(data.story.source_url)
+  )
+    return null;
+  return data;
+}
+
+export type Headlines = {
+  headlines: Headline[];
+  total: number;
+  publishers?: Record<string, number>;
+  categories?: Record<string, number>;
+};
+export const firstHeadlines = 12;
+
+export async function fetchOrbiterHeadlines(
+  query = '',
+  limit = firstHeadlines,
+  signal?: AbortSignal,
+  publisher = '',
+  category = '',
+  indexOnly = false
+): Promise<Headlines> {
+  const server = typeof window === 'undefined';
+  const base = server ? serverBase : '/api/v2';
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (query) params.set('q', query);
+  if (publisher) params.set('publisher', publisher);
+  if (category) params.set('category', category);
+  if (indexOnly) params.set('index', '1');
+  const res = await fetch(`${base}/orbiter/headlines?${params}`, {
+    credentials: 'omit',
+    cache: server ? 'no-store' : 'no-cache',
+    signal:
+      signal && AbortSignal.any
+        ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
+        : AbortSignal.timeout(4000),
+  });
+  if (res.status === 404 || res.status === 403 || res.status === 401)
+    return { headlines: [], total: 0 };
+  if (!res.ok) throw new Error('Headlines unavailable');
+  const data: Headlines = await res.json();
+  if (!Array.isArray(data?.headlines)) throw new Error('Incomplete headlines');
+  const headlines = data.headlines.filter(
+    (h) =>
+      typeof h?.headline === 'string' &&
+      typeof h.source_name === 'string' &&
+      typeof h.source_url === 'string' &&
+      /^https:\/\//i.test(h.source_url) &&
+      Number.isFinite(Date.parse(h.source_published_at)) &&
+      // Older gateways return the full batch without applying the search.
+      (!query ||
+        typeof data.total === 'number' ||
+        `${h.headline} ${h.source_name}`
+          .toLowerCase()
+          .includes(query.toLowerCase()))
+  );
+  return {
+    categories: data.categories,
+    publishers: data.publishers,
+    headlines: indexOnly
+      ? headlines.filter(isArticle)
+      : headlines.slice(0, limit),
+    total: data.total ?? headlines.length,
+  };
+}
