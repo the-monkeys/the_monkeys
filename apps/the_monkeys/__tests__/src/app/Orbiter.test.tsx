@@ -242,6 +242,7 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
   expect(screen.queryByText(wire.headline)).toBeNull();
   expect(screen.getByText('Updating headlines…')).toBeDefined();
   expect(await screen.findByText('Updated brief')).toBeDefined();
+  expect(screen.queryByText(/Last 7 days/)).toBeNull();
   expect(screen.queryByText(lead.headline)).toBeNull();
   expect(get.mock.calls[0][0]).toContain('index=1');
   expect(screen.queryByText(wire.headline)).toBeNull();

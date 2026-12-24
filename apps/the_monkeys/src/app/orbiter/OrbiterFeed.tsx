@@ -322,8 +322,7 @@ export function OrbiterFeed({
     <span role='status'>Updating headlines…</span>
   ) : (
     <>
-      <span>{total}</span> {total === 1 ? 'headline' : 'headlines'} · Last 7
-      days
+      <span>{total}</span> {total === 1 ? 'headline' : 'headlines'}
     </>
   );
   // Only split into columns when the stream has at least four stories.
