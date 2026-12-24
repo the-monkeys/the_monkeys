@@ -12,6 +12,7 @@ import {
   type Headlines,
   fetchOrbiterHeadlines,
   firstHeadlines,
+  isArticle,
   storyPath,
 } from '@/lib/orbiterHeadlines';
 import { canonicalPostTitleSlug } from '@/lib/postUrl';
@@ -284,6 +285,21 @@ export function OrbiterFeed({
       ),
     initialData: page.seed,
     initialDataUpdatedAt: page.changed ? 0 : undefined,
+    // Preview only matches from the last visible window. React Query discards
+    // the preview on success or failure and never stores it as a full result.
+    placeholderData: (previous) => {
+      if (!previous) return;
+      const headlines = previous.headlines
+        .filter(
+          (story) =>
+            (!publisher || story.source_name === publisher) &&
+            (briefs
+              ? isArticle(story)
+              : !category || story.category === category)
+        )
+        .slice(0, limit);
+      return { ...previous, headlines, total: headlines.length };
+    },
     staleTime: 4000,
     refetchInterval: 5000,
     refetchOnWindowFocus: 'always',
@@ -298,6 +314,14 @@ export function OrbiterFeed({
   } = feed.data ?? { headlines: [], total: 0 };
   const more = Math.min(24, total - stories.length);
   const hasNews = stories.length > 0;
+  const countLabel = feed.isPlaceholderData ? (
+    <span role='status'>Updating headlines…</span>
+  ) : (
+    <>
+      <span>{total}</span> {total === 1 ? 'headline' : 'headlines'} · Last 7
+      days
+    </>
+  );
   // Only split into columns when the stream has at least four stories.
   const hasStream = stories.length >= 7;
   const frontCount = hasStream ? 8 : 3;
@@ -332,12 +356,7 @@ export function OrbiterFeed({
     const seed =
       source === publisher && section === category
         ? { headlines: stories.slice(0, size), total, publishers, categories }
-        : {
-            headlines: [],
-            total: 0,
-            publishers: section === category ? publishers : {},
-            categories,
-          };
+        : undefined;
     setPage({
       limit: size,
       publisher: source,
@@ -482,11 +501,10 @@ export function OrbiterFeed({
       )}
       {hasNews && !secondary && (
         <p className='mb-3 text-sm text-gray-600 dark:text-gray-400'>
-          <span>{total}</span> {total === 1 ? 'headline' : 'headlines'} · Last 7
-          days
+          {countLabel}
         </p>
       )}
-      {(publisher || category) && !hasNews && (
+      {(publisher || category || feed.isPending) && !hasNews && (
         <p role='status' className='pb-6 text-sm'>
           {feed.isFetching
             ? 'Loading headlines…'
@@ -503,7 +521,7 @@ export function OrbiterFeed({
             <h2 className='border-t-2 border-current pt-3 font-dm_sans text-xl font-bold tracking-tight'>
               More news{' '}
               <span className='ml-2 text-xs font-normal tracking-normal text-gray-600 dark:text-gray-400'>
-                <span>{total}</span> headlines · Last 7 days
+                {countLabel}
               </span>
             </h2>
             <ol className='divide-y divide-gray-200 dark:divide-border-dark'>

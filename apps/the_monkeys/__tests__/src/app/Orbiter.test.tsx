@@ -217,7 +217,10 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
   };
   const get = vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ headlines: [lead], total: 1 }),
+    json: async () => ({
+      headlines: [{ ...lead, headline: 'Updated brief' }],
+      total: 1,
+    }),
   });
   vi.stubGlobal('fetch', get);
   render(
@@ -234,7 +237,12 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
     screen.getByText(wire.headline).closest('a')?.getAttribute('href')
   ).toMatch(/^\/orbiter\//);
   fireEvent.click(screen.getByRole('button', { name: 'Briefs only' }));
-  expect(await screen.findByText(lead.headline)).toBeDefined();
+  // The first response is still pending. Only known matches should remain.
+  expect(screen.getByText(lead.headline)).toBeDefined();
+  expect(screen.queryByText(wire.headline)).toBeNull();
+  expect(screen.getByText('Updating headlines…')).toBeDefined();
+  expect(await screen.findByText('Updated brief')).toBeDefined();
+  expect(screen.queryByText(lead.headline)).toBeNull();
   expect(get.mock.calls[0][0]).toContain('index=1');
   expect(screen.queryByText(wire.headline)).toBeNull();
 });
