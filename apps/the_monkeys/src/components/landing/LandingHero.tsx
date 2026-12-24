@@ -19,7 +19,6 @@ import { fromMetaBlog } from '@/utils/blogCardAdapters';
 import { isNonValidBannerImage } from '@/utils/imageUtils';
 import { purifyHTMLString } from '@/utils/purifyHTML';
 
-import { Orbit } from './HomeTabs';
 import { LandingFeaturedEvent } from './LandingFeaturedEvent';
 
 const focusRing =
@@ -92,7 +91,7 @@ export function LandingHero({
                       className={`relative isolate flex min-h-[380px] min-[375px]:min-h-[320px] flex-1 flex-col justify-end gap-3 overflow-hidden bg-[#10151b] p-5 text-white sm:min-h-[400px] sm:p-7 ${focusRing}`}
                     >
                       <div className='mb-auto flex flex-wrap items-center gap-2 pr-10 text-[11px] font-bold uppercase tracking-[0.14em]'>
-                        <Orbit size={24} /> In focus{' '}
+                        In focus{' '}
                         {topic && (
                           <span className='ml-2 max-w-full truncate text-white/80'>
                             {topic}
@@ -173,7 +172,7 @@ export function LandingHero({
               prefetch={false}
               className='hidden items-center gap-2 rounded-[14px] bg-[#191b20] px-4 py-3.5 font-semibold text-white hover:bg-black dark:border dark:border-border-dark xl:flex'
             >
-              <Orbit size={25} /> Orbiter{' '}
+              Orbiter{' '}
               <span className='ml-auto text-sm font-medium'>Latest briefs</span>
               <Icon name='RiArrowRight' size={18} />
             </Link>
