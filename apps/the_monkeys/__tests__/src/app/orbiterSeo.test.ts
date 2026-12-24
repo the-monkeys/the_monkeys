@@ -1,0 +1,71 @@
+import { generateMetadata as storyMetadata } from '@/app/orbiter/[slug]/page';
+import { generateMetadata } from '@/app/orbiter/page';
+import { afterEach, expect, it, vi } from 'vitest';
+
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  cache: (fn: unknown) => fn,
+}));
+vi.mock('@/app/orbiter/OrbiterFeed', () => ({}));
+vi.mock('@/app/orbiter/editor', () => ({}));
+vi.mock('@/lib/seoCatalog', () => ({ fetchOrbiterPosts: async () => [] }));
+afterEach(() => vi.unstubAllGlobals());
+
+const story = {
+  story_id: 'a'.repeat(24),
+  headline: 'New findings',
+  source_name: 'Daily',
+  source_url: 'https://example.org/source',
+  source_published_at: '2026-12-24T03:00:00Z',
+  reviewed_at: '2026-12-24T03:30:00Z',
+  intro: 'Our introduction',
+  is_substantive: true,
+  paragraphs: ['Our introduction', 'More context'],
+};
+const url = 'https://monkeys.com.co/orbiter';
+
+it('gives the newsroom its own canonical, preview and crawler controls', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ headlines: [story] }))
+  );
+  expect(await generateMetadata({})).toMatchObject({
+    alternates: { canonical: url },
+    openGraph: { url, title: expect.stringContaining('Orbiter') },
+    twitter: {
+      card: 'summary_large_image',
+      title: expect.stringContaining('Orbiter'),
+    },
+    robots: { index: true, googleBot: { 'max-image-preview': 'large' } },
+  });
+  expect(
+    (await generateMetadata({ searchParams: { q: 'news' } })).robots
+  ).toMatchObject({ index: false });
+});
+
+it('keeps article previews on Monkeys and excludes wire-only pages', async () => {
+  const slug = 'new-findings-' + story.story_id;
+  const canonical = url + '/' + slug;
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ story }))
+    .mockResolvedValueOnce(
+      Response.json({
+        story: { ...story, is_substantive: false, paragraphs: [] },
+      })
+    );
+  vi.stubGlobal('fetch', get);
+  expect(await storyMetadata({ params: { slug } })).toMatchObject({
+    alternates: { canonical },
+    openGraph: {
+      type: 'article',
+      url: canonical,
+      publishedTime: story.reviewed_at,
+    },
+    robots: { index: true },
+  });
+  expect((await storyMetadata({ params: { slug } })).robots).toMatchObject({
+    index: false,
+    follow: true,
+  });
+});
