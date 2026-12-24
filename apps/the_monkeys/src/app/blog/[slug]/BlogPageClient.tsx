@@ -36,6 +36,8 @@ import { BlogArticleBody } from '../components/BlogArticleBody';
 import { BlogReactionsContainer } from '../components/BlogReactions';
 import { BlogRecommendations } from '../components/BlogRecommendations';
 import { BlogScopeLine } from '../components/BlogScopeLine';
+import { OrbiterHeader } from '../components/OrbiterHeader';
+import { orbiterBrief } from './orbiterBrief';
 
 interface BlogPageClientProps {
   urlBlogId: string;
@@ -139,7 +141,7 @@ const BlogPageClient = ({
   const blogTitle = blog?.blog?.blocks?.[0]?.data?.text;
   const sanitizedBlogTitle = purifyHTMLString(blogTitle);
 
-  const blogDataWithoutHeading = () => withoutPostTitle(blog?.blog);
+  const brief = orbiterBrief(blog);
 
   return (
     <>
@@ -167,25 +169,29 @@ const BlogPageClient = ({
         href={`/blog/${fullSlug}`}
       >
         <div className='px-4'>
-          <Container className='pt-4 sm:pt-6 pb-6 max-w-3xl flex flex-col items-center gap-3 border-b-1 border-border-light/80 dark:border-border-dark/80'>
-            <p className='text-sm opacity-90'>
-              {moment(date).format('MMM DD, yyyy')}
-              {' / '}
-              {moment(date).utc().format('hh:mm A')} UTC
-            </p>
+          {brief ? (
+            <OrbiterHeader blog={blog} source={brief.source} />
+          ) : (
+            <Container className='pt-4 sm:pt-6 pb-6 max-w-3xl flex flex-col items-center gap-3 border-b-1 border-border-light/80 dark:border-border-dark/80'>
+              <p className='text-sm opacity-90'>
+                {moment(date).format('MMM DD, yyyy')}
+                {' / '}
+                {moment(date).utc().format('hh:mm A')} UTC
+              </p>
 
-            <BlogScopeLine
-              groupSlug={blog.group_slug}
-              audience={blog.audience}
-            />
+              <BlogScopeLine
+                groupSlug={blog.group_slug}
+                audience={blog.audience}
+              />
 
-            <BlogHeading
-              title={sanitizedBlogTitle || 'Untitled Post'}
-              className='pt-1 pb-4 font-dm_sans font-semibold text-[28px] sm:text-3xl md:text-4xl !leading-[1.32] text-center'
-            />
+              <BlogHeading
+                title={sanitizedBlogTitle || 'Untitled Post'}
+                className='pt-1 pb-4 font-dm_sans font-semibold text-[28px] sm:text-3xl md:text-4xl !leading-[1.32] text-center'
+              />
 
-            <UserInfoCardBlogPage id={authorId} />
-          </Container>
+              <UserInfoCardBlogPage id={authorId} />
+            </Container>
+          )}
         </div>
         {/* removing ads unit bcz currently we have issue in google ads account */}
         {/* <AdUnit slot='4598536509' /> */}
@@ -194,7 +200,7 @@ const BlogPageClient = ({
             <PostArticleCanvas className='px-1 pb-4 overflow-hidden'>
               <BlogArticleBody
                 key={blogId}
-                data={blogDataWithoutHeading()}
+                data={withoutPostTitle(brief?.document ?? blog.blog)}
                 sensitive={!isPublicContentSafe(blog)}
               />
             </PostArticleCanvas>

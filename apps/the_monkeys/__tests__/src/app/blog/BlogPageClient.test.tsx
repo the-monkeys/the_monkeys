@@ -122,6 +122,87 @@ const mockedArticleHook = vi.mocked(useGetPublishedBlogDetailByBlogId);
 const mockedGroupDetail = vi.mocked(useGroupDetail);
 
 describe('BlogPageClient', () => {
+  it('shows the credited source, original author and original date without a raw URL or duplicate footer', () => {
+    const url = 'https://example.org/stories/42';
+    const text = 'Source: Example Press · By Jo Lin, 8 March 2026. ' + url;
+    const article: Blog = {
+      ...publicBlog,
+      audience: 'public',
+      orbiter_source: {
+        publisher: 'Example Press',
+        author: 'Jo Lin',
+        published_at: '2026-03-08T23:30:00Z',
+        url,
+      },
+      blog: {
+        ...publicBlog.blog,
+        blocks: [
+          ...publicBlog.blog.blocks,
+          {
+            id: 'body',
+            type: 'paragraph',
+            data: { text: 'Original brief.' },
+            author: [],
+            time: 1,
+          },
+          {
+            id: 'credit',
+            type: 'paragraph',
+            data: { text },
+            author: [],
+            time: 1,
+          },
+        ],
+      },
+    };
+    mockedArticleHook.mockReturnValue({
+      blog: article,
+      isLoading: false,
+      isError: false,
+    });
+    const { container } = render(
+      <BlogPageClient urlBlogId='123' fullSlug='post-123' />
+    );
+    expect(
+      screen.getByRole('link', { name: 'Example Press' }).getAttribute('href')
+    ).toBe(url);
+    expect(screen.getByText('By Jo Lin')).toBeTruthy();
+    expect(screen.getByText('8 March 2026')).toBeTruthy();
+    expect(container.textContent).toContain('Original brief.');
+    expect(container.textContent).not.toContain(url);
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+    expect(article.blog.blocks).toHaveLength(3);
+  });
+
+  it('keeps a normal article with a source paragraph in its original reader', () => {
+    const text = 'Source: Example Press, 8 March 2026. https://example.org';
+    mockedArticleHook.mockReturnValue({
+      blog: {
+        ...publicBlog,
+        blog: {
+          ...publicBlog.blog,
+          blocks: [
+            ...publicBlog.blog.blocks,
+            {
+              id: 'credit',
+              type: 'paragraph',
+              data: { text },
+              author: [],
+              time: 1,
+            },
+          ],
+        },
+      },
+      isLoading: false,
+      isError: false,
+    });
+    const html = renderToStaticMarkup(
+      <BlogPageClient urlBlogId='123' fullSlug='post-123' />
+    );
+    expect(html).toContain(text);
+    expect(html).not.toContain('Research brief');
+  });
+
   it('does not mount article content or snapshot controls while the shared gate is locked', () => {
     mockedArticleHook.mockReturnValue({
       blog: { ...publicBlog, is_nsfw: true },
