@@ -1,11 +1,33 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { fetchOrbiterHeadlines } from './orbiterHeadlines';
+import { fetchOrbiterHeadlines, fetchOrbiterStory } from './orbiterHeadlines';
 import { fetchOrbiterPosts } from './seoCatalog';
 import { publicSitemapResponse } from './sitemapXml';
 
 afterEach(() => vi.unstubAllGlobals());
 const request = new Request('https://monkeys.com.co/sitemap.xml?static=1');
+
+it('lets a cold gateway finish before server rendering gives up', async () => {
+  vi.stubGlobal('window', undefined);
+  const id = 'b'.repeat(24);
+  // Simulate a response just inside the gateway's deadline without a real timer.
+  vi.stubGlobal('AbortSignal', {
+    timeout: (ms: number) => ({ aborted: ms <= 9000 }),
+  });
+  vi.stubGlobal('fetch', async (_url: string, { signal }: RequestInit) => {
+    expect(signal?.aborted).toBe(false);
+    return Response.json({
+      story: { story_id: id, source_url: 'https://example.org/news' },
+      headlines: [],
+    });
+  });
+  const [story, feed] = await Promise.all([
+    fetchOrbiterStory(id),
+    fetchOrbiterHeadlines(),
+  ]);
+  expect(story?.story.story_id).toBe(id);
+  expect(feed.total).toBe(0);
+});
 
 it('uses only the public headlines route and tolerates an older gateway', async () => {
   const h = {

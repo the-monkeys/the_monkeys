@@ -52,6 +52,8 @@ const serverBase = (API_URL_V2 || 'https://monkeys.com.co/api/v2').replace(
   /\/$/,
   ''
 );
+// The shared gateway reader may take nine seconds on a cold archive scan.
+const serverTimeoutMs = 10_000;
 
 export async function fetchOrbiterStory(id: string): Promise<StoryPage | null> {
   if (!/^[a-f0-9]{24}$/.test(id)) return null;
@@ -59,7 +61,7 @@ export async function fetchOrbiterStory(id: string): Promise<StoryPage | null> {
     credentials: 'omit',
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(serverTimeoutMs),
   });
   if ([401, 403, 404, 410].includes(res.status)) return null;
   if (!res.ok) throw new Error('Orbiter reader unavailable');
@@ -95,13 +97,14 @@ export async function fetchOrbiterHeadlines(
   if (publisher) params.set('publisher', publisher);
   if (category) params.set('category', category);
   if (indexOnly) params.set('index', '1');
+  const deadline = AbortSignal.timeout(server ? serverTimeoutMs : 4000);
   const res = await fetch(`${base}/orbiter/headlines?${params}`, {
     credentials: 'omit',
     cache: server ? 'no-store' : 'no-cache',
     signal:
       signal && AbortSignal.any
-        ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
-        : AbortSignal.timeout(4000),
+        ? AbortSignal.any([signal, deadline])
+        : deadline,
   });
   if (res.status === 404 || res.status === 403 || res.status === 401)
     return { headlines: [], total: 0 };
