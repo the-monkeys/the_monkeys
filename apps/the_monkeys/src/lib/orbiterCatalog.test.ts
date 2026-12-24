@@ -76,6 +76,7 @@ it('includes substantive stories without indexing wire headlines or remote URLs'
     reviewed_at: '2026-12-24T06:00:00Z',
     intro: 'A brief',
     is_substantive: true,
+    seo_eligible: true,
     story_id: 'f'.repeat(24),
   };
   vi.stubGlobal(
@@ -88,6 +89,8 @@ it('includes substantive stories without indexing wire headlines or remote URLs'
               headlines: [
                 story,
                 { ...story, story_id: 'a'.repeat(24), is_substantive: false },
+                { ...story, story_id: 'b'.repeat(24), seo_eligible: false },
+                { ...story, story_id: 'c'.repeat(24), seo_eligible: undefined },
               ],
             }
           : { catalog_version: '1', blogs: [] },
@@ -98,6 +101,8 @@ it('includes substantive stories without indexing wire headlines or remote URLs'
     'https://monkeys.com.co/orbiter/oil-field-' + story.story_id
   );
   expect(xml).not.toContain('a'.repeat(24));
+  expect(xml).not.toContain('b'.repeat(24));
+  expect(xml).not.toContain('c'.repeat(24));
   expect(xml).not.toContain('example.org');
 });
 it('keeps existing static entries available if the selector is unavailable', async () => {

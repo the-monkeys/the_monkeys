@@ -5,7 +5,7 @@ import { buildTopicSitemap } from '@/app/topics/sitemap';
 import {
   briefDate,
   fetchOrbiterHeadlines,
-  isArticle,
+  isIndexableStory,
   storyPath,
 } from '@/lib/orbiterHeadlines';
 import { nsfwSeoEnabled } from '@/lib/searchCrawler';
@@ -93,8 +93,8 @@ export async function publicSitemapResponse(
         fetchOrbiterPosts().catch(() => []),
         fetchOrbiterHeadlines('', 0, undefined, '', '', true).catch(() => null),
       ]);
-      const articles = news?.headlines.filter(isArticle) ?? [];
-      if (briefs.length || articles.length)
+      const articles = news?.headlines.filter(isIndexableStory) ?? [];
+      if (briefs.length || news?.headlines.length)
         urls.push({
           url: SITE_URL + '/orbiter',
           changeFrequency: 'hourly',

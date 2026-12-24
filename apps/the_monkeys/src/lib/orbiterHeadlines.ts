@@ -11,6 +11,7 @@ export type Headline = {
   category?: string;
   intro?: string;
   is_substantive?: boolean;
+  seo_eligible?: boolean;
   review_status?: string;
   generated_at?: string;
   reviewed_at?: string;
@@ -41,6 +42,10 @@ export function isArticle(story: Headline) {
   return Boolean(
     story.is_substantive && story.intro && briefDate(story) && storyPath(story)
   );
+}
+
+export function isIndexableStory(story: Headline) {
+  return story.seo_eligible === true && isArticle(story);
 }
 
 const serverBase = (API_URL_V2 || 'https://monkeys.com.co/api/v2').replace(

@@ -20,6 +20,7 @@ const story = {
   reviewed_at: '2026-12-24T03:30:00Z',
   intro: 'Our introduction',
   is_substantive: true,
+  seo_eligible: true,
   paragraphs: ['Our introduction', 'More context'],
 };
 const url = 'https://monkeys.com.co/orbiter';
@@ -59,6 +60,20 @@ it('keeps the hub indexable when the newest headlines push briefs below the firs
   );
   expect((await generateMetadata({})).robots).toMatchObject({ index: false });
   expect(get).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the archive and unknown launch status out of search even after a new brief', async () => {
+  for (const seo_eligible of [false, undefined]) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ story: { ...story, seo_eligible } }))
+    );
+    const slug = 'new-findings-' + story.story_id;
+    expect(await storyMetadata({ params: { slug } })).toMatchObject({
+      robots: { index: false, follow: true },
+      openGraph: { type: 'website' },
+    });
+  }
 });
 
 it('keeps article previews on Monkeys and excludes wire-only pages', async () => {

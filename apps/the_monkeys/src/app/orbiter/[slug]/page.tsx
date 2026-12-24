@@ -9,6 +9,7 @@ import {
   briefDate,
   fetchOrbiterStory,
   isArticle,
+  isIndexableStory,
   storyPath,
 } from '@/lib/orbiterHeadlines';
 import {
@@ -34,6 +35,7 @@ const read = cache(async (slug: string) => {
   return {
     ...data,
     article,
+    indexable: article && isIndexableStory(story),
     url: SITE_URL + path,
     title: normalizeSeoText(story.headline, 320),
     image: new URL(photograph(story).src, SITE_URL).href,
@@ -41,15 +43,15 @@ const read = cache(async (slug: string) => {
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { story, title, article, url, image } = await read(params.slug);
+  const { story, title, indexable, url, image } = await read(params.slug);
   const description = normalizeSeoText(story.intro || title, 180);
   return {
     title,
     description,
     alternates: { canonical: url },
-    robots: article ? indexRobots : noIndexFollowRobots,
+    robots: indexable ? indexRobots : noIndexFollowRobots,
     openGraph: {
-      ...(article
+      ...(indexable
         ? {
             type: 'article',
             publishedTime: briefDate(story),
@@ -82,7 +84,7 @@ const date = new Intl.DateTimeFormat('en-GB', {
 });
 
 export default async function StoryReader({ params }: Props) {
-  const { story, related, title, url, image, article } = await read(
+  const { story, related, title, url, image, article, indexable } = await read(
     params.slug
   );
   const photo = photograph(story);
@@ -91,7 +93,7 @@ export default async function StoryReader({ params }: Props) {
   const publisher = { '@type': 'Organization', name: 'Monkeys', url: SITE_URL };
   return (
     <div className='min-w-0 pb-14 [overflow-wrap:anywhere]'>
-      {article && (
+      {indexable && (
         <JsonLd
           data={{
             '@context': 'https://schema.org',

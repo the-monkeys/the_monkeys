@@ -8,6 +8,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import {
   fetchOrbiterHeadlines,
   isArticle,
+  isIndexableStory,
   storyPath,
 } from '@/lib/orbiterHeadlines';
 import { canonicalPostTitleSlug } from '@/lib/postUrl';
@@ -80,7 +81,7 @@ export default async function OrbiterPage({ searchParams }: PageProps) {
     : catalog;
   const links = [
     ...(headlines?.headlines
-      .filter(isArticle)
+      .filter(isIndexableStory)
       .map((story) => SITE_URL + storyPath(story)) ?? []),
     ...(posts?.map(
       (p) =>
