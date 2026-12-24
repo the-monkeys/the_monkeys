@@ -304,7 +304,11 @@ export function OrbiterFeed({
     refetchInterval: 5000,
     refetchOnWindowFocus: 'always',
     gcTime: 0,
-    retry: false,
+    retry: (attempt, error) =>
+      page.changed &&
+      attempt === 0 &&
+      (error.name === 'TimeoutError' || error instanceof TypeError),
+    retryDelay: 250,
   });
   const {
     headlines: stories,

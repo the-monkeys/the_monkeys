@@ -247,6 +247,44 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
   expect(screen.queryByText(wire.headline)).toBeNull();
 });
 
+it('keeps matching headlines through a filter timeout but clears them on denial', async () => {
+  vi.useFakeTimers();
+  const page = {
+    headlines: [
+      {
+        headline: 'World report',
+        category: 'World',
+        source_name: 'Test Wire',
+        source_url: 'https://example.org/world',
+        source_published_at: new Date().toISOString(),
+      },
+    ],
+    total: 1,
+    categories: { World: 1 },
+  };
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => page })
+    .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'))
+    .mockResolvedValueOnce({ ok: false, status: 403 });
+  vi.stubGlobal('fetch', get);
+  render(<OrbiterFeed posts={[]} headlines={page} />);
+  const tick = async (ms: number) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'World' }));
+  await tick(20);
+  fireEvent.click(screen.getByRole('button', { name: 'Latest news' }));
+  await tick(20);
+  expect(screen.getByText('World report')).toBeDefined();
+  expect(screen.getByText('Updating headlines…')).toBeDefined();
+  await tick(1000);
+  expect(screen.queryByText('World report')).toBeNull();
+  expect(get).toHaveBeenCalledTimes(3);
+});
+
 it('refreshes the open page, preserves the last good result on failure and drops withdrawals', async () => {
   vi.useFakeTimers();
   const story = {
