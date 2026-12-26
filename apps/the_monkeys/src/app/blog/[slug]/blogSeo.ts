@@ -20,7 +20,6 @@ import {
 import { Blog } from '@/services/blog/blogTypes';
 import { GetProfileInfoByIdResponse } from '@/services/profile/userApiTypes';
 
-import { orbiterBrief } from './orbiterBrief';
 import {
   type BlogSeoOptions,
   canIndexRestricted,
@@ -34,11 +33,9 @@ export function getBlogIdFromSlug(slug: string): string {
 }
 
 function blogContent(blog: Blog) {
-  const brief = orbiterBrief(blog);
-  const content = getPostSeoContent(brief?.document ?? blog.blog);
+  const content = getPostSeoContent(blog.blog);
   return {
     ...content,
-    source: brief?.source,
     description:
       normalizeSeoText(
         typeof blog.seo_description === 'string' ? blog.seo_description : '',
@@ -153,7 +150,6 @@ export function buildBlogJsonLd(
   const content = blogContent(blog);
   const slug = canonicalBlogSlug(blog);
   const url = absoluteUrl(`/blog/${slug}`);
-  const { source } = content;
   return {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -167,25 +163,7 @@ export function buildBlogJsonLd(
       ...(authorUsername ? { url: absoluteUrl(`/${authorUsername}`) } : {}),
     },
     publisher: publisherOrg(),
-    isPartOf: source
-      ? {
-          '@type': 'CollectionPage',
-          url: absoluteUrl('/orbiter'),
-          name: 'Orbiter',
-          isPartOf: { '@id': MONKEYS_WEBSITE_ID },
-        }
-      : { '@id': MONKEYS_WEBSITE_ID },
-    ...(source && {
-      citation: {
-        '@type': 'CreativeWork',
-        publisher: { '@type': 'Organization', name: source.publisher },
-        ...(source.author && {
-          author: { '@type': 'Person', name: source.author },
-        }),
-        ...(source.url && { url: source.url }),
-        ...(source.published_at && { datePublished: source.published_at }),
-      },
-    }),
+    isPartOf: { '@id': MONKEYS_WEBSITE_ID },
     datePublished: blog.published_time,
     dateModified: postModificationTime(blog),
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },

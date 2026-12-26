@@ -4,9 +4,7 @@ import { useEffect, useState } from 'react';
 
 import Link from 'next/link';
 
-import { BlogImage } from '@/components/blog/getBlogContent';
 import Icon from '@/components/icon';
-import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import {
   type Headline,
   type Headlines,
@@ -15,11 +13,8 @@ import {
   isArticle,
   storyPath,
 } from '@/lib/orbiterHeadlines';
-import { canonicalPostTitleSlug } from '@/lib/postUrl';
 import { normalizeSeoText } from '@/lib/seo';
 import { getRelativeTime } from '@/lib/utils';
-import type { MetaBlog } from '@/services/blog/blogTypes';
-import { isNonValidBannerImage } from '@/utils/imageUtils';
 import { useQuery } from '@tanstack/react-query';
 
 import { StoryPhoto } from './StoryPhoto';
@@ -149,125 +144,11 @@ function NewsLink({
   );
 }
 
-function Briefs({
-  posts,
-  secondary,
-}: {
-  posts: MetaBlog[];
-  secondary: boolean;
-}) {
-  const [selected, setSelected] = useState('');
-  const topics = Array.from(new Set(posts.flatMap((p) => p.tags)))
-    .filter((t) => t.trim() && t.toLowerCase() !== 'latest' && t.length <= 28)
-    .slice(0, 4);
-  const shown =
-    selected && topics.includes(selected)
-      ? posts.filter((p) => p.tags.includes(selected))
-      : posts;
-  return (
-    <section
-      aria-label='Latest briefs'
-      className={
-        secondary ? 'min-w-0 border-t-2 border-current pt-3' : 'max-w-3xl'
-      }
-    >
-      <h2 className='font-dm_sans text-xl font-bold tracking-tight'>
-        Monkeys briefs
-      </h2>
-      {topics.length > 0 && (
-        <div
-          role='group'
-          aria-label='Filter Monkeys briefs'
-          className='mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium'
-        >
-          {['', ...topics].map((t) => (
-            <button
-              key={t}
-              type='button'
-              aria-pressed={t === selected}
-              onClick={() => setSelected(t)}
-              className='border-b-2 border-transparent pb-1 text-gray-600 [overflow-wrap:anywhere] aria-pressed:border-brand-orange aria-pressed:text-black dark:text-gray-400 dark:aria-pressed:text-white'
-            >
-              {t || 'Latest'}
-            </button>
-          ))}
-        </div>
-      )}
-      {shown.map((p, i) => {
-        const title = normalizeSeoText(p.title, 240);
-        const summary = normalizeSeoText(
-          p.seo_description || p.first_paragraph,
-          300
-        );
-        return (
-          <article
-            key={p.blog_id}
-            className='relative border-b border-gray-200 py-5 last:border-0 dark:border-border-dark'
-          >
-            {!isNonValidBannerImage(p.first_image) && (
-              <div className='relative mb-3 aspect-[2] overflow-hidden rounded-lg'>
-                <BlogImage
-                  content={p}
-                  image={p.first_image}
-                  priority={!secondary && i === 0}
-                  title={title}
-                  sizes={
-                    secondary
-                      ? '(min-width:1024px) 310px, 95vw'
-                      : '(min-width:768px) 720px, 95vw'
-                  }
-                  className='absolute inset-0 object-cover'
-                />
-              </div>
-            )}
-            <Link
-              href={`/blog/${canonicalPostTitleSlug(p.title, p.canonical_slug, p.blog_id)}-${p.blog_id}`}
-              prefetch={false}
-              className='group block after:absolute after:inset-0'
-            >
-              <div className='flex flex-wrap items-center gap-x-2 text-xs font-semibold text-gray-600 dark:text-gray-400'>
-                {p.tags[0]}
-                {p.tags[0] && p.published_time && (
-                  <span aria-hidden='true'>·</span>
-                )}
-                {p.published_time && <Timestamp date={p.published_time} />}
-              </div>
-              <h3
-                className={`mt-1.5 font-dm_sans font-bold leading-tight tracking-tight group-hover:underline [overflow-wrap:anywhere] ${secondary ? 'text-lg' : 'text-2xl'}`}
-              >
-                {title}
-              </h3>
-              {i === 0 && summary && (
-                <p className='mt-2 line-clamp-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300'>
-                  {summary}
-                </p>
-              )}
-            </Link>
-            {p.owner_account_id && (
-              <div className='relative mt-3 w-fit max-w-full text-gray-600 dark:text-gray-300'>
-                <UserInfoCardShowcase
-                  authorID={p.owner_account_id}
-                  avatar
-                  hideDate
-                />
-              </div>
-            )}
-          </article>
-        );
-      })}
-    </section>
-  );
-}
-
 export function OrbiterFeed({
-  posts,
   headlines: initialHeadlines,
-  unavailable = false,
   query = '',
 }: {
-  posts: MetaBlog[];
   headlines?: Headlines;
-  unavailable?: boolean;
   query?: string;
 }) {
   const [ready, setReady] = useState(false);
@@ -466,7 +347,7 @@ export function OrbiterFeed({
           </Link>
         </div>
       )}
-      {feed.isError && !hasNews && !publisher && !category && (
+      {feed.isError && !hasNews && (
         <p role='status' className='pb-5 text-sm'>
           Latest news is temporarily unavailable.{' '}
           <button
@@ -521,92 +402,62 @@ export function OrbiterFeed({
           {countLabel}
         </p>
       )}
-      {(publisher || category || feed.isPending) && !hasNews && (
+      {!hasNews && !feed.isError && (
         <p role='status' className='pb-6 text-sm'>
           {feed.isFetching
             ? 'Loading headlines…'
-            : feed.isError
-              ? 'Headlines are temporarily unavailable'
-              : 'No matching headlines'}
+            : query || publisher || category
+              ? 'No matching headlines'
+              : 'No headlines yet'}
         </p>
       )}
-      <div
-        className={`grid min-w-0 items-start gap-5 ${secondary && posts.length ? 'md:grid-cols-[minmax(0,1fr)_34%]' : ''}`}
-      >
-        {secondary && (
-          <section aria-label='Publisher headlines' className='min-w-0'>
-            <h2 className='border-t-2 border-current pt-3 font-dm_sans text-xl font-bold tracking-tight'>
-              More news{' '}
-              <span className='ml-2 text-xs font-normal tracking-normal text-gray-600 dark:text-gray-400'>
-                {countLabel}
-              </span>
-            </h2>
-            <ol className='divide-y divide-gray-200 dark:divide-border-dark'>
-              {cards.slice(frontCount).map((card) => (
-                <li key={card.key} className='py-4'>
-                  {card}
-                </li>
-              ))}
-            </ol>
-            <div className='flex flex-wrap gap-3 py-3 text-sm font-semibold'>
-              {more > 0 && (
-                <button
-                  type='button'
-                  disabled={feed.isFetching && stories.length < limit}
-                  onClick={() =>
-                    feed.isError
-                      ? void feed.refetch()
-                      : show(stories.length + more)
-                  }
-                  className='flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-3 hover:border-brand-orange disabled:opacity-60 dark:border-border-dark'
-                >
-                  {feed.isError
-                    ? 'Retry headlines'
-                    : more + stories.length === total
-                      ? `Show all ${total} headlines`
-                      : `Show ${more} more headlines`}
-                  <Icon name='RiArrowDownS' size={18} />
-                </button>
-              )}
-              {stories.length > firstHeadlines && (
-                <button
-                  type='button'
-                  className='px-2 py-3 underline underline-offset-4'
-                  onClick={() => show(firstHeadlines)}
-                >
-                  Show fewer headlines
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-        {posts.length > 0 ? (
-          <Briefs posts={posts} secondary={secondary} />
-        ) : (
-          !hasNews &&
-          !publisher &&
-          !category && (
-            <div
-              role='status'
-              className='border-t border-gray-300 py-6 dark:border-border-dark'
-            >
-              <h2 className='text-xl font-bold'>
-                {unavailable
-                  ? 'Briefs are temporarily unavailable'
-                  : query
-                    ? 'No matching briefs'
-                    : 'No briefs published yet'}
-              </h2>
-              <Link
-                href={query ? '/orbiter' : '/'}
-                className='mt-3 inline-block font-medium underline underline-offset-4'
+      {secondary && (
+        <section aria-label='Publisher headlines' className='min-w-0'>
+          <h2 className='border-t-2 border-current pt-3 font-dm_sans text-xl font-bold tracking-tight'>
+            More news{' '}
+            <span className='ml-2 text-xs font-normal tracking-normal text-gray-600 dark:text-gray-400'>
+              {countLabel}
+            </span>
+          </h2>
+          <ol className='divide-y divide-gray-200 dark:divide-border-dark'>
+            {cards.slice(frontCount).map((card) => (
+              <li key={card.key} className='py-4'>
+                {card}
+              </li>
+            ))}
+          </ol>
+          <div className='flex flex-wrap gap-3 py-3 text-sm font-semibold'>
+            {more > 0 && (
+              <button
+                type='button'
+                disabled={feed.isFetching && stories.length < limit}
+                onClick={() =>
+                  feed.isError
+                    ? void feed.refetch()
+                    : show(stories.length + more)
+                }
+                className='flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-3 hover:border-brand-orange disabled:opacity-60 dark:border-border-dark'
               >
-                {query ? 'View all briefs' : 'Explore posts and discussions'}
-              </Link>
-            </div>
-          )
-        )}
-      </div>
+                {feed.isError
+                  ? 'Retry headlines'
+                  : more + stories.length === total
+                    ? `Show all ${total} headlines`
+                    : `Show ${more} more headlines`}
+                <Icon name='RiArrowDownS' size={18} />
+              </button>
+            )}
+            {stories.length > firstHeadlines && (
+              <button
+                type='button'
+                className='px-2 py-3 underline underline-offset-4'
+                onClick={() => show(firstHeadlines)}
+              >
+                Show fewer headlines
+              </button>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

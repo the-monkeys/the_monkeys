@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { fetchOrbiterHeadlines, fetchOrbiterStory } from './orbiterHeadlines';
-import { fetchOrbiterPosts } from './seoCatalog';
 import { publicSitemapResponse } from './sitemapXml';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -86,33 +85,18 @@ it('uses only the public headlines route and tolerates an older gateway', async 
   ).toBe(true);
 });
 
-it('only lists the collection for approved public posts, never the inbox', async () => {
-  const fetchMock = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      catalog_version: '1',
-      blogs: [{ blog_id: 'private', title: 'Secret', audience: 'group_only' }],
-    }),
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  expect(
-    await (await publicSitemapResponse(request, 'posts')).text()
-  ).not.toContain('/orbiter');
-  expect(fetchMock.mock.calls[0][0]).toContain(
-    '/blog/public-catalog?orbiter=1'
-  );
-  expect(fetchMock.mock.calls[0][1].cache).toBe('no-store');
-  fetchMock.mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      catalog_version: '1',
-      blogs: [{ blog_id: 'ok', title: 'Public' }],
-    }),
-  });
+it('uses only the public Gateway for the newsroom sitemap', async () => {
+  const get = vi.fn().mockResolvedValue(Response.json({ headlines: [] }));
+  vi.stubGlobal('fetch', get);
   const xml = await (await publicSitemapResponse(request, 'posts')).text();
-  expect(xml).toContain('https://monkeys.com.co/orbiter</loc>');
-  expect(xml).not.toContain('inbox');
+  expect(xml).not.toContain('/orbiter');
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(get.mock.calls[0][0]).toMatch(
+    /\/orbiter\/headlines\?limit=0&index=1$/
+  );
+  expect(get.mock.calls[0][1].credentials).toBe('omit');
 });
+
 it('includes substantive stories without indexing wire headlines or remote URLs', async () => {
   const story = {
     headline: 'Oil field',
@@ -143,6 +127,7 @@ it('includes substantive stories without indexing wire headlines or remote URLs'
     }))
   );
   const xml = await (await publicSitemapResponse(request, 'posts')).text();
+  expect(xml).toContain('https://monkeys.com.co/orbiter</loc>');
   expect(xml).toContain(
     'https://monkeys.com.co/orbiter/oil-field-' + story.story_id
   );
@@ -153,7 +138,6 @@ it('includes substantive stories without indexing wire headlines or remote URLs'
 });
 it('keeps existing static entries available if the selector is unavailable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400 }));
-  await expect(fetchOrbiterPosts()).rejects.toThrow();
   const result = await publicSitemapResponse(request, 'posts');
   expect(result.status).toBe(200);
   expect(await result.text()).toContain('/discussions</loc>');

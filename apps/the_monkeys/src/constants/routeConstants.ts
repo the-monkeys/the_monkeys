@@ -4,7 +4,7 @@ export const HOME_ROUTE = '/';
 export const LOGIN_ROUTE = '/auth/login';
 export const FEED_ROUTE = '/feed';
 export const isHomeFeed = (path: string) =>
-  ['/', FEED_ROUTE, '/orbiter', '/orbiter/inbox'].includes(path);
+  ['/', FEED_ROUTE, '/orbiter'].includes(path);
 export const ABOUT_ROUTE = '/about';
 export const ACTIVITY_ROUTE = '/activity';
 export const LIBRARY_ROUTE = '/library';

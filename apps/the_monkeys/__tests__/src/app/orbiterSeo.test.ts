@@ -7,8 +7,6 @@ vi.mock('react', async (importOriginal) => ({
   cache: (fn: unknown) => fn,
 }));
 vi.mock('@/app/orbiter/OrbiterFeed', () => ({}));
-vi.mock('@/app/orbiter/editor', () => ({}));
-vi.mock('@/lib/seoCatalog', () => ({ fetchOrbiterPosts: async () => [] }));
 afterEach(() => vi.unstubAllGlobals());
 
 const story = {

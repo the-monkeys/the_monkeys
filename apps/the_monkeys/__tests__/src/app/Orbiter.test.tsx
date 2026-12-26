@@ -1,5 +1,4 @@
 import { OrbiterFeed } from '@/app/orbiter/OrbiterFeed';
-import { normalizePublicPosts } from '@/lib/publicPostMetadata';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -26,13 +25,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-vi.mock('@/hooks/auth/useAuth', () => ({
-  default: () => ({ data: undefined }),
-}));
 it('enables the news filters only once they can receive input', () => {
-  const feed = (
-    <OrbiterFeed posts={[]} headlines={{ headlines: [], total: 0 }} />
-  );
+  const feed = <OrbiterFeed headlines={{ headlines: [], total: 0 }} />;
   const html = renderToString(
     <QueryClientProvider client={new QueryClient()}>{feed}</QueryClientProvider>
   );
@@ -47,70 +41,24 @@ it('enables the news filters only once they can receive input', () => {
   ).toBe(false);
 });
 
-it('shows only public stories with canonical links and resets topic filters', () => {
-  const posts = normalizePublicPosts({
-    blogs: [
-      {
-        blog_id: 'abc',
-        title: 'The chip story',
-        canonical_slug: 'chip-history-abc',
-        tags: ['Technology'],
-        published_time: '2026-11-10T12:00:00Z',
-      },
-      { blog_id: 'xyz', title: 'Earthrise', tags: ['Science'] },
-      { blog_id: 'hidden', title: 'Private draft', is_draft: true },
-      { blog_id: 'group', title: 'Members only', audience: 'group_only' },
-      { blog_id: 'unsafe', title: 'Gated', is_nsfw: true },
-    ],
-  });
-  render(<OrbiterFeed posts={posts} />);
-  expect(screen.queryByText(/Private draft|Members only|Gated/)).toBeNull();
-  expect(
-    screen.getByText('The chip story').closest('a')?.getAttribute('href')
-  ).toBe('/blog/chip-history-abc');
-  fireEvent.click(screen.getByRole('button', { name: 'Science' }));
-  expect(screen.queryByText('The chip story')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Latest' }));
-  expect(screen.getByText('The chip story')).toBeDefined();
-});
-
-it('keeps a text lead when a brief has no cover and uses real article images', () => {
-  const posts = normalizePublicPosts({
-    blogs: [
-      { blog_id: 'a1', title: 'Campus news', tags: ['Education'] },
-      {
-        blog_id: 'a2',
-        title: 'The new banknotes',
-        first_image: '/money.jpg',
-        tags: ['Design'],
-      },
-    ],
-  });
-  render(<OrbiterFeed posts={posts} />);
-  expect(screen.queryByText(/Bill Anders/)).toBeNull();
-  expect(
-    screen
-      .getByText('Campus news')
-      .closest('article')
-      ?.querySelector('img[src*="earthrise"]')
-  ).toBeNull();
-  expect(
-    screen.getByText('Campus news').closest('a')?.getAttribute('href')
-  ).toContain('a1');
-  fireEvent.click(screen.getByRole('button', { name: 'Design' }));
-  expect(screen.queryByText(/Bill Anders/)).toBeNull();
-  expect(screen.getByRole('img', { name: 'The new banknotes' })).toBeDefined();
-});
-
-it('distinguishes an empty search from an unavailable catalog and offers a reset', () => {
-  const view = render(<OrbiterFeed posts={[]} query='stars' />);
-  expect(screen.getByText('No matching briefs')).toBeDefined();
+it('shows a single empty state with a way back from search', () => {
+  render(<OrbiterFeed query='stars' headlines={{ headlines: [], total: 0 }} />);
+  expect(screen.getByRole('status').textContent).toBe('No matching headlines');
   expect(
     screen.getByRole('link', { name: 'Clear search' }).getAttribute('href')
   ).toBe('/orbiter');
-  view.rerender(<OrbiterFeed posts={[]} query='stars' unavailable />);
-  expect(screen.getByText('Briefs are temporarily unavailable')).toBeDefined();
-  expect(screen.queryByText('No matching briefs')).toBeNull();
+});
+
+it('offers a retry when the Gateway is unavailable', async () => {
+  const get = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(Response.json({ headlines: [] }));
+  vi.stubGlobal('fetch', get);
+  render(<OrbiterFeed />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('No headlines yet')).toBeDefined();
+  expect(get).toHaveBeenCalledTimes(2);
 });
 
 it('shows cleared headlines once with the publisher, source time and search', async () => {
@@ -126,10 +74,7 @@ it('shows cleared headlines once with the publisher, source time and search', as
     .mockResolvedValue({ ok: true, json: async () => ({ headlines }) });
   vi.stubGlobal('fetch', get);
   const view = render(
-    <OrbiterFeed
-      posts={[]}
-      headlines={{ headlines: headlines.slice(0, 12), total: 13 }}
-    />
+    <OrbiterFeed headlines={{ headlines: headlines.slice(0, 12), total: 13 }} />
   );
   expect(screen.getAllByText('Space Desk')).toHaveLength(12);
   const front = screen.getByRole('region', { name: 'Top headlines' });
@@ -156,7 +101,6 @@ it('shows cleared headlines once with the publisher, source time and search', as
   view.rerender(
     <OrbiterFeed
       key='launch 5'
-      posts={[]}
       headlines={{ headlines: [headlines[5]], total: 1 }}
       query='launch 5'
     />
@@ -166,7 +110,7 @@ it('shows cleared headlines once with the publisher, source time and search', as
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-it('leads with the newest publisher story before older briefs and filters the entire feed', async () => {
+it('leads with the newest publisher story and filters the entire feed', async () => {
   const headlines = Array.from({ length: 4 }, (_, i) => ({
     headline: 'Market story ' + i,
     source_name: i === 3 ? 'Evening Press' : 'News Desk',
@@ -174,26 +118,12 @@ it('leads with the newest publisher story before older briefs and filters the en
     source_published_at: new Date(Date.now() - i * 60000).toISOString(),
   }));
   const publishers = { 'News Desk': 3, 'Evening Press': 1 };
-  const posts = normalizePublicPosts({
-    blogs: [
-      {
-        blog_id: 'abc',
-        title: 'Older brief',
-        published_time: '2026-01-02T00:00:00Z',
-      },
-    ],
-  });
   const get = vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ headlines: [headlines[3]], total: 1, publishers }),
   });
   vi.stubGlobal('fetch', get);
-  render(
-    <OrbiterFeed
-      posts={posts}
-      headlines={{ headlines, total: 4, publishers }}
-    />
-  );
+  render(<OrbiterFeed headlines={{ headlines, total: 4, publishers }} />);
   expect(
     screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)
   ).toEqual([
@@ -201,7 +131,6 @@ it('leads with the newest publisher story before older briefs and filters the en
     'Market story 1',
     'Market story 2',
     'Market story 3',
-    'Older brief',
   ]);
   fireEvent.change(
     screen.getByRole('combobox', { name: 'Filter by publisher' }),
@@ -210,7 +139,6 @@ it('leads with the newest publisher story before older briefs and filters the en
   expect(await screen.findByText('Market story 3')).toBeDefined();
   expect(get.mock.calls[0][0]).toContain('publisher=Evening+Press');
   expect(screen.queryByText('Market story 0')).toBeNull();
-  expect(screen.getByText('Older brief')).toBeDefined();
 });
 
 it('shows an attributed illustrated lead and filters to briefs without linking out', async () => {
@@ -244,9 +172,7 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
     }),
   });
   vi.stubGlobal('fetch', get);
-  render(
-    <OrbiterFeed posts={[]} headlines={{ headlines: [lead, wire], total: 2 }} />
-  );
+  render(<OrbiterFeed headlines={{ headlines: [lead, wire], total: 2 }} />);
   const link = screen.getByText(lead.headline).closest('a');
   expect(link?.getAttribute('href')).toBe(
     '/orbiter/offshore-oil-and-energy-' + lead.story_id
@@ -293,7 +219,7 @@ it('keeps matching headlines through a filter timeout but clears them on denial'
     .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'))
     .mockResolvedValueOnce({ ok: false, status: 403 });
   vi.stubGlobal('fetch', get);
-  render(<OrbiterFeed posts={[]} headlines={page} />);
+  render(<OrbiterFeed headlines={page} />);
   const tick = async (ms: number) => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
@@ -333,7 +259,7 @@ it('upgrades a headline in place, preserves the brief on failure and drops withd
     .mockResolvedValueOnce({ ok: false, status: 503 })
     .mockResolvedValueOnce({ ok: true, json: async () => ({ headlines: [] }) });
   vi.stubGlobal('fetch', get);
-  render(<OrbiterFeed posts={[]} headlines={{ headlines: [], total: 0 }} />);
+  render(<OrbiterFeed headlines={{ headlines: [], total: 0 }} />);
   const tick = async () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5050);

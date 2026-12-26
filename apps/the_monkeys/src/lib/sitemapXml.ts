@@ -11,7 +11,6 @@ import {
 import { nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { SITE_URL } from '@/lib/seo';
 import {
-  fetchOrbiterPosts,
   fetchPublicCatalogPartition,
   fetchPublicCatalogPartitions,
   isCatalogPartition,
@@ -89,12 +88,16 @@ export async function publicSitemapResponse(
   try {
     if (staticPage) {
       const urls = buildMainSitemap([]);
-      const [briefs, news] = await Promise.all([
-        fetchOrbiterPosts().catch(() => []),
-        fetchOrbiterHeadlines('', 0, undefined, '', '', true).catch(() => null),
-      ]);
+      const news = await fetchOrbiterHeadlines(
+        '',
+        0,
+        undefined,
+        '',
+        '',
+        true
+      ).catch(() => null);
       const articles = news?.headlines.filter(isIndexableStory) ?? [];
-      if (briefs.length || news?.headlines.length)
+      if (news?.headlines.length)
         urls.push({
           url: SITE_URL + '/orbiter',
           changeFrequency: 'hourly',
