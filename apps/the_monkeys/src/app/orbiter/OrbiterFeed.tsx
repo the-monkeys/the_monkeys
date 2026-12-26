@@ -58,6 +58,7 @@ function NewsLink({
   const feature = layout === 'feature';
   const stream = layout === 'stream';
   const href = storyPath(story);
+  const brief = isArticle(story);
   const content = (
     <>
       {photo && (
@@ -97,17 +98,20 @@ function NewsLink({
             {story.source_name}
           </span>
           <Timestamp date={story.source_published_at} />
-          {story.is_substantive &&
-            story.review_status === 'automated_brief' && (
-              <span className='font-normal'>Automated brief</span>
-            )}
+          <span className='font-normal'>
+            {!brief
+              ? 'Headline only'
+              : story.review_status === 'automated_brief'
+                ? 'Automated brief'
+                : 'Monkeys brief'}
+          </span>
         </div>
         <h3
           className={`text-pretty font-bold tracking-[-.02em] underline-offset-4 group-hover:underline ${headlineStyle[layout]}`}
         >
           {normalizeSeoText(story.headline, 320)}
         </h3>
-        {!stream && story.intro && (
+        {!stream && brief && (
           <p
             className={
               'mt-1.5 line-clamp-2 text-pretty text-sm leading-snug ' +

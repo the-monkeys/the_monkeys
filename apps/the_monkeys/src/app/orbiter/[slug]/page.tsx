@@ -43,8 +43,10 @@ const read = cache(async (slug: string) => {
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { story, title, indexable, url, image } = await read(params.slug);
-  const description = normalizeSeoText(story.intro || title, 180);
+  const { story, title, article, indexable, url, image } = await read(
+    params.slug
+  );
+  const description = normalizeSeoText((article && story.intro) || title, 180);
   return {
     title,
     description,

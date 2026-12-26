@@ -232,8 +232,9 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
     headline: 'Commodity prices',
     story_id: '3'.repeat(24),
     source_url: 'https://example.org/prices',
-    is_substantive: false,
-    intro: undefined,
+    review_status: 'headline_only',
+    reviewed_at: lead.generated_at,
+    intro: 'Withdrawn introduction',
   };
   const get = vi.fn().mockResolvedValue({
     ok: true,
@@ -254,6 +255,8 @@ it('shows an attributed illustrated lead and filters to briefs without linking o
   expect(link?.textContent).toContain(lead.intro);
   expect(link?.textContent).toContain(lead.source_author);
   expect(link?.textContent).toContain('Automated brief');
+  expect(screen.getByText('Headline only')).toBeDefined();
+  expect(screen.queryByText(wire.intro)).toBeNull();
   expect(
     screen.getByText(wire.headline).closest('a')?.getAttribute('href')
   ).toMatch(/^\/orbiter\//);
@@ -342,8 +345,10 @@ it('upgrades a headline in place, preserves the brief on failure and drops withd
     screen.getByRole('link', { name: /Just published/ }).getAttribute('href')
   ).toBe(href);
   expect(screen.queryByText('Automated brief')).toBeNull();
+  expect(screen.getByText('Headline only')).toBeDefined();
   expect(screen.getByText('501')).toBeDefined();
   await tick();
+  expect(screen.queryByText('Headline only')).toBeNull();
   expect(
     screen.getByRole('link', { name: /Automated brief/ }).getAttribute('href')
   ).toBe(href);

@@ -76,6 +76,22 @@ it('keeps the archive and unknown launch status out of search even after a new b
   }
 });
 
+it('keeps stale text and article metadata off downgraded headlines', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ story: { ...story, review_status: 'headline_only' } })
+    )
+  );
+  const params = { slug: 'new-findings-' + story.story_id };
+  expect(await storyMetadata({ params })).toMatchObject({
+    robots: { index: false, follow: true },
+    description: story.headline,
+    openGraph: { type: 'website', description: story.headline },
+    twitter: { description: story.headline },
+  });
+});
+
 it('keeps article previews on Monkeys and excludes wire-only pages', async () => {
   const slug = 'new-findings-' + story.story_id;
   const canonical = url + '/' + slug;

@@ -39,8 +39,14 @@ export function briefDate(story: Headline) {
 }
 
 export function isArticle(story: Headline) {
+  // Older gateways omit the status. An explicit downgrade wins over stale fields.
+  const status = story.review_status;
   return Boolean(
-    story.is_substantive && story.intro && briefDate(story) && storyPath(story)
+    (!status || status === 'editorial_brief' || status === 'automated_brief') &&
+      story.is_substantive &&
+      story.intro &&
+      briefDate(story) &&
+      storyPath(story)
   );
 }
 
