@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import Link from 'next/link';
 
@@ -266,6 +266,8 @@ export function OrbiterFeed({
   unavailable?: boolean;
   query?: string;
 }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [page, setPage] = useState({
     limit: firstHeadlines,
     publisher: '',
@@ -374,7 +376,11 @@ export function OrbiterFeed({
   }
   return (
     <div className='min-w-0 pb-16 lg:pb-0'>
-      <div className='mb-4 flex items-center justify-between gap-2 rounded-md bg-[#18202c] px-2 py-1.5 text-white dark:bg-[#232731] lg:flex-wrap lg:px-3'>
+      <fieldset
+        aria-label='News filters'
+        disabled={!ready}
+        className='mb-4 flex min-w-0 items-center justify-between gap-2 rounded-md bg-[#18202c] px-2 py-1.5 text-white disabled:opacity-60 dark:bg-[#232731] lg:flex-wrap lg:px-3'
+      >
         <h1 className='sr-only'>
           Orbiter · {query ? 'Search results' : 'Latest news'}
         </h1>
@@ -447,7 +453,7 @@ export function OrbiterFeed({
             )}
           </select>
         )}
-      </div>
+      </fieldset>
       {query && (
         <div className='mb-4 flex justify-between gap-3 text-sm'>
           <span className='min-w-0 [overflow-wrap:anywhere]'>“{query}”</span>

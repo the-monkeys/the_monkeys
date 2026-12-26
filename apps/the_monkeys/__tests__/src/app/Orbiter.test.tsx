@@ -8,6 +8,7 @@ import {
   render as mount,
   screen,
 } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 
 function render(ui: React.ReactElement) {
@@ -28,6 +29,24 @@ afterEach(() => {
 vi.mock('@/hooks/auth/useAuth', () => ({
   default: () => ({ data: undefined }),
 }));
+it('enables the news filters only once they can receive input', () => {
+  const feed = (
+    <OrbiterFeed posts={[]} headlines={{ headlines: [], total: 0 }} />
+  );
+  const html = renderToString(
+    <QueryClientProvider client={new QueryClient()}>{feed}</QueryClientProvider>
+  );
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  expect(
+    page.querySelector('select[aria-label="News section"]:disabled')
+  ).toBeTruthy();
+  expect(page.querySelector('button[aria-pressed]:disabled')).toBeTruthy();
+  render(feed);
+  expect(
+    screen.getByRole('button', { name: 'Briefs only' }).matches(':disabled')
+  ).toBe(false);
+});
+
 it('shows only public stories with canonical links and resets topic filters', () => {
   const posts = normalizePublicPosts({
     blogs: [
