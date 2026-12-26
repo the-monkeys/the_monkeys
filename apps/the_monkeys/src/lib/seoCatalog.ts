@@ -162,6 +162,17 @@ function catalogPosts(
   return normalizePublicPosts(data);
 }
 
+export async function fetchOrbiterPosts(): Promise<MetaBlog[]> {
+  const data = await getPublicCatalog(
+    new URLSearchParams({ orbiter: '1' }),
+    5000
+  );
+  return catalogPosts(data, 40).sort(
+    (a, b) =>
+      (Date.parse(b.published_time) || 0) - (Date.parse(a.published_time) || 0)
+  );
+}
+
 const restrictedLocationPath = new RegExp(
   '^/blog/[\\p{L}\\p{N}\\p{M}_-]+$',
   'u'

@@ -22,6 +22,43 @@ const makeWrapper = (client: QueryClient) =>
     );
   };
 describe('homepage hook and ordinary-feed compatibility', () => {
+  it.each(['latest', 'trending'] as const)(
+    'recovers a transient %s timeout without falling back to unrelated posts',
+    async (sort) => {
+      const response = {
+        blogs: [],
+        has_more: false,
+        homepage_policy_version: 'homepage-v1',
+      };
+      vi.mocked(fetcherV2)
+        .mockRejectedValueOnce({ isAxiosError: true, code: 'ECONNABORTED' })
+        .mockResolvedValueOnce(response);
+      const { result } = renderHook(() => useGetHomepageBlogs({ sort }), {
+        wrapper: makeWrapper(new QueryClient()),
+      });
+      await waitFor(() => expect(result.current.blogs).toEqual(response), {
+        timeout: 2500,
+      });
+      expect(fetcherV2).toHaveBeenCalledTimes(2);
+    }
+  );
+  it.each([
+    [403, 1],
+    [503, 2],
+  ])('limits attempts on HTTP %i', async (status, attempts) => {
+    vi.mocked(fetcherV2).mockRejectedValue({
+      isAxiosError: true,
+      response: { status },
+    });
+    const { result } = renderHook(() => useGetHomepageBlogs(), {
+      wrapper: makeWrapper(new QueryClient()),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true), {
+      timeout: 2500,
+    });
+    expect(result.current.blogs).toBeUndefined();
+    expect(fetcherV2).toHaveBeenCalledTimes(attempts);
+  });
   it('preserves the ordinary hooks default endpoints, keys and response shapes', async () => {
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },

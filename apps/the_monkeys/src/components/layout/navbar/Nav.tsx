@@ -11,7 +11,7 @@ import Icon from '@/components/icon';
 import Logo from '@/components/logo';
 import { SearchInput, SearchInputLink } from '@/components/search/SearchInput';
 import ThemeSwitch from '@/components/themeSwitch';
-import { HOME_ROUTE } from '@/constants/routeConstants';
+import { HOME_ROUTE, isHomeFeed } from '@/constants/routeConstants';
 import useAuth from '@/hooks/auth/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -29,6 +29,7 @@ const STYLES = {
 
 const Nav = () => {
   const pathname = usePathname();
+  const home = isHomeFeed(pathname);
   const { data: session, isLoading: isAuthLoading } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -66,7 +67,12 @@ const Nav = () => {
         ref={headerRef}
         className='sticky top-0 left-0  bg-white dark:bg-background-dark backdrop-blur-md z-40'
       >
-        <Container className='w-full  pt-2.5 flex flex-col gap-1'>
+        <Container
+          className={cn(
+            'w-full pt-2.5 flex flex-col gap-1',
+            home && 'px-2 pt-3 md:px-5 md:pt-4 md:gap-3'
+          )}
+        >
           <div className='flex items-center justify-between gap-1 min-[375px]:gap-4 w-full'>
             {/* Left: Hamburger & Logo */}
             <div className='flex items-center shrink-0 gap-0 min-[375px]:gap-3'>
@@ -93,14 +99,23 @@ const Nav = () => {
 
             {/* Middle: Desktop Topics */}
             <div className='hidden lg:flex flex-1 min-w-0 justify-center px-4'>
-              <TopicBar className='w-full max-w-[720px]' pathname={pathname} />
+              {home ? (
+                <SearchInput className='hidden w-full max-w-[535px] lg:block' />
+              ) : (
+                <TopicBar
+                  className='w-full max-w-[720px]'
+                  pathname={pathname}
+                />
+              )}
             </div>
 
             {/* Right: Search & Actions */}
             <div className='flex items-center justify-end gap-0 min-[375px]:gap-4 shrink-0'>
-              <div className='hidden max-w-[240px] lg:block'>
-                <SearchInput className='hidden lg:block' />
-              </div>
+              {!home && (
+                <div className='hidden max-w-[240px] lg:block'>
+                  <SearchInput className='hidden lg:block' />
+                </div>
+              )}
 
               <div className='flex items-center gap-0 min-[400px]:gap-3'>
                 <div className='block lg:hidden'>
@@ -136,7 +151,9 @@ const Nav = () => {
           <div className='border-b border-gray-100 dark:border-border-dark' />
 
           {/* Mobile Topics Row */}
-          <TopicBar className='lg:hidden w-full pt-1' pathname={pathname} />
+          {!home && (
+            <TopicBar className='lg:hidden w-full pt-1' pathname={pathname} />
+          )}
         </Container>
       </header>
 

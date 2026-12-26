@@ -88,11 +88,11 @@ function PrimaryFeedPost({ post }: { post: MetaBlog }) {
         aria-label='Feed post'
         className='group overflow-hidden rounded-xl border border-border-light/70 bg-background-light dark:border-border-dark/40 dark:bg-background-dark'
       >
-        <div className='grid sm:grid-cols-[minmax(0,1fr)_13rem] xl:grid-cols-[minmax(0,1fr)_15rem]'>
+        <div className='grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_13rem] xl:grid-cols-[minmax(0,1fr)_15rem]'>
           <Link
             href={href}
             aria-label={title}
-            className={`relative order-1 block aspect-[16/10] min-h-48 overflow-hidden bg-gray-100 dark:bg-gray-900 sm:order-2 sm:aspect-auto ${focusRing}`}
+            className={`relative order-1 block aspect-[16/10] min-w-0 sm:min-h-48 overflow-hidden bg-gray-100 dark:bg-gray-900 sm:order-2 sm:aspect-auto ${focusRing}`}
           >
             <PostImage post={post} title={title} />
           </Link>

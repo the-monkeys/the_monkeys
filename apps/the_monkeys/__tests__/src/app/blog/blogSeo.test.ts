@@ -55,6 +55,55 @@ const blog: Blog = {
 };
 
 describe('post SEO', () => {
+  it('keeps Monkeys ownership and canonical URL while citing the original source separately', () => {
+    const url = 'https://example.org/news/42';
+    const brief: Blog = {
+      ...blog,
+      audience: 'public',
+      orbiter_source: {
+        publisher: 'Example Press',
+        published_at: '2026-03-08T15:00:00Z',
+        url,
+      },
+      blog: {
+        ...blog.blog,
+        blocks: [
+          ...blog.blog.blocks,
+          {
+            id: 'credit',
+            type: 'paragraph',
+            data: { text: 'Source: Example Press, 8 March 2026. ' + url },
+            author: [],
+            time: 1,
+          },
+        ],
+      },
+    };
+    expect(buildBlogMetadata(brief, 'wrong-id').alternates?.canonical).toBe(
+      'https://monkeys.com.co/blog/useful-post-123'
+    );
+    const schema = buildBlogJsonLd(brief, 'wrong-id', 'Monkeys Editor');
+    expect(schema).toMatchObject({
+      author: { name: 'Monkeys Editor' },
+      datePublished: blog.published_time,
+      citation: {
+        publisher: { name: 'Example Press' },
+        datePublished: '2026-03-08T15:00:00Z',
+        url,
+      },
+      isPartOf: { url: 'https://monkeys.com.co/orbiter' },
+    });
+    expect(schema).not.toHaveProperty('citation.author');
+    expect(schema).not.toHaveProperty(
+      'articleBody',
+      expect.stringContaining(url)
+    );
+    expect(
+      buildBlogJsonLd({ ...brief, audience: 'group_only' }, 'post-123')
+    ).toBeNull();
+    expect(buildBlogJsonLd({ ...brief, is_nsfw: true }, 'post-123')).toBeNull();
+  });
+
   it('extracts only the terminal blog identifier from a public slug', () => {
     expect(getBlogIdFromSlug('useful-post-123')).toBe('123');
     expect(getBlogIdFromSlug('')).toBe('');

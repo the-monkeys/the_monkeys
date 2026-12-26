@@ -12,6 +12,12 @@ export interface PublishedEditorialMetadata extends RatedContent {
 }
 
 export interface Blog extends PublishedEditorialMetadata {
+  orbiter_source?: {
+    publisher: string;
+    published_at: string | null;
+    author?: string;
+    url?: string;
+  };
   seo_indexable?: boolean;
   seo_crawler?: boolean;
   blog_id: string;

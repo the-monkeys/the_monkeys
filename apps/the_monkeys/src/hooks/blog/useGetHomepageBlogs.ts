@@ -8,6 +8,7 @@ import {
   readLandingPolicy,
   useLandingPolicySource,
 } from '@/lib/landingPolicyRead';
+import { queryRetryDelay, shouldRetryQuery } from '@/lib/queryPolicy';
 import {
   type HomepageBlogParams,
   homepageBlogQuery,
@@ -28,6 +29,9 @@ export default function useGetHomepageBlogs(
   const query = useQuery({
     ...options,
     enabled,
+    retry: (failures, error) =>
+      failures === 0 && shouldRetryQuery(failures, error),
+    retryDelay: queryRetryDelay,
     queryFn: ({ signal }) =>
       readLandingPolicy(client, viewer, signal, () =>
         options.queryFn({ signal })
@@ -89,6 +93,7 @@ export default function useGetHomepageBlogs(
   return {
     policySource,
     blogs: checking || isError ? undefined : data,
+    refetch: query.refetch,
     isLoading: checking,
     isError,
   };
