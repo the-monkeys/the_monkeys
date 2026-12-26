@@ -29,6 +29,30 @@ it('lets a cold gateway finish before server rendering gives up', async () => {
   expect(feed.total).toBe(0);
 });
 
+it('retries a timed-out story once and never retries a withdrawal', async () => {
+  const id = 'c'.repeat(24);
+  const timeout = new DOMException('deadline', 'TimeoutError');
+  const get = vi
+    .fn()
+    .mockRejectedValueOnce(timeout)
+    .mockResolvedValueOnce(
+      Response.json({
+        story: { story_id: id, source_url: 'https://example.org/news' },
+      })
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(new Response(null, { status: 410 }))
+    .mockRejectedValue(timeout);
+  vi.stubGlobal('fetch', get);
+  expect((await fetchOrbiterStory(id))?.story.story_id).toBe(id);
+  expect(get.mock.calls[1][1].signal).not.toBe(get.mock.calls[0][1].signal);
+  expect(await fetchOrbiterStory(id)).toBeNull();
+  expect(await fetchOrbiterStory(id)).toBeNull();
+  expect(get).toHaveBeenCalledTimes(4);
+  await expect(fetchOrbiterStory(id)).rejects.toBe(timeout);
+  expect(get).toHaveBeenCalledTimes(6);
+});
+
 it('uses only the public headlines route and tolerates an older gateway', async () => {
   const h = {
     headline: 'Public headline',

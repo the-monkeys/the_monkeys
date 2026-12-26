@@ -57,11 +57,24 @@ const serverTimeoutMs = 10_000;
 
 export async function fetchOrbiterStory(id: string): Promise<StoryPage | null> {
   if (!/^[a-f0-9]{24}$/.test(id)) return null;
+  try {
+    return await readStory(id, serverTimeoutMs);
+  } catch (error) {
+    if ((error as Error)?.name !== 'TimeoutError') throw error;
+    // A slow first read may have warmed the shared gateway snapshot.
+    return readStory(id, 2000);
+  }
+}
+
+async function readStory(
+  id: string,
+  timeoutMs: number
+): Promise<StoryPage | null> {
   const res = await fetch(serverBase + '/orbiter/stories/' + id, {
     credentials: 'omit',
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(serverTimeoutMs),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if ([401, 403, 404, 410].includes(res.status)) return null;
   if (!res.ok) throw new Error('Orbiter reader unavailable');
