@@ -307,7 +307,7 @@ it('keeps matching headlines through a filter timeout but clears them on denial'
   expect(get).toHaveBeenCalledTimes(3);
 });
 
-it('refreshes the open page, preserves the last good result on failure and drops withdrawals', async () => {
+it('upgrades a headline in place, preserves the brief on failure and drops withdrawals', async () => {
   vi.useFakeTimers();
   const story = {
     headline: 'Just published',
@@ -316,12 +316,17 @@ it('refreshes the open page, preserves the last good result on failure and drops
     source_url: 'https://example.org/new',
     source_published_at: new Date().toISOString(),
   };
+  const brief = {
+    ...story,
+    is_substantive: true,
+    review_status: 'automated_brief',
+    generated_at: new Date().toISOString(),
+    intro: 'New context for this story.',
+  };
   const get = vi
     .fn()
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ headlines: [story], total: 501 }),
-    })
+    .mockResolvedValueOnce(Response.json({ headlines: [story], total: 501 }))
+    .mockResolvedValueOnce(Response.json({ headlines: [brief], total: 501 }))
     .mockResolvedValueOnce({ ok: false, status: 503 })
     .mockResolvedValueOnce({ ok: true, json: async () => ({ headlines: [] }) });
   vi.stubGlobal('fetch', get);
@@ -332,13 +337,22 @@ it('refreshes the open page, preserves the last good result on failure and drops
     });
   };
   await tick();
+  const href = '/orbiter/just-published-' + story.story_id;
   expect(
     screen.getByRole('link', { name: /Just published/ }).getAttribute('href')
-  ).toBe('/orbiter/just-published-' + story.story_id);
+  ).toBe(href);
+  expect(screen.queryByText('Automated brief')).toBeNull();
   expect(screen.getByText('501')).toBeDefined();
   await tick();
+  expect(
+    screen.getByRole('link', { name: /Automated brief/ }).getAttribute('href')
+  ).toBe(href);
+  expect(screen.getByText(brief.intro)).toBeDefined();
+  await tick();
   expect(screen.getByText('Test Wire')).toBeDefined();
+  expect(screen.getByText(brief.intro)).toBeDefined();
   await tick();
   expect(screen.queryByText('Test Wire')).toBeNull();
-  expect(get).toHaveBeenCalledTimes(3);
+  expect(screen.queryByText(brief.intro)).toBeNull();
+  expect(get).toHaveBeenCalledTimes(4);
 });
