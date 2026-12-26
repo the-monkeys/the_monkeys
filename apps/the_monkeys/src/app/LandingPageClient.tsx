@@ -70,7 +70,7 @@ function LeadLoadingState({ failed = false }: { failed?: boolean }) {
   );
 }
 
-function PostErrorState() {
+function PostErrorState({ retry }: { retry: () => void }) {
   return (
     <div className='my-8 rounded-xl border border-border-light/70 px-5 py-5 dark:border-border-dark/40'>
       <p className='font-inter text-sm font-semibold text-text-light dark:text-text-dark'>
@@ -79,6 +79,13 @@ function PostErrorState() {
       <p className='mt-1 font-inter text-sm leading-6 text-gray-500 dark:text-gray-400'>
         Events and featured authors are still available.
       </p>
+      <button
+        type='button'
+        className='mt-3 font-medium text-brand-orange'
+        onClick={retry}
+      >
+        Try again
+      </button>
     </div>
   );
 }
@@ -224,7 +231,7 @@ const LandingPageClient = () => {
                 {postQuery.isLoading ? (
                   <PostLoadingState />
                 ) : postQuery.isError ? (
-                  <PostErrorState />
+                  <PostErrorState retry={() => void postQuery.refetch()} />
                 ) : (
                   <LandingEditorialFeed
                     posts={[

@@ -235,11 +235,13 @@ describe('LandingPageClient', () => {
     expect(screen.getByText('A real public group')).toBeDefined();
   });
 
-  it('keeps events and the dispatch signup discoverable when posts fail', () => {
+  it('keeps events and the dispatch signup discoverable when posts fail', async () => {
+    const refetch = vi.fn();
     latestBlogs.mockReturnValue({
       blogs: undefined,
       isLoading: false,
       isError: true,
+      refetch,
     });
     vi.mocked(useEventList).mockReturnValue({
       data: { events: [upcomingEvent] },
@@ -258,6 +260,8 @@ describe('LandingPageClient', () => {
     expect(
       screen.getByRole('heading', { name: 'The Morning Monkeys Dispatch' })
     ).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalledOnce();
     expect(
       screen.getByRole('navigation', { name: 'Explore Monkeys' })
     ).toBeDefined();
