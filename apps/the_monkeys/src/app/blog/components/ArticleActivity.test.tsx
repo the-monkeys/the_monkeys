@@ -1,11 +1,19 @@
 import { StrictMode } from 'react';
 
+import useGetPublishedBlogDetailByBlogId from '@/hooks/blog/useGetPublishedBlogDetailByBlogId';
 import { articleDiagnosticsKey } from '@/lib/articleDiagnostics';
-import { cleanup, render } from '@testing-library/react';
+import { authFetcherV2 } from '@/services/fetcher';
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { ArticleActivity } from './ArticleActivity';
 
+vi.mock('@/services/fetcher', () => ({ authFetcherV2: vi.fn() }));
 const send = vi.fn().mockResolvedValue({});
 function visibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', {
@@ -79,5 +87,76 @@ it('checks optional diagnostics at send time and cleans up after pagehide', () =
   view.unmount();
   expect(send.mock.calls.map((c) => JSON.parse(c[1].body).diagnostics)).toEqual(
     [true, false]
+  );
+});
+
+it('reports a long foreground read before the receipt expires', () => {
+  const view = render(<ArticleActivity id='abc' receipt='10000.reader.sig' />);
+  vi.advanceTimersByTime(32 * 60_000);
+  expect(send.mock.calls.map((c) => JSON.parse(c[1].body).duration_ms)).toEqual(
+    [0, 1_800_000]
+  );
+  view.unmount();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it('resumes the same read after React Query refetches on focus', async () => {
+  const client = new QueryClient();
+  const get = vi.mocked(authFetcherV2);
+  get
+    .mockResolvedValueOnce({ read_receipt: '10000.reader.sig' })
+    .mockResolvedValueOnce({ read_receipt: '20000.reader.new' });
+  function Reader() {
+    const { blog, isFresh } = useGetPublishedBlogDetailByBlogId('abc');
+    return (
+      <ArticleActivity
+        id='abc'
+        receipt={isFresh ? blog?.read_receipt : undefined}
+      />
+    );
+  }
+  try {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <Reader />
+      </QueryClientProvider>
+    );
+    const settle = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+    await settle();
+    vi.advanceTimersByTime(6000);
+    visibility('hidden');
+    focusManager.setFocused(false);
+    vi.advanceTimersByTime(4000);
+    visibility('visible');
+    focusManager.setFocused(true);
+    await settle();
+    expect(get).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(6000);
+    view.unmount();
+    const reports = send.mock.calls.map((c) => JSON.parse(c[1].body));
+    expect(reports.at(-1)?.duration_ms).toBeCloseTo(12_000, -1);
+    expect(
+      reports.filter((r) => r.interaction_type === 'article_open')
+    ).toHaveLength(1);
+    expect(reports.at(-1)?.read_receipt).toBe('10000.reader.sig');
+  } finally {
+    client.clear();
+    focusManager.setFocused(undefined);
+  }
+});
+
+it('starts a separate counter when the reader or half-hour changes', () => {
+  const view = render(<ArticleActivity id='abc' receipt='10000.reader.sig' />);
+  vi.advanceTimersByTime(3000);
+  view.rerender(<ArticleActivity id='abc' receipt='14000.other.sig' />);
+  vi.advanceTimersByTime(2500);
+  view.rerender(<ArticleActivity id='abc' receipt='1810000.other.sig' />);
+  vi.advanceTimersByTime(2000);
+  view.unmount();
+  expect(send.mock.calls.map((c) => JSON.parse(c[1].body).duration_ms)).toEqual(
+    [0, 3000, 0, 2500, 0, 2000]
   );
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { articleDiagnosticsAllowed } from '@/lib/articleDiagnostics';
 
@@ -16,12 +16,39 @@ export function ArticleActivity({
   id: string;
   receipt?: string;
 }) {
+  const current = useRef<{
+    key: string;
+    receipt: string;
+    visible: number;
+    opened: boolean;
+    deadline: number;
+  } | null>(null);
+
   useEffect(() => {
     if (!receipt || !id) return;
+
+    // A focus refetch pauses this effect, then supplies a new signed receipt.
+    // Match the Gateway's fixed UTC window and reader alias. Only the server
+    // verifies the signature and decides whether a report can be accepted.
+    const [issued, alias] = receipt.split('.');
+    const key = JSON.stringify([
+      id,
+      alias,
+      Math.floor(Number(issued) / MAX_MS),
+    ]);
+    if (current.current?.key !== key) {
+      current.current = {
+        key,
+        receipt,
+        visible: 0,
+        opened: false,
+        deadline: performance.now() + MAX_MS,
+      };
+    }
+    const read = current.current;
     let start: number | undefined;
-    let visible = 0;
-    let opened = false;
     let timer: ReturnType<typeof setTimeout>;
+    let limit: ReturnType<typeof setTimeout>;
 
     function send(type: 'article_open' | 'read_duration') {
       void fetch('/api/v2/blog/' + encodeURIComponent(id) + '/activity', {
@@ -31,11 +58,11 @@ export function ArticleActivity({
         referrerPolicy: 'origin',
         body: JSON.stringify({
           interaction_type: type,
-          read_receipt: receipt,
+          read_receipt: read.receipt,
           diagnostics: articleDiagnosticsAllowed(),
           duration_ms:
             type === 'read_duration'
-              ? Math.min(MAX_MS, Math.floor(visible))
+              ? Math.min(MAX_MS, Math.floor(read.visible))
               : 0,
         }),
       }).catch(() => {
@@ -45,22 +72,27 @@ export function ArticleActivity({
 
     function pause() {
       clearTimeout(timer);
+      clearTimeout(limit);
       if (start === undefined) return;
-      visible += performance.now() - start;
+      read.visible += Math.min(performance.now(), read.deadline) - start;
       start = undefined;
-      if (opened) send('read_duration');
+      if (read.opened) send('read_duration');
     }
     function resume() {
       if (start !== undefined || document.visibilityState !== 'visible') return;
-      start = performance.now();
-      if (!opened) {
+      const now = performance.now();
+      if (now >= read.deadline) return;
+      start = now;
+      // Uninterrupted readers may leave after the server's expiry grace.
+      limit = setTimeout(pause, read.deadline - now);
+      if (!read.opened) {
         timer = setTimeout(
           () => {
             if (document.visibilityState !== 'visible') return;
-            opened = true;
+            read.opened = true;
             send('article_open');
           },
-          Math.max(0, OPEN_MS - visible)
+          Math.max(0, OPEN_MS - read.visible)
         );
       }
     }

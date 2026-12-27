@@ -115,8 +115,11 @@ const BlogPageClient = ({
         target={{ kind: 'blog', id: urlBlogId }}
         href={`/blog/${fullSlug}`}
       >
-        {isFresh && !blog.is_draft && blogId === urlBlogId && (
-          <ArticleActivity id={blogId} receipt={blog.read_receipt} />
+        {!blog.is_draft && blogId === urlBlogId && (
+          <ArticleActivity
+            id={blogId}
+            receipt={isFresh ? blog.read_receipt : undefined}
+          />
         )}
         <div className='px-4'>
           <Container className='pt-4 sm:pt-6 pb-6 max-w-3xl flex flex-col items-center gap-3 border-b-1 border-border-light/80 dark:border-border-dark/80'>
