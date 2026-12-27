@@ -75,66 +75,64 @@ function LandingFeaturedEventContent({ event }: { event: EventItem }) {
   return (
     <article
       aria-label='Featured event'
-      className='group relative flex overflow-hidden rounded-xl bg-[#171313] text-white shadow-sm'
+      className='group relative overflow-hidden rounded-[18px] border border-gray-200 bg-white p-4 dark:border-border-dark dark:bg-background-dark'
     >
-      {event.cover_image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={authenticatedArticleImageUrl(event.cover_image)}
-          alt=''
-          loading='eager'
-          decoding='async'
-          className='absolute inset-0 h-full w-full object-cover opacity-10 transition duration-700 group-hover:scale-[1.025]'
-        />
-      ) : (
-        <div className='absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,87,67,0.3),transparent_42%),linear-gradient(145deg,#251918_0%,#100e0e_70%)]' />
-      )}
-      <div className='absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/20' />
-
-      <div className='relative z-10 flex w-full flex-col p-4'>
-        <div className='flex items-start justify-between gap-4 pr-11'>
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            <span className='rounded-full border border-brand-orange/50 bg-brand-orange/10 px-2.5 py-1 font-inter text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff9688]'>
-              Featured event
-            </span>
-            <span className='font-inter text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff9688]'>
-              {category}
-            </span>
-          </div>
+      <div className='mb-3 flex items-center gap-2 pr-10 font-dm_sans text-lg font-bold'>
+        Upcoming event
+      </div>
+      <div className='relative flex w-full flex-col'>
+        <div
+          className={`relative flex items-start justify-between gap-4 overflow-hidden rounded-xl bg-[#191b20] p-3 ${event.cover_image ? 'aspect-[2.1]' : ''}`}
+        >
+          {event.cover_image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={authenticatedArticleImageUrl(event.cover_image)}
+              alt=''
+              loading='eager'
+              decoding='async'
+              className='absolute inset-0 h-full w-full object-cover'
+            />
+          )}
+          <span className='sr-only'>Featured event</span>
           {date && (
             <span
               aria-busy={!timeReady}
-              className='flex min-w-11 flex-col rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-center backdrop-blur-sm'
+              className='relative flex min-w-11 flex-col rounded-lg bg-white px-2 py-2 text-center text-black'
             >
-              <span className='font-inter text-[10px] font-bold uppercase tracking-wider text-[#ff9688]'>
+              <span className='font-inter text-[10px] font-bold uppercase tracking-wider text-brand-orange'>
                 <span className={timeReady ? '' : 'invisible'}>
                   {date.month}
                 </span>
               </span>
-              <span className='font-newsreader text-xl font-semibold leading-none'>
+              <span className='font-dm_sans text-xl font-semibold leading-none'>
                 <span className={timeReady ? '' : 'invisible'}>{date.day}</span>
               </span>
             </span>
           )}
+          {!event.cover_image && (
+            <span className='relative text-xs font-medium text-white'>
+              {category}
+            </span>
+          )}
         </div>
-
-        <div className='mt-2'>
+        <div className='mt-3'>
           <Link href={href} aria-label={title} className={`block ${focusRing}`}>
             <h2
-              className='font-newsreader text-[1.65rem] font-semibold leading-[1.08] tracking-[-0.025em] sm:text-3xl'
+              className='font-dm_sans text-xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere]'
               dangerouslySetInnerHTML={{ __html: title }}
             />
           </Link>
           {description && (
             <p
-              className='mt-2 line-clamp-2 font-inter text-sm leading-5 text-white/70'
+              className='mt-2 line-clamp-2 font-inter text-sm leading-5 text-gray-600 dark:text-gray-300'
               dangerouslySetInnerHTML={{ __html: description }}
             />
           )}
 
-          <div className='mt-2 space-y-1.5 font-inter text-xs text-white/80'>
+          <div className='mt-2 space-y-1.5 font-inter text-xs text-gray-600 dark:text-gray-300'>
             <p className='flex items-center gap-2'>
-              <Icon name='RiCalendar' size={15} className='text-[#ff9688]' />
+              <Icon name='RiCalendar' size={15} className='text-brand-orange' />
               <span
                 aria-busy={!timeReady}
                 className={timeReady ? '' : 'invisible'}
@@ -148,7 +146,7 @@ function LandingFeaturedEventContent({ event }: { event: EventItem }) {
                   event.event_type === 'virtual' ? 'RiCompass' : 'RiMapPinUser'
                 }
                 size={15}
-                className='text-[#ff9688]'
+                className='text-brand-orange'
               />
               {eventPlace(event)}
             </p>
@@ -157,20 +155,20 @@ function LandingFeaturedEventContent({ event }: { event: EventItem }) {
                 <Icon
                   name='RiUser'
                   size={15}
-                  className='shrink-0 text-[#ff9688]'
+                  className='shrink-0 text-brand-orange'
                 />
                 <EventHostName
                   username={event.organizer_username}
                   accountId={event.organizer_account_id}
                   prefix='Hosted by '
-                  className='text-white/80'
+                  className='text-gray-600 dark:text-gray-300'
                 />
               </p>
             )}
           </div>
         </div>
 
-        <div className='mt-2 flex min-h-11 items-center justify-between gap-3 border-t border-white/10 pt-3'>
+        <div className='mt-2 flex min-h-11 items-center justify-between gap-3 border-t border-gray-200 dark:border-border-dark pt-3'>
           <div
             role='group'
             aria-label='Event host and attendance'
@@ -197,14 +195,14 @@ function LandingFeaturedEventContent({ event }: { event: EventItem }) {
               </Link>
             )}
             {typeof event.attendee_count === 'number' && (
-              <span className='font-inter text-xs font-semibold text-white/80'>
+              <span className='font-inter text-xs font-semibold text-gray-600 dark:text-gray-300'>
                 +{event.attendee_count} attending
               </span>
             )}
           </div>
           <Link
             href={href}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-orange px-4 py-2 font-inter text-sm font-semibold text-white transition hover:bg-brand-orange/90 ${focusRing}`}
+            className={`inline-flex min-h-11 items-center gap-2 font-inter text-sm font-semibold text-brand-orange hover:underline ${focusRing}`}
           >
             View event
             <Icon name='RiArrowRight' size={16} />

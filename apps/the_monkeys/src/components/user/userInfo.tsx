@@ -69,11 +69,13 @@ export const UserInfoCardShowcase = ({
   date,
   isDraft = false,
   hideDate = false,
+  avatar = false,
 }: {
   authorID?: string;
   date?: number | string;
   isDraft?: boolean;
   hideDate?: boolean;
+  avatar?: boolean;
 }) => {
   const { user, isLoading, isError } = useGetProfileInfoById(authorID);
 
@@ -89,8 +91,15 @@ export const UserInfoCardShowcase = ({
         ) : (
           <Link
             href={`/${userData?.username}`}
-            className='group/author inline-flex min-w-0 max-w-full text-[13px] md:text-sm'
+            className='group/author inline-flex min-w-0 max-w-full items-center gap-2 text-[13px] md:text-sm'
           >
+            {avatar && userData?.username && (
+              <div aria-hidden='true'>
+                <ProfileFrame className='size-6 shrink-0'>
+                  <ProfileImage username={userData.username} alt='' />
+                </ProfileFrame>
+              </div>
+            )}
             <AuthorName
               firstName={userData?.first_name}
               lastName={userData?.last_name}

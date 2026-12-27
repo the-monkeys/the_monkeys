@@ -2,6 +2,12 @@ import type { MetadataRoute } from 'next';
 
 import { buildMainSitemap } from '@/app/sitemap';
 import { buildTopicSitemap } from '@/app/topics/sitemap';
+import {
+  briefDate,
+  fetchOrbiterHeadlines,
+  isIndexableStory,
+  storyPath,
+} from '@/lib/orbiterHeadlines';
 import { nsfwSeoEnabled } from '@/lib/searchCrawler';
 import { SITE_URL } from '@/lib/seo';
 import {
@@ -80,7 +86,31 @@ export async function publicSitemapResponse(
       headers: { 'Cache-Control': 'no-store' },
     });
   try {
-    if (staticPage) return sitemapUrlsResponse(buildMainSitemap([]));
+    if (staticPage) {
+      const urls = buildMainSitemap([]);
+      const news = await fetchOrbiterHeadlines(
+        '',
+        0,
+        undefined,
+        '',
+        '',
+        true
+      ).catch(() => null);
+      const articles = news?.headlines.filter(isIndexableStory) ?? [];
+      if (news?.headlines.length)
+        urls.push({
+          url: SITE_URL + '/orbiter',
+          changeFrequency: 'hourly',
+          priority: 0.8,
+        });
+      for (const story of articles) {
+        urls.push({
+          url: SITE_URL + storyPath(story),
+          lastModified: briefDate(story),
+        });
+      }
+      return sitemapUrlsResponse(urls);
+    }
     if (partition !== null) {
       const { posts, restricted } = await fetchPublicCatalogPartition(
         partition,

@@ -2,10 +2,9 @@
 
 import { usePathname } from 'next/navigation';
 
-import { ANNOUNCEMENT } from '@/app/contact-us/utils/annoucement';
-import AnnouncementBanner from '@/components/editorial/AnnouncementBanner';
 import { MobileBottomTabBar } from '@/components/layout/MobileBottomTabBar';
 import { FeedSidebarDesktop } from '@/components/layout/Sidebar';
+import { isHomeFeed } from '@/constants/routeConstants';
 
 import Container from '../Container';
 import Navbar from '../navbar';
@@ -40,25 +39,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const home = isHomeFeed(pathname);
   const showsGlobalRightRail =
     pathname === '/feed' || pathname?.endsWith('/feed');
-  const contentSpacing =
-    pathname === '/' ? 'px-4 pb-4 pt-0 lg:pb-6 lg:pt-0' : 'px-4 py-4 lg:py-6';
+  const contentSpacing = home
+    ? `px-3 sm:px-5 ${pathname === '/' ? 'pt-0 pb-4 lg:pb-7' : 'py-4 lg:py-7'}`
+    : 'px-4 py-4 lg:py-6';
   return (
-    <>
-      {/* Spotlight announcement strip — sits above the authors row. */}
-      {/*
-      {ANNOUNCEMENT && (
-        <AnnouncementBanner
-          label={ANNOUNCEMENT.label}
-          message={ANNOUNCEMENT.message}
-          href={ANNOUNCEMENT.href}
-          ctaLabel={ANNOUNCEMENT.ctaLabel}
-        />
-      )}
-      */}
+    <div
+      className={
+        home ? 'min-h-screen bg-[#f6f7f9] dark:bg-background-dark' : undefined
+      }
+    >
+      <Navbar />
       <Container className='mx-auto flex w-full flex-col'>
-        <Navbar />
         <div className='flex min-w-0 flex-1 '>
           <div className='sticky top-[60px] h-[calc(100vh-60px)] shrink-0  overflow-visible '>
             <FeedSidebarDesktop />
@@ -78,6 +72,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile bottom tab bar (hidden on lg+) */}
         <MobileBottomTabBar />
       </Container>
-    </>
+    </div>
   );
 }

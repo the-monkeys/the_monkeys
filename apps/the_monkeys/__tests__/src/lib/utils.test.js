@@ -17,6 +17,11 @@ describe('getRelativeTime', () => {
     expect(getRelativeTime(hoursAgo)).toBe('3 hr ago');
   });
 
+  it('uses the singular for one elapsed day', () => {
+    const yesterday = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+    expect(getRelativeTime(yesterday)).toBe('1 day ago');
+  });
+
   it('Returns days ago for timestamps less than 30 days ago', () => {
     const daysAgo = new Date(
       Date.now() - 7 * 24 * 60 * 60 * 1000

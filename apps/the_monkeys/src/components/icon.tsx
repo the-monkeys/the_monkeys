@@ -81,6 +81,8 @@ import {
   RiHeart3Line,
   RiHistoryFill,
   RiHistoryLine,
+  RiHomeFill,
+  RiHomeLine,
   RiInformationFill,
   RiInformationLine,
   RiInstagramFill,
@@ -208,6 +210,7 @@ export type IconName =
   | 'RiLoader5'
   | 'RiRadioButton'
   | 'RiClose'
+  | 'RiHome'
   | 'RiCompass'
   | 'RiNewspaper'
   | 'RiSparkling'
@@ -338,6 +341,8 @@ const RemixIcons = {
   RiCodeSSlashLine,
   RiCompassFill,
   RiCompassLine,
+  RiHomeLine,
+  RiHomeFill,
   RiCoupon3Fill,
   RiCoupon3Line,
   RiDeleteBin6Fill,

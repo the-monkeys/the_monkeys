@@ -13,6 +13,7 @@ import { FeedBlogCard } from '@/components/cards/blog/FeedBlogCard';
 import { FeedUnavailable } from '@/components/feed/FeedUnavailable';
 import { FollowingDiscussions } from '@/components/feed/FollowingDiscussions';
 import Icon from '@/components/icon';
+import { HomeTabs } from '@/components/landing/HomeTabs';
 import { FeedBlogCardListSkeleton } from '@/components/skeletons/blogSkeleton';
 import { FOLLOWING_FEED_PER_PAGE } from '@/constants/posts';
 import { TOPIC_ROUTE } from '@/constants/routeConstants';
@@ -109,15 +110,8 @@ function FollowingContent({ viewer }: { viewer: FollowingViewer }) {
   const [view, setView] = useState<'posts' | 'discussions'>('posts');
   return (
     <div className='min-w-0 pb-24 lg:pb-0'>
-      <header className='mb-5'>
-        <p className='font-inter text-[11px] font-bold uppercase tracking-[0.22em] text-brand-orange'>
-          Following
-        </p>
-        <h1 className='mt-1 font-newsreader text-4xl font-bold'>Your feed</h1>
-        <p className='mt-2 font-inter text-sm text-gray-500'>
-          Posts and public discussions from people you follow.
-        </p>
-      </header>
+      <HomeTabs current='Following' />
+      <h1 className='sr-only'>Your feed</h1>
       <nav
         aria-label='Following feed views'
         className='mb-4 flex flex-wrap gap-2'

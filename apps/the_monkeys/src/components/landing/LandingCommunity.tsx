@@ -30,7 +30,7 @@ function SectionHeader({
 }) {
   return (
     <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-      <h2 className='font-newsreader text-2xl font-semibold leading-tight text-text-light dark:text-text-dark'>
+      <h2 className='font-dm_sans text-xl font-bold tracking-tight leading-tight text-text-light dark:text-text-dark'>
         {title}
       </h2>
       <Link

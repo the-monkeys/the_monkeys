@@ -7,6 +7,10 @@ vi.mock('@/hooks/user/useGetProfileInfoByUserId', () => ({
   default: vi.fn(),
 }));
 
+vi.mock('@/hooks/profile/useProfileImage', () => ({
+  default: () => ({ imageUrl: '/default-profile.svg' }),
+}));
+
 vi.mock('next/link', () => ({
   default: ({
     children,
@@ -45,7 +49,12 @@ describe('UserInfoCardShowcase verification badge', () => {
       isError: false,
     });
 
-    render(<UserInfoCardShowcase authorID='acc-1' date='30 min ago' />);
+    const { rerender } = render(
+      <UserInfoCardShowcase authorID='acc-1' date='30 min ago' />
+    );
+    expect(screen.getByRole('link').querySelector('img')).toBeNull();
+    rerender(<UserInfoCardShowcase authorID='acc-1' avatar hideDate />);
+    expect(screen.getByRole('link').querySelector('img')).toBeTruthy();
 
     expect(screen.getByText('Dave Augustus')).toBeTruthy();
     expect(screen.getByTitle('Verified account')).toBeTruthy();
