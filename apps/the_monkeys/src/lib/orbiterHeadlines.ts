@@ -96,6 +96,7 @@ async function readStory(
 export type Headlines = {
   headlines: Headline[];
   total: number;
+  has_briefs?: boolean;
   publishers?: Record<string, number>;
   categories?: Record<string, number>;
 };
@@ -145,6 +146,7 @@ export async function fetchOrbiterHeadlines(
           .includes(query.toLowerCase()))
   );
   return {
+    has_briefs: data.has_briefs,
     categories: data.categories,
     publishers: data.publishers,
     headlines: indexOnly

@@ -27,9 +27,14 @@ export async function generateMetadata({ searchParams }: PageProps) {
       'Follow world news, markets, technology and science on Orbiter. Read Monkeys briefs and browse recent headlines by topic or publisher.',
     path: '/orbiter',
   });
-  // Headlines can push all the indexable briefs below the visible window.
-  let hasBrief = feed?.headlines.some(isArticle);
-  if (!hasBrief && feed && feed.total > feed.headlines.length) {
+  // Only older gateways need a second lookup beyond the visible window.
+  let hasBrief = feed?.has_briefs ?? feed?.headlines.some(isArticle);
+  if (
+    feed &&
+    feed.has_briefs === undefined &&
+    !hasBrief &&
+    feed.total > feed.headlines.length
+  ) {
     hasBrief = await fetchOrbiterHeadlines('', 1, undefined, '', '', true)
       .then((page) => page.headlines.some(isArticle))
       .catch(() => false);

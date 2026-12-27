@@ -42,6 +42,24 @@ it('gives the newsroom its own canonical, preview and crawler controls', async (
   ).toMatchObject({ index: false });
 });
 
+it.each([true, false])(
+  'uses one request for newsroom metadata when has_briefs is %s',
+  async (has_briefs) => {
+    const get = vi.fn(async () =>
+      Response.json({
+        headlines: [{ ...story, is_substantive: false }],
+        total: 50,
+        has_briefs,
+      })
+    );
+    vi.stubGlobal('fetch', get);
+    expect((await generateMetadata({})).robots).toMatchObject({
+      index: has_briefs,
+    });
+    expect(get).toHaveBeenCalledTimes(1);
+  }
+);
+
 it('keeps the hub indexable when the newest headlines push briefs below the first page', async () => {
   const wire = { ...story, is_substantive: false };
   const get = vi.fn(async (endpoint: string) =>
