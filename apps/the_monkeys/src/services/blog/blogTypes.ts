@@ -12,6 +12,7 @@ export interface PublishedEditorialMetadata extends RatedContent {
 }
 
 export interface Blog extends PublishedEditorialMetadata {
+  read_receipt?: string;
   seo_indexable?: boolean;
   seo_crawler?: boolean;
   blog_id: string;
