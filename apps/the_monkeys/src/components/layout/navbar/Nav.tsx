@@ -70,10 +70,10 @@ const Nav = () => {
         <Container
           className={cn(
             'w-full pt-2.5 flex flex-col gap-1',
-            home && 'px-2 pt-3 md:px-5 md:pt-4 md:gap-3'
+            home && 'px-2 max-[320px]:px-1 pt-3 md:px-5 md:pt-4 md:gap-3'
           )}
         >
-          <div className='flex items-center justify-between gap-1 min-[375px]:gap-4 w-full'>
+          <div className='flex items-center justify-between gap-1 max-[320px]:flex-wrap min-[375px]:gap-4 w-full'>
             {/* Left: Hamburger & Logo */}
             <div className='flex items-center shrink-0 gap-0 min-[375px]:gap-3'>
               <button
@@ -110,7 +110,7 @@ const Nav = () => {
             </div>
 
             {/* Right: Search & Actions */}
-            <div className='flex items-center justify-end gap-0 min-[375px]:gap-4 shrink-0'>
+            <div className='flex items-center justify-end gap-0 max-[320px]:ml-auto min-[375px]:gap-4 shrink-0'>
               {!home && (
                 <div className='hidden max-w-[240px] lg:block'>
                   <SearchInput className='hidden lg:block' />
