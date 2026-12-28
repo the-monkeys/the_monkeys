@@ -12,14 +12,17 @@ import {
   discussionDiagnosticsKey,
   readDetailsKey,
 } from '@/lib/articleDiagnostics';
+import { actionDetailsKey } from '@/lib/actionDetails';
 import { referralKey } from '@/lib/referrals';
 import Content from '@/markdown/cookies.mdx';
 import { MDXProvider } from '@mdx-js/react';
 
 export const CookiesContent = (analyticsProps: AnalyticsProps) => {
   const [referrals, setReferrals] = useState(false);
+  const [actions, setActions] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    setActions(articleDiagnosticsAllowed(actionDetailsKey));
     setReferrals(articleDiagnosticsAllowed(referralKey));
   }, []);
   return (
@@ -56,6 +59,36 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
                   report excludes account names, IP addresses, referring URLs
                   and search terms. Turn this off to stop sharing on future
                   visits.
+                </span>
+              </span>
+            </label>
+            <label className='my-6 flex items-start gap-3'>
+              <input
+                type='checkbox'
+                className='mt-1'
+                checked={actions}
+                onChange={(e) => {
+                  const value = e.currentTarget.checked;
+                  try {
+                    localStorage.setItem(actionDetailsKey, value ? 'allow' : 'deny');
+                    setActions(value);
+                    setFailed(false);
+                  } catch {
+                    setFailed(true);
+                  }
+                }}
+              />
+              <span>
+                Share signed-in activity details with administrators
+                <span className='mt-1 block text-sm'>
+                  For troubleshooting and reward reviews, administrators can see
+                  your account, time, action, IP address, approximate location,
+                  device, browser, operating system and referrer category for
+                  up to 24 hours. This covers posting, replies, interactions,
+                  groups, events and Studio use, including exports. We exclude
+                  file contents, poll choices and referring URLs. This is optional
+                  and does not affect points. Turn it off to stop sharing future
+                  actions. Reading details have their own controls.
                 </span>
               </span>
             </label>

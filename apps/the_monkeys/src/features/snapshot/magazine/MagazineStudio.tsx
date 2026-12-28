@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { actionEvent } from '@/lib/actionDetails';
+
 import Link from 'next/link';
 
 import { copyBlobToClipboard } from '@/components/CopyImageButton';
@@ -201,12 +203,14 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     }
     if (action === 'download') {
       trackCover('cover_download');
+      actionEvent('cover_download');
       setMessage('Download started.');
       return;
     }
     if (action === 'copy') {
       try {
         await copyBlobToClipboard(blob);
+        actionEvent('cover_copy');
         setMessage('Cover copied. Paste it in your article editor.');
       } catch {
         setMessage(
@@ -231,6 +235,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
       }
       await navigator.share({ files });
       trackCover('cover_share');
+      actionEvent('cover_share');
       setMessage('Cover shared.');
     } catch (e) {
       if ((e as Error).name !== 'AbortError')

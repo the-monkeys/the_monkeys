@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { actionEvent } from '@/lib/actionDetails';
+
 import { useRouter } from 'next/navigation';
 
 import { copyBlobToClipboard } from '@/components/CopyImageButton';
@@ -163,6 +165,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   const handleVCard = useCallback(() => {
     downloadVCard(state.input.contact, state.input.socialLinks);
+    actionEvent('card_download');
   }, [state.input.contact, state.input.socialLinks]);
 
   const filename =
@@ -190,6 +193,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       });
       if (blob) {
         await copyBlobToClipboard(blob);
+        actionEvent('card_copy');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }

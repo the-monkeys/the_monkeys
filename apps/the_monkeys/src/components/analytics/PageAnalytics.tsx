@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect } from 'react';
 
 import { usePathname } from 'next/navigation';
 
+import { actionEvent, actionPage } from '@/lib/actionDetails';
 import { CoverEvent, createPageAnalytics } from '@/lib/analytics';
 import { observeReferrals } from '@/lib/referrals';
 
@@ -29,6 +30,22 @@ export function PageAnalytics({
 }: AnalyticsProps) {
   const pathname = usePathname();
   useEffect(() => (pathname ? observePage(pathname) : undefined), [pathname]);
+  useEffect(() => {
+    const action = pathname && actionPage(pathname);
+    if (!action) return;
+    const send = () => {
+      if (document.visibilityState !== 'visible') return;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', send);
+      actionEvent(action);
+    };
+    const timer = setTimeout(send, 0);
+    document.addEventListener('visibilitychange', send);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', send);
+    };
+  }, [pathname]);
   useLayoutEffect(() => {
     analytics ??= createPageAnalytics({
       measurementId,

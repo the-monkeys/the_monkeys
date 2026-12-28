@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { actionEvent } from '@/lib/actionDetails';
+
 import {
   CopyImageButton,
   copyBlobToClipboard,
@@ -59,6 +61,7 @@ const downloadTweetVideo = (videoUrl: string, filename: string) => {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
+  actionEvent('snapshot_download');
   document.body.removeChild(a);
 };
 
@@ -276,6 +279,7 @@ export const SnapshotStudio = ({
           a.download = `${tweetFilename}-branded.mp4`;
           document.body.appendChild(a);
           a.click();
+          actionEvent('snapshot_download');
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
 
@@ -323,6 +327,7 @@ export const SnapshotStudio = ({
 
       if (blob) {
         await copyBlobToClipboard(blob);
+        actionEvent('snapshot_copy');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }

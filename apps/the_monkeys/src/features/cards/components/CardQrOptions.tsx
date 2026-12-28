@@ -2,6 +2,8 @@
 
 import { useRef } from 'react';
 
+import { actionEvent } from '@/lib/actionDetails';
+
 import { qrDestination } from '../lib/qr';
 import { CardCustomization } from '../types';
 
@@ -91,6 +93,7 @@ export function CardQrOptions({
                 className='underline underline-offset-4'
                 href={qrDataUrl}
                 download='business-card-qr.png'
+                onClick={() => actionEvent('card_download')}
               >
                 Download QR
               </a>
