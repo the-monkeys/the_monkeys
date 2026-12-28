@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 
 import useGetPublishedBlogDetailByBlogId from '@/hooks/blog/useGetPublishedBlogDetailByBlogId';
-import { articleDiagnosticsKey, articleSource } from '@/lib/articleDiagnostics';
+import { articleDiagnosticsKey, articleSource, readDetailsKey } from '@/lib/articleDiagnostics';
 import { authFetcherV2 } from '@/services/fetcher';
 import {
   QueryClient,
@@ -33,6 +33,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   send.mockClear();
   localStorage.removeItem(articleDiagnosticsKey);
+  localStorage.removeItem(readDetailsKey);
   Reflect.deleteProperty(document, 'visibilityState');
 });
 it('counts visible time only, once under StrictMode, with no diagnostic opt-in', () => {
@@ -89,7 +90,25 @@ it('checks optional diagnostics at send time and cleans up after pagehide', () =
     [true, false]
   );
   expect(JSON.parse(send.mock.calls[0][1].body).source).toBe('Direct or unknown');
+  expect(JSON.parse(send.mock.calls[0][1].body).read_details).toBeUndefined();
   expect(JSON.parse(send.mock.calls[1][1].body).source).toBeUndefined();
+});
+
+it('sends detailed consent only with an open and both choices enabled', () => {
+  localStorage.setItem(readDetailsKey, 'allow');
+  localStorage.setItem(articleDiagnosticsKey, 'allow');
+  const view = render(<ArticleActivity id='abc' receipt='ok' />);
+  vi.advanceTimersByTime(2000);
+  view.unmount();
+  expect(send.mock.calls.map((c) => JSON.parse(c[1].body).read_details))
+    .toEqual([true, undefined]);
+});
+
+it('ignores an orphaned full address choice without basic diagnostics', () => {
+  localStorage.setItem(readDetailsKey, 'allow');
+  render(<ArticleActivity id='abc' receipt='ok' />);
+  vi.advanceTimersByTime(2000);
+  expect(JSON.parse(send.mock.calls[0][1].body).read_details).toBeUndefined();
 });
 
 it('does not extend the previous diagnostics opt-in to sources', () => {

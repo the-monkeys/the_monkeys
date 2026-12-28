@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { articleDiagnosticsAllowed, articleSource } from '@/lib/articleDiagnostics';
+import { articleDiagnosticsAllowed, articleSource, readDetailsKey } from '@/lib/articleDiagnostics';
 
 const OPEN_MS = 1500;
 const MAX_MS = 30 * 60 * 1000;
@@ -64,6 +64,9 @@ export function ArticleActivity({
           interaction_type: type,
           read_receipt: read.receipt,
           diagnostics,
+          read_details: diagnostics && type === 'article_open' && articleDiagnosticsAllowed(readDetailsKey)
+            ? true
+            : undefined,
           source,
           duration_ms:
             type === 'read_duration'

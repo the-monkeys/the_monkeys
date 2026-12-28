@@ -1,9 +1,10 @@
 // Earlier choices did not include a referral category. Request a fresh opt-in.
 export const articleDiagnosticsKey = 'monkeys.article-diagnostics.v2';
+export const readDetailsKey = 'monkeys.article-read-details.v1';
 
-export function articleDiagnosticsAllowed() {
+export function articleDiagnosticsAllowed(key = articleDiagnosticsKey) {
   try {
-    return localStorage.getItem(articleDiagnosticsKey) === 'allow';
+    return localStorage.getItem(key) === 'allow';
   } catch {
     return false;
   }
