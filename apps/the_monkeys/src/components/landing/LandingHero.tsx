@@ -8,7 +8,6 @@ import {
   BlogPlaceholderImage,
 } from '@/components/blog/getBlogContent';
 import BlogActionBar from '@/components/editorial/BlogActionBar';
-import FeaturedAuthorsStrip from '@/components/editorial/FeaturedAuthorsStrip';
 import Icon from '@/components/icon';
 import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import { BLOG_ROUTE } from '@/constants/routeConstants';
@@ -33,6 +32,7 @@ export function LandingHero({
   secondaryContent,
   communityContent,
   groupsContent,
+  children,
 }: {
   lead?: MetaBlog;
   controls?: ReactNode;
@@ -42,6 +42,7 @@ export function LandingHero({
   secondaryContent?: ReactNode;
   communityContent?: ReactNode;
   groupsContent?: ReactNode;
+  children?: ReactNode;
 }) {
   const title = lead ? purifyHTMLString(lead.title) : '';
   const description = lead ? purifyHTMLString(lead.first_paragraph) : '';
@@ -59,14 +60,15 @@ export function LandingHero({
     primaryContent ||
     secondaryContent ||
     communityContent ||
-    groupsContent;
+    groupsContent ||
+    children;
 
   return (
     <section>
       {!lead ? <h1 className='sr-only'>Monkeys</h1> : null}
 
       {hasLandingContent && (
-        <div className='grid min-w-0 grid-cols-1 items-start gap-6 pb-6 xl:grid-cols-[minmax(0,1.95fr)_minmax(19rem,1fr)] xl:gap-8'>
+        <div className='grid min-w-0 grid-cols-1 items-start gap-6 pb-6 xl:grid-cols-[minmax(0,1.95fr)_minmax(19rem,1fr)] xl:gap-x-8'>
           <section aria-label='Featured posts and feed' className='min-w-0'>
             {controls}
             <div className='min-w-0 space-y-5'>
@@ -165,7 +167,7 @@ export function LandingHero({
           </section>
           <section
             aria-label='Featured events and discovery'
-            className='min-w-0 space-y-5'
+            className={`min-w-0 space-y-5 ${children ? 'xl:row-span-2' : ''}`}
           >
             <Link
               href='/orbiter'
@@ -184,9 +186,9 @@ export function LandingHero({
             {groupsContent}
             {secondaryContent}
           </section>
+          {children}
         </div>
       )}
-      <FeaturedAuthorsStrip title='Live & hosts' variant='compact' />
     </section>
   );
 }

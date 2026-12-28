@@ -94,7 +94,7 @@ describe('LandingHero', () => {
         name: 'Posts, events and communities',
       })
     ).toBeNull();
-    expect(screen.getByRole('region', { name: 'Live & hosts' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Live & hosts' })).toBeNull();
   });
 
   it('keeps the complete crawlable headline and image linked in the compact lead story', () => {

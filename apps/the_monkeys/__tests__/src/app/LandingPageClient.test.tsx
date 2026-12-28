@@ -294,7 +294,7 @@ describe('LandingPageClient', () => {
     expect(
       editorialFeed.querySelectorAll('[aria-label="Feed event"]')
     ).toHaveLength(2);
-    expect(screen.getByRole('region', { name: 'Live & hosts' })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Live & hosts' })).toBeNull();
     expect(
       screen.getByRole('article', { name: 'Featured post' })
     ).toBeDefined();
@@ -331,6 +331,8 @@ describe('LandingPageClient', () => {
     const morePosts = screen.getByRole('region', {
       name: 'More from the community',
     });
+    expect(morePosts.parentElement).toBe(eventColumn.parentElement);
+    expect(eventColumn.classList.contains('xl:row-span-2')).toBe(true);
     const morePostCards = within(morePosts).getAllByRole('article');
     expect(morePostCards).toHaveLength(6);
     expect(
@@ -389,7 +391,7 @@ describe('LandingPageClient', () => {
     const firstMoreImage = within(morePostCards[0]).getByRole('img');
     expect(firstMoreImage.getAttribute('fetchpriority')).not.toBe('high');
     expect(firstMoreImage.getAttribute('sizes')).toBe(
-      '(min-width: 1024px) 42vw, (min-width: 768px) 50vw, 100vw'
+      '(min-width: 1280px) 25vw, (min-width: 1024px) 42vw, (min-width: 768px) 50vw, 100vw'
     );
   });
 
