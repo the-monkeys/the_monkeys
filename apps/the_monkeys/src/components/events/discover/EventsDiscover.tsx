@@ -38,7 +38,9 @@ import {
   isUsablePin,
   nearMeQuery,
   reverseGeocodeCity,
+  suggestLocations,
 } from '@/lib/geoSearch';
+import type { LocationSuggestion } from '@/lib/geoSearch';
 import { absoluteUrl, faqPage } from '@/lib/seo';
 import { EventItem, ListFilters } from '@/services/events/eventTypes';
 import { Button } from '@the-monkeys/ui/atoms/button';
@@ -488,8 +490,16 @@ function EventsDiscoverDirectory({
     latitude: number;
     longitude: number;
   } | null>(null);
+  const [locationSuggestions, setLocationSuggestions] = useState<
+    Awaited<ReturnType<typeof suggestLocations>>
+  >([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsResolved, setSuggestionsResolved] = useState(false);
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(-1);
+  const suggestionRequest = useRef<AbortController | null>(null);
 
-  // Track whether the user has manually typed a location (disables auto-radius)
+  // Track whether the user has manually typed a location.
   const [manualOverride, setManualOverride] = useState(
     snapshot && !!initial.location && !initial.radius
   );
@@ -516,11 +526,13 @@ function EventsDiscoverDirectory({
       ? radiusSteps.indexOf(initial.radius)
       : defaultRadiusStepIndex()
   );
-  // A location search by itself is an exact text search. Only a selected
-  // distance (or an explicit everywhere choice) enables geographic radius
-  // filtering.
+  // A location search uses the default geographic radius unless the user
+  // explicitly chooses a different radius or Everywhere.
   const [radiusLocked, setRadiusLocked] = useState(
-    snapshot && (!!initial.radius || params.get('scope') === 'everywhere')
+    snapshot &&
+      (!!initial.radius ||
+        !!initial.location ||
+        params.get('scope') === 'everywhere')
   );
   const [nationwide, setNationwide] = useState(
     !initial.location && !initial.radius
@@ -562,6 +574,43 @@ function EventsDiscoverDirectory({
 
   const trimmedLocation = location.trim();
 
+  useEffect(() => {
+    const query = locationLive.trim();
+    suggestionRequest.current?.abort();
+    setHighlightedSuggestion(-1);
+    if (query.length < 2 || !manualOverride) {
+      setLocationSuggestions([]);
+      setSuggestionsLoading(false);
+      setSuggestionsResolved(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    suggestionRequest.current = controller;
+    setSuggestionsLoading(true);
+    const timer = setTimeout(() => {
+      suggestLocations(query, ipLocation.city, controller.signal)
+        .then((suggestions) => {
+          if (!controller.signal.aborted) {
+            setLocationSuggestions(suggestions);
+            setSuggestionsResolved(true);
+            setSuggestionsOpen(true);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setLocationSuggestions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSuggestionsLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [locationLive, manualOverride, ipLocation.city]);
+
   // A manually entered city must become the centre of the distance search.
   // Without this, entering a city disables the radius and only does a text
   // match against the event's address.
@@ -578,7 +627,7 @@ function EventsDiscoverDirectory({
           if (!cancelled) setLocationPin(pin);
         })
         .catch(() => {
-          if (!cancelled) setLocationPin(null);
+          // Keep a selected suggestion pin if the follow-up lookup is unavailable.
         });
     }, 250);
 
@@ -714,6 +763,39 @@ function EventsDiscoverDirectory({
     () => popular.data?.events || [],
     [popular.data?.events]
   );
+  const eventLocationSuggestions = useMemo<LocationSuggestion[]>(() => {
+    const query = locationLive.trim().toLowerCase();
+    if (query.length < 2) return [];
+    const seen = new Set<string>();
+    return popularEvents.flatMap((event) => {
+      const label = event.venue?.city?.trim() || event.location?.trim() || '';
+      const haystack = [
+        event.location,
+        event.venue?.name,
+        event.venue?.city,
+        event.venue?.region,
+        event.venue?.country,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!label || !haystack.includes(query)) return [];
+      const key = label.toLowerCase();
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [
+        {
+          label,
+          latitude: event.venue?.latitude || 0,
+          longitude: event.venue?.longitude || 0,
+        },
+      ];
+    });
+  }, [locationLive, popularEvents]);
+  const visibleLocationSuggestions =
+    locationSuggestions.length > 0
+      ? locationSuggestions
+      : eventLocationSuggestions;
   const filteredEvents = useMemo(
     () =>
       filterAndSortEvents({
@@ -876,6 +958,7 @@ function EventsDiscoverDirectory({
   };
 
   const handleFindEvents = () => {
+    setSuggestionsOpen(false);
     setQ(qLive);
     if (locationLive !== location) {
       setLocation(locationLive);
@@ -893,7 +976,7 @@ function EventsDiscoverDirectory({
   return (
     <div className='space-y-10'>
       {/* ---- Hero: search + category chips ---- */}
-      <section className='relative isolate overflow-hidden rounded-2xl border border-orange-100 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.16),transparent_55%),linear-gradient(110deg,#fff7f3,#fffaf8_55%,#fff1eb)] px-5 py-7 shadow-xl dark:border-white/10 dark:bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] sm:px-8 sm:py-9'>
+      <section className='relative isolate overflow-visible rounded-2xl border border-orange-100 bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.16),transparent_55%),linear-gradient(110deg,#fff7f3,#fffaf8_55%,#fff1eb)] px-5 py-7 shadow-xl dark:border-white/10 dark:bg-[radial-gradient(ellipse_at_top_right,rgba(239,75,43,0.22),transparent_55%),linear-gradient(110deg,#211412,#151419_55%,#211513)] sm:px-8 sm:py-9'>
         <div
           aria-hidden='true'
           className='pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full border border-brand-orange/20'
@@ -941,12 +1024,66 @@ function EventsDiscoverDirectory({
                   onChange={(e) => {
                     setLocationLive(e.target.value);
                     setLocationPin(null);
+                    setSuggestionsOpen(true);
                     setBrowserPin(null);
                     setBrowserLocationRequested(false);
                     setBrowserCity('');
                     setManualOverride(true);
+                    setRadiusLocked(true);
                     setNationwide(false);
                   }}
+                  onFocus={() => {
+                    if (
+                      visibleLocationSuggestions.length ||
+                      suggestionsResolved
+                    )
+                      setSuggestionsOpen(true);
+                  }}
+                  onBlur={() => {
+                    window.setTimeout(() => setSuggestionsOpen(false), 120);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      !suggestionsOpen ||
+                      !visibleLocationSuggestions.length
+                    ) {
+                      if (e.key === 'Escape') setSuggestionsOpen(false);
+                      return;
+                    }
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setHighlightedSuggestion((index) =>
+                        Math.min(
+                          index + 1,
+                          visibleLocationSuggestions.length - 1
+                        )
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setHighlightedSuggestion((index) =>
+                        Math.max(index - 1, 0)
+                      );
+                    } else if (e.key === 'Escape') {
+                      setSuggestionsOpen(false);
+                    } else if (
+                      e.key === 'Enter' &&
+                      highlightedSuggestion >= 0
+                    ) {
+                      e.preventDefault();
+                      const suggestion =
+                        visibleLocationSuggestions[highlightedSuggestion];
+                      setLocationLive(suggestion.label);
+                      setLocation(suggestion.label);
+                      setLocationPin(suggestion);
+                      setManualOverride(true);
+                      setRadiusLocked(true);
+                      setNationwide(false);
+                      setSuggestionsOpen(false);
+                    }
+                  }}
+                  aria-autocomplete='list'
+                  aria-controls='event-location-suggestions'
+                  aria-expanded={suggestionsOpen}
                   placeholder='City or location'
                   className='h-12 w-full rounded-xl border-orange-200 bg-white/80 pl-11 pr-10 text-text-light placeholder:text-gray-500 focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20 dark:border-white/15 dark:bg-[#111116] dark:text-white dark:placeholder:text-gray-400'
                 />
@@ -961,6 +1098,7 @@ function EventsDiscoverDirectory({
                       setBrowserLocationRequested(false);
                       setBrowserCity('');
                       setManualOverride(true);
+                      setSuggestionsOpen(false);
                       setNationwide(true);
                       locationInputRef.current?.focus();
                     }}
@@ -969,6 +1107,61 @@ function EventsDiscoverDirectory({
                     <Icon name='RiClose' size={16} />
                   </button>
                 )}
+                {suggestionsOpen &&
+                  (suggestionsLoading ||
+                    visibleLocationSuggestions.length > 0 ||
+                    suggestionsResolved) && (
+                    <div
+                      id='event-location-suggestions'
+                      role='listbox'
+                      className='absolute left-0 top-full z-50 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-orange-100 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#19191f]'
+                    >
+                      {suggestionsLoading && (
+                        <div className='flex items-center gap-2 px-3 py-3 font-inter text-sm text-gray-500 dark:text-gray-400'>
+                          <span className='h-4 w-4 animate-spin rounded-full border-2 border-brand-orange/30 border-t-brand-orange' />
+                          <span>Finding nearby locations…</span>
+                        </div>
+                      )}
+                      {!suggestionsLoading &&
+                        visibleLocationSuggestions.length === 0 && (
+                          <p className='px-3 py-3 font-inter text-sm text-gray-500 dark:text-gray-400'>
+                            No matching locations found. Try a city or area
+                            name.
+                          </p>
+                        )}
+                      {!suggestionsLoading &&
+                        visibleLocationSuggestions.map((suggestion, index) => (
+                          <button
+                            key={`${suggestion.label}-${suggestion.latitude}-${suggestion.longitude}`}
+                            type='button'
+                            role='option'
+                            aria-selected={highlightedSuggestion === index}
+                            className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${highlightedSuggestion === index ? 'bg-orange-50 dark:bg-white/10' : 'hover:bg-orange-50/70 dark:hover:bg-white/5'}`}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setLocationLive(suggestion.label);
+                              setLocation(suggestion.label);
+                              setLocationPin(suggestion);
+                              setManualOverride(true);
+                              setRadiusLocked(true);
+                              setNationwide(false);
+                              setSuggestionsOpen(false);
+                            }}
+                          >
+                            <Icon
+                              name='RiMapPinUser'
+                              size={18}
+                              className='mt-0.5 shrink-0 text-brand-orange'
+                            />
+                            <span className='min-w-0'>
+                              <span className='block truncate font-inter text-sm font-medium text-text-light dark:text-white'>
+                                {suggestion.label}
+                              </span>
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
               </label>
               <Button type='submit' variant='brand' className='h-11 px-6'>
                 Find events
