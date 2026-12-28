@@ -10,15 +10,18 @@ import {
   articleDiagnosticsKey,
   readDetailsKey,
 } from '@/lib/articleDiagnostics';
+import { referralKey } from '@/lib/referrals';
 import Content from '@/markdown/cookies.mdx';
 import { MDXProvider } from '@mdx-js/react';
 
 export const CookiesContent = (analyticsProps: AnalyticsProps) => {
   const [allowed, setAllowed] = useState(false);
+  const [referrals, setReferrals] = useState(false);
   const [details, setDetails] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setAllowed(articleDiagnosticsAllowed());
+    setReferrals(articleDiagnosticsAllowed(referralKey));
     setDetails(articleDiagnosticsAllowed(readDetailsKey));
   }, []);
   function update(value: boolean, shareDetails = false) {
@@ -41,10 +44,40 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
         content={
           <>
             <AnalyticsConsentControls {...analyticsProps} />
+            <label className='my-6 flex items-start gap-3'>
+              <input
+                type='checkbox'
+                className='mt-1'
+                checked={referrals}
+                onChange={(e) => {
+                  const value = e.currentTarget.checked;
+                  try {
+                    localStorage.setItem(referralKey, value ? 'allow' : 'deny');
+                    setReferrals(value);
+                    setFailed(false);
+                  } catch {
+                    setFailed(true);
+                  }
+                }}
+              />
+              <span>
+                Share traffic sources across Monkeys
+                <span className='mt-1 block text-sm'>
+                  Help staff see which sites and Monkeys sections bring visitors
+                  to articles, groups, events, discussions, Studio and other
+                  pages. Reports count visits by source, destination and sign-in
+                  status. We store a hashed content ID where available. This
+                  report excludes account names, IP addresses, referring URLs
+                  and search terms. Turn this off to stop sharing on future
+                  visits.
+                </span>
+              </span>
+            </label>
             <p className='mt-4 text-sm'>
-              When you read while signed in, administrators can see your account’s
-              article opens, reading time and engagement totals, including for
-              individual articles. Signed-out reads are counted separately.
+              When you read while signed in, administrators can see your
+              account’s article opens, reading time and engagement totals,
+              including for individual articles. Signed-out reads are counted
+              separately.
             </p>
             <label className='my-6 flex items-start gap-3'>
               <input
@@ -58,9 +91,9 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
                 <span className='mt-1 block text-sm'>
                   Share device type, browser and operating system family and
                   major version, and how you arrived (such as search or social).
-                  Monkeys receives a category without the referring URL.
-                  A shortened network address can help estimate your region.
-                  You can turn this off at any time.
+                  Monkeys receives a category without the referring URL. A
+                  shortened network address can help estimate your region. You
+                  can turn this off at any time.
                 </span>
               </span>
             </label>

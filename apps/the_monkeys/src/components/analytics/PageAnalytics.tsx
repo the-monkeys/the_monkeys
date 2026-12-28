@@ -1,10 +1,11 @@
 'use client';
 
-import { useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 import { usePathname } from 'next/navigation';
 
 import { CoverEvent, createPageAnalytics } from '@/lib/analytics';
+import { observeReferrals } from '@/lib/referrals';
 
 export type AnalyticsProps = {
   measurementId?: string;
@@ -12,6 +13,7 @@ export type AnalyticsProps = {
 };
 // The deployment configuration is fixed for a document; preserve the loader and dedupe across remounts.
 let analytics: ReturnType<typeof createPageAnalytics> | undefined;
+const observePage = observeReferrals();
 
 export function trackCover(event: CoverEvent) {
   analytics?.coverEvent(event);
@@ -26,6 +28,7 @@ export function PageAnalytics({
   propertyReviewed = false,
 }: AnalyticsProps) {
   const pathname = usePathname();
+  useEffect(() => (pathname ? observePage(pathname) : undefined), [pathname]);
   useLayoutEffect(() => {
     analytics ??= createPageAnalytics({
       measurementId,
