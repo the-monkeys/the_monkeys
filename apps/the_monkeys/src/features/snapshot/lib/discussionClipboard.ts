@@ -1,7 +1,5 @@
-export async function copyDiscussionSnap(
-  url: string
-): Promise<{ copied: boolean; blob?: Blob }> {
-  const png = fetch(url, { credentials: 'omit', cache: 'no-store' }).then(
+export function fetchDiscussionImage(url: string) {
+  return fetch(url, { credentials: 'omit', cache: 'no-store' }).then(
     async (response) => {
       if (
         !response.ok ||
@@ -12,7 +10,12 @@ export async function copyDiscussionSnap(
       return response.blob();
     }
   );
+}
 
+export async function copyDiscussionSnap(
+  url: string
+): Promise<{ copied: boolean; blob?: Blob }> {
+  const png = fetchDiscussionImage(url);
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
     try {
       // Start write synchronously with the click; Safari accepts a promised Blob.

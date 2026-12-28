@@ -2,19 +2,25 @@ import { GET } from '@/app/discussions/[id]/image/route';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn() }));
+// Vitest serves public assets as paths. The Edge build inlines these bytes.
+vi.mock('../../../../public/fonts/dm-sans-400.ttf?inline', () => ({
+  default: 'data:font/ttf;base64,AA==',
+}));
+vi.mock('../../../../public/fonts/dm-sans-600.ttf?inline', () => ({
+  default: 'data:font/ttf;base64,AA==',
+}));
 vi.mock('@/lib/discussionPageData', () => ({ loadDiscussion: mocks.load }));
-vi.mock('node:fs/promises', () => {
-  const readFile = vi.fn().mockResolvedValue(Buffer.from('<svg/>'));
-  return { readFile, default: { readFile } };
-});
 vi.mock('@/constants/api', () => ({
   API_URL: 'http://localhost:8081/api/v1',
   LIVE_URL: 'http://localhost:3000',
 }));
 vi.mock('next/og', () => ({
   ImageResponse: class extends Response {
-    constructor(_element: unknown, options: Record<string, unknown>) {
-      super(JSON.stringify(options), {
+    constructor(
+      element: { props: { qr?: string } },
+      options: Record<string, unknown>
+    ) {
+      super(JSON.stringify({ ...options, qr: element.props.qr }), {
         headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
       });
     }
@@ -63,8 +69,56 @@ it('serves an anonymous landscape preview and a square snap without forwarding c
   expect(response.headers.get('cache-control')).toBe('no-store');
 });
 
+it('serves the link preview even without outbound asset or user profile access', async () => {
+  vi.mocked(fetch).mockRejectedValue(new Error('offline'));
+  const res = await GET(
+    new Request('https://monkeys.com.co/discussions/abc/image'),
+    { params: { id: 'abc' } }
+  );
+  expect(res.status).toBe(200);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('renders a print card with the canonical discussion QR regardless of request host', async () => {
+  const res = await GET(
+    new Request(
+      'http://localhost/discussions/abc/image?variant=cafe&url=other'
+    ),
+    { params: { id: 'abc' } }
+  );
+  const { default: QRCode } = await import('qrcode');
+  const expected = await QRCode.toString(
+    'https://monkeys.com.co/discussions/abc',
+    {
+      type: 'svg',
+      width: 324,
+      margin: 4,
+      errorCorrectionLevel: 'M',
+    }
+  );
+  expect(await res.json()).toMatchObject({
+    width: 1080,
+    height: 660,
+    qr: `data:image/svg+xml;base64,${btoa(expected)}`,
+  });
+  expect(mocks.load).toHaveBeenCalledWith('abc', '');
+});
+
 it.each([
   { state: 'missing' },
+  {
+    state: 'ok',
+    discussion: { public_id: 'different', status: 'visible', body: 'other' },
+  },
+  {
+    state: 'ok',
+    discussion: {
+      public_id: 'abc',
+      status: 'visible',
+      body: 'hidden',
+      is_nsfw: true,
+    },
+  },
   {
     state: 'ok',
     discussion: {

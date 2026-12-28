@@ -123,6 +123,7 @@ export function pageMetadata({
   path,
   keywords,
   image = OG_IMAGE,
+  imageType,
   type = 'website',
   rss,
 }: {
@@ -131,6 +132,7 @@ export function pageMetadata({
   path: string;
   keywords?: string[];
   image?: string;
+  imageType?: string;
   type?: 'website' | 'article';
   rss?: string;
 }): Metadata {
@@ -153,7 +155,15 @@ export function pageMetadata({
       url,
       siteName: SITE_NAME,
       type,
-      images: [{ url: imageUrl, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: imageUrl,
+          width: 1200,
+          height: 630,
+          alt: title,
+          ...(imageType && { type: imageType }),
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',

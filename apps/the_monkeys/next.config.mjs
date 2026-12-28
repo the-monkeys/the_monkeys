@@ -7,6 +7,18 @@ const nextConfig = {
   // NEXT_DIST_DIR is set (e.g. NEXT_DIST_DIR=.next-prod npx next build).
   distDir: process.env.NEXT_DIST_DIR || '.next',
   output: process.env.DOCKER_BUILD ? 'standalone' : undefined,
+  // Bundle the discussion renderer's assets without making it call our CDN.
+  webpack(config, { nextRuntime }) {
+    if (nextRuntime === 'edge') {
+      config.module.rules.push({
+        test: /\.(svg|ttf)$/,
+        resourceQuery: /^\?inline$/,
+        type: 'asset',
+        parser: { dataUrlCondition: () => true },
+      });
+    }
+    return config;
+  },
   // Keep local headline polls off the catch-all route while Next compiles pages.
   async rewrites() {
     const api = process.env.NEXT_PUBLIC_API_URL_V2 || '';

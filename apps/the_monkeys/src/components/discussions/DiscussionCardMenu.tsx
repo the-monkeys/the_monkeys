@@ -8,11 +8,15 @@ import Icon from '@/components/icon';
 import { ContentLabelToggle } from '@/components/moderation/ContentLabelToggle';
 import { contentOptionsTriggerClass } from '@/components/moderation/menuStyles';
 import { canSnapshotDiscussion } from '@/features/snapshot/adapters/fromDiscussion';
-import { copyDiscussionSnap } from '@/features/snapshot/lib/discussionClipboard';
+import {
+  copyDiscussionSnap,
+  fetchDiscussionImage,
+} from '@/features/snapshot/lib/discussionClipboard';
 import useAuth from '@/hooks/auth/useAuth';
 import { discussionPath } from '@/lib/discussionSeo';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { isSensitive } from '@/services/moderation/moderationTypes';
+import { RiQrCodeLine } from '@remixicon/react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 import {
@@ -30,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@the-monkeys/ui/atoms/dropdown-menu';
 import { toast } from '@the-monkeys/ui/hooks/use-toast';
+import { createPortal } from 'react-dom';
 
 import { DiscussionReportDialog } from './DiscussionReportDialog';
 
@@ -42,7 +47,9 @@ function DiscussionCardMenuContent({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [fallback, setFallback] = useState<Blob>();
+  const [preview, setPreview] = useState<{ blob: Blob; cafe: boolean }>();
+  const fallback = preview?.blob;
+  const cafe = preview?.cafe;
   const [previewUrl, setPreviewUrl] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
@@ -63,11 +70,16 @@ function DiscussionCardMenuContent({
     return () => URL.revokeObjectURL(url);
   }, [fallback]);
 
-  async function copySnap() {
+  async function makeImage(card = false) {
     if (busy || !available) return;
     setBusy(true);
     setMessage('');
     try {
+      if (card) {
+        const blob = await fetchDiscussionImage(`${path}/image?variant=cafe`);
+        setPreview({ blob, cafe: true });
+        return;
+      }
       const result = await copyDiscussionSnap(`${path}/image?variant=snapshot`);
       if (result.copied) {
         setMessage('Discussion image copied.');
@@ -75,14 +87,14 @@ function DiscussionCardMenuContent({
           title: 'Snap copied',
           description: 'Paste the image into your chat or social post.',
         });
-      } else {
-        setFallback(result.blob);
+      } else if (result.blob) {
+        setPreview({ blob: result.blob, cafe: false });
       }
     } catch {
       setMessage('The discussion image could not be loaded.');
       toast({
         variant: 'error',
-        title: 'Unable to copy snap',
+        title: card ? 'Unable to create café card' : 'Unable to copy snap',
         description: 'Please try again or open Studio.',
       });
     } finally {
@@ -90,11 +102,12 @@ function DiscussionCardMenuContent({
     }
   }
 
-  const file = fallback
-    ? new File([fallback], `discussion-${post.public_id}.png`, {
-        type: 'image/png',
-      })
-    : undefined;
+  const file =
+    fallback && !cafe
+      ? new File([fallback], `discussion-${post.public_id}.png`, {
+          type: 'image/png',
+        })
+      : undefined;
   const canShare =
     typeof navigator !== 'undefined' &&
     file &&
@@ -126,13 +139,22 @@ function DiscussionCardMenuContent({
           <DropdownMenuItem
             disabled={!available || busy}
             onSelect={() => {
-              void copySnap();
+              void makeImage();
             }}
             className='flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-dm_sans text-sm sm:text-base'
           >
             <Icon name='RiClipboard' size={18} className='shrink-0' />
             <span className='flex-1 text-left'>Copy snap</span>
           </DropdownMenuItem>
+          {available && (
+            <DropdownMenuItem
+              onSelect={() => void makeImage(true)}
+              className='flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-dm_sans text-sm sm:text-base'
+            >
+              <RiQrCodeLine size={18} className='shrink-0' />
+              <span className='flex-1 text-left'>Create café card</span>
+            </DropdownMenuItem>
+          )}
           {available ? (
             <DropdownMenuItem asChild>
               <Link
@@ -184,22 +206,29 @@ function DiscussionCardMenuContent({
       <Dialog
         open={Boolean(fallback)}
         onOpenChange={(open) => {
-          if (!open) setFallback(undefined);
+          if (!open) setPreview(undefined);
         }}
       >
-        <DialogContent className='max-h-[85vh] w-[calc(100vw_-_2rem)] max-w-md overflow-y-auto'>
+        <DialogContent
+          className={`max-h-[90vh] w-[calc(100vw_-_2rem)] overflow-y-auto rounded-2xl ${cafe ? 'max-w-xl' : 'max-w-md'}`}
+        >
           <DialogHeader>
-            <DialogTitle>Discussion snap</DialogTitle>
+            <DialogTitle>{cafe ? 'Café card' : 'Discussion snap'}</DialogTitle>
             <DialogDescription>
-              Image copying is unavailable in this browser. Download the image
-              to share it, or open Studio to customize it.
+              {cafe
+                ? 'Scan to open this discussion on Monkeys. Print at 100% on A4 for ten 90 × 55 mm cards.'
+                : 'Image copying is unavailable in this browser. Download the image to share it, or open Studio to customize it.'}
             </DialogDescription>
           </DialogHeader>
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewUrl}
-              alt='Discussion snap preview'
+              alt={
+                cafe
+                  ? 'Café card with a QR code for this discussion'
+                  : 'Discussion snap preview'
+              }
               className='h-auto w-full rounded-xl'
             />
           ) : null}
@@ -207,9 +236,9 @@ function DiscussionCardMenuContent({
             <Button asChild disabled={!previewUrl}>
               <a
                 href={previewUrl || undefined}
-                download={`discussion-${post.public_id}.png`}
+                download={`${cafe ? 'cafe-card' : 'discussion'}-${post.public_id}.png`}
               >
-                Download image
+                {cafe ? 'Download PNG' : 'Download image'}
               </a>
             </Button>
             {canShare && file ? (
@@ -224,12 +253,42 @@ function DiscussionCardMenuContent({
                 Share image
               </Button>
             ) : null}
-            <Button asChild variant='outline'>
-              <Link href={studioPath}>Open Studio</Link>
-            </Button>
+            {cafe ? (
+              <Button
+                variant='outline'
+                disabled={!previewUrl}
+                onClick={() => window.print()}
+              >
+                Print 10 on A4
+              </Button>
+            ) : (
+              <Button asChild variant='outline'>
+                <Link href={studioPath}>Open Studio</Link>
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>
+      {cafe &&
+        previewUrl &&
+        createPortal(
+          <div id='cafe-sheet' className='hidden' aria-hidden='true'>
+            <style>{`
+            @media print {
+              @page { size: A4 portrait; margin: 10mm }
+              body > :not(#cafe-sheet) { display: none !important }
+              body { margin: 0 !important; padding: 0 !important; background: white }
+              #cafe-sheet { display: grid; grid-template-columns: repeat(2,90mm); justify-content: center }
+              #cafe-sheet img { width: 90mm; height: 55mm; outline: .15mm solid #999 }
+            }
+          `}</style>
+            {Array.from({ length: 10 }, (_, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={previewUrl} alt='' />
+            ))}
+          </div>,
+          document.body
+        )}
       <Dialog open={labelOpen} onOpenChange={setLabelOpen}>
         <DialogContent className='w-[calc(100vw_-_2rem)] max-w-lg rounded-2xl'>
           <DialogHeader>
