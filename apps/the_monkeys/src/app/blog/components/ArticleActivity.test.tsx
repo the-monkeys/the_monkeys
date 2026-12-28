@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 
 import useGetPublishedBlogDetailByBlogId from '@/hooks/blog/useGetPublishedBlogDetailByBlogId';
-import { articleDiagnosticsKey, articleSource, readDetailsKey } from '@/lib/articleDiagnostics';
+import {
+  articleDiagnosticsKey,
+  articleSource,
+  readDetailsKey,
+} from '@/lib/articleDiagnostics';
 import { authFetcherV2 } from '@/services/fetcher';
 import {
   QueryClient,
@@ -89,7 +93,9 @@ it('checks optional diagnostics at send time and cleans up after pagehide', () =
   expect(send.mock.calls.map((c) => JSON.parse(c[1].body).diagnostics)).toEqual(
     [true, false]
   );
-  expect(JSON.parse(send.mock.calls[0][1].body).source).toBe('Direct or unknown');
+  expect(JSON.parse(send.mock.calls[0][1].body).source).toBe(
+    'Direct or unknown'
+  );
   expect(JSON.parse(send.mock.calls[0][1].body).read_details).toBeUndefined();
   expect(JSON.parse(send.mock.calls[1][1].body).source).toBeUndefined();
 });
@@ -100,8 +106,9 @@ it('sends detailed consent only with an open and both choices enabled', () => {
   const view = render(<ArticleActivity id='abc' receipt='ok' />);
   vi.advanceTimersByTime(2000);
   view.unmount();
-  expect(send.mock.calls.map((c) => JSON.parse(c[1].body).read_details))
-    .toEqual([true, undefined]);
+  expect(
+    send.mock.calls.map((c) => JSON.parse(c[1].body).read_details)
+  ).toEqual([true, undefined]);
 });
 
 it('ignores an orphaned full address choice without basic diagnostics', () => {
@@ -127,7 +134,9 @@ it('only sends broad source categories and handles client-side navigation', () =
   expect(articleSource('https://www.google.com/search?q=test')).toBe('Search');
   expect(articleSource('https://t.co/private')).toBe('Social');
   expect(articleSource('https://t.co.example.org/path')).toBe('Other site');
-  expect(articleSource('https://www.google.com', location.origin + '/previous')).toBe('Monkeys');
+  expect(
+    articleSource('https://www.google.com', location.origin + '/previous')
+  ).toBe('Monkeys');
   expect(articleSource('https://monkeys.com.co/blog/a')).toBe('Monkeys');
   expect(articleSource('invalid')).toBe('Direct or unknown');
 });
@@ -206,14 +215,24 @@ it('starts a separate counter when the reader or half-hour changes', () => {
 it('keeps discussion opens and duration separate and ignores an article-only opt-in', () => {
   localStorage.setItem(articleDiagnosticsKey, 'allow');
   localStorage.setItem(readDetailsKey, 'allow');
-  const {unmount}=render(<ArticleActivity kind='discussion' id='def' receipt='1.thread.sig' />);
+  const { unmount } = render(
+    <ArticleActivity kind='discussion' id='def' receipt='1.thread.sig' />
+  );
   vi.advanceTimersByTime(2300);
   unmount();
   expect(send).toHaveBeenCalledTimes(2);
-  const [url,req]=send.mock.calls[0];
+  const [url, req] = send.mock.calls[0];
   expect(url).toBe('/api/v1/discussions/def/activity');
   expect(req.headers['X-Session-ID']).toBeTruthy();
   expect(req.headers['X-Visitor-ID']).toBeTruthy();
-  expect(JSON.parse(req.body)).toEqual({interaction_type:'discussion_open',read_receipt:'1.thread.sig',diagnostics:false,duration_ms:0});
-  expect(JSON.parse(send.mock.calls[1][1].body)).toMatchObject({interaction_type:'read_duration',duration_ms:2300});
+  expect(JSON.parse(req.body)).toEqual({
+    interaction_type: 'discussion_open',
+    read_receipt: '1.thread.sig',
+    diagnostics: false,
+    duration_ms: 0,
+  });
+  expect(JSON.parse(send.mock.calls[1][1].body)).toMatchObject({
+    interaction_type: 'read_duration',
+    duration_ms: 2300,
+  });
 });

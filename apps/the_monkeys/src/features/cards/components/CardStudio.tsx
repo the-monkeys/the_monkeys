@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { actionEvent } from '@/lib/actionDetails';
-
 import { useRouter } from 'next/navigation';
 
 import { copyBlobToClipboard } from '@/components/CopyImageButton';
@@ -15,6 +13,7 @@ import {
 import { useExport } from '@/features/snapshot/hooks/useExport';
 import useAuth from '@/hooks/auth/useAuth';
 import useGetAuthUserProfile from '@/hooks/user/useGetAuthUserProfile';
+import { actionEvent } from '@/lib/actionDetails';
 import { cn } from '@/lib/utils';
 import {
   Accordion,

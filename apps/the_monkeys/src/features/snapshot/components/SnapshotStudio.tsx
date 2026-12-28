@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { actionEvent } from '@/lib/actionDetails';
-
 import {
   CopyImageButton,
   copyBlobToClipboard,
@@ -13,6 +11,7 @@ import {
   StudioPreviewSticky,
   studioPreviewFitClass,
 } from '@/components/StudioPreviewSticky';
+import { actionEvent } from '@/lib/actionDetails';
 import { cn } from '@/lib/utils';
 import {
   Accordion,

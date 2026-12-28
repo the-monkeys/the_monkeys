@@ -79,7 +79,10 @@ export const voteDiscussion = (id: string, position: number | number[]) =>
     .post<{
       poll: PollOption[];
       poll_voters?: number;
-    }>(`/discussions/${seg(id)}/vote`, Array.isArray(position) ? { positions: position } : { position })
+    }>(
+      `/discussions/${seg(id)}/vote`,
+      Array.isArray(position) ? { positions: position } : { position }
+    )
     .then((r) => r.data);
 
 export const replyToDiscussion = (id: string, body: string, parentId = '') =>

@@ -158,8 +158,10 @@ export const useExport = (
 
         if (download) {
           const record = () => {
-            if (location.pathname.startsWith('/snapshot')) actionEvent('snapshot_download');
-            if (location.pathname.startsWith('/cards')) actionEvent('card_download');
+            if (location.pathname.startsWith('/snapshot'))
+              actionEvent('snapshot_download');
+            if (location.pathname.startsWith('/cards'))
+              actionEvent('card_download');
           };
           if (slice && slice.count > 1) {
             const parts = await sliceBlobHorizontally(

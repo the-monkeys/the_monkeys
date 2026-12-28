@@ -81,11 +81,9 @@ it('hides totals from guests and non-members with no vote control', () => {
   expect(screen.queryByRole('button', { name: /Vote for/ })).toBeNull();
 });
 it('submits on a single choice, permits retry and shows the server result', async () => {
-  api.voteDiscussion
-    .mockRejectedValueOnce(Error())
-    .mockResolvedValueOnce({
-      poll: [{ ...options[0], votes: 1, selected: true }, options[1]],
-    });
+  api.voteDiscussion.mockRejectedValueOnce(Error()).mockResolvedValueOnce({
+    poll: [{ ...options[0], votes: 1, selected: true }, options[1]],
+  });
   render(<DiscussionPoll id='abc' canVote options={options} />);
   const saturn = screen.getByRole('button', { name: 'Vote for Saturn' });
   expect(screen.queryByRole('button', { name: 'Vote' })).toBeNull();

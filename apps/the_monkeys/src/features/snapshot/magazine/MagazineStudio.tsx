@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { actionEvent } from '@/lib/actionDetails';
-
 import Link from 'next/link';
 
 import { copyBlobToClipboard } from '@/components/CopyImageButton';
 import { trackCover } from '@/components/analytics/PageAnalytics';
 import { StudioQuestions } from '@/components/seo/StudioQuestions';
 import useAuth from '@/hooks/auth/useAuth';
+import { actionEvent } from '@/lib/actionDetails';
 import { MAGAZINE_SEO } from '@/lib/seo';
 import {
   RiArrowLeftLine,

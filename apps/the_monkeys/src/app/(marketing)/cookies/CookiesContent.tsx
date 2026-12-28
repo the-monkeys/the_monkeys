@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import LegalPage from '@/components/LegalPage';
 import { AnalyticsConsentControls } from '@/components/analytics/AnalyticsConsentControls';
 import type { AnalyticsProps } from '@/components/analytics/PageAnalytics';
+import { actionDetailsKey } from '@/lib/actionDetails';
 import {
   articleDiagnosticsAllowed,
   articleDiagnosticsKey,
@@ -12,7 +13,6 @@ import {
   discussionDiagnosticsKey,
   readDetailsKey,
 } from '@/lib/articleDiagnostics';
-import { actionDetailsKey } from '@/lib/actionDetails';
 import { referralKey } from '@/lib/referrals';
 import Content from '@/markdown/cookies.mdx';
 import { MDXProvider } from '@mdx-js/react';
@@ -70,7 +70,10 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
                 onChange={(e) => {
                   const value = e.currentTarget.checked;
                   try {
-                    localStorage.setItem(actionDetailsKey, value ? 'allow' : 'deny');
+                    localStorage.setItem(
+                      actionDetailsKey,
+                      value ? 'allow' : 'deny'
+                    );
                     setActions(value);
                     setFailed(false);
                   } catch {
@@ -83,12 +86,13 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
                 <span className='mt-1 block text-sm'>
                   For troubleshooting and reward reviews, administrators can see
                   your account, time, action, IP address, approximate location,
-                  device, browser, operating system and referrer category for
-                  up to 24 hours. This covers posting, replies, interactions,
+                  device, browser, operating system and referrer category for up
+                  to 24 hours. This covers posting, replies, interactions,
                   groups, events and Studio use, including exports. We exclude
-                  file contents, poll choices and referring URLs. This is optional
-                  and does not affect points. Turn it off to stop sharing future
-                  actions. Reading details have their own controls.
+                  file contents, poll choices and referring URLs. This is
+                  optional and does not affect points. Turn it off to stop
+                  sharing future actions. Reading details have their own
+                  controls.
                 </span>
               </span>
             </label>

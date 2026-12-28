@@ -17,14 +17,26 @@ export function articleDiagnosticsAllowed(key = articleDiagnosticsKey) {
 export function articleSource(referrer: string, entry?: string) {
   try {
     // Client-side navigation retains the document's original referrer.
-    if (entry && new URL(entry).pathname !== location.pathname) return 'Monkeys';
+    if (entry && new URL(entry).pathname !== location.pathname)
+      return 'Monkeys';
     if (!referrer) return 'Direct or unknown';
     const url = new URL(referrer);
     if (!['http:', 'https:'].includes(url.protocol)) return 'Direct or unknown';
     const host = url.hostname.replace(/^www\./, '');
-    if (url.origin === location.origin || host === 'monkeys.com.co') return 'Monkeys';
-    if (/^(google\.(com|co\.in|co\.uk)|bing\.com|duckduckgo\.com|search\.yahoo\.com)$/.test(host)) return 'Search';
-    if (/(^|\.)(x\.com|t\.co|twitter\.com|instagram\.com|facebook\.com|linkedin\.com|lnkd\.in|reddit\.com|whatsapp\.com)$/.test(host)) return 'Social';
+    if (url.origin === location.origin || host === 'monkeys.com.co')
+      return 'Monkeys';
+    if (
+      /^(google\.(com|co\.in|co\.uk)|bing\.com|duckduckgo\.com|search\.yahoo\.com)$/.test(
+        host
+      )
+    )
+      return 'Search';
+    if (
+      /(^|\.)(x\.com|t\.co|twitter\.com|instagram\.com|facebook\.com|linkedin\.com|lnkd\.in|reddit\.com|whatsapp\.com)$/.test(
+        host
+      )
+    )
+      return 'Social';
     return 'Other site';
   } catch {
     return 'Direct or unknown';
