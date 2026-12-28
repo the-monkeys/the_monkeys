@@ -2,6 +2,8 @@
 
 import { RefObject, useCallback, useState } from 'react';
 
+import { actionEvent } from '@/lib/actionDetails';
+
 import { SnapshotExportOptions } from '../types';
 
 const slugify = (s: string) =>
@@ -155,6 +157,12 @@ export const useExport = (
         const baseName = slugify(filename ?? 'snapshot');
 
         if (download) {
+          const record = () => {
+            if (location.pathname.startsWith('/snapshot'))
+              actionEvent('snapshot_download');
+            if (location.pathname.startsWith('/cards'))
+              actionEvent('card_download');
+          };
           if (slice && slice.count > 1) {
             const parts = await sliceBlobHorizontally(
               blob,
@@ -173,10 +181,12 @@ export const useExport = (
                 i * 250
               );
             });
+            if (parts.length) record();
             return blob;
           }
 
           triggerDownload(blob, `${baseName}.${ext}`);
+          record();
         }
         return blob;
       } catch (err) {

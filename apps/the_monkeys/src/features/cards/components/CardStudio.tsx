@@ -13,6 +13,7 @@ import {
 import { useExport } from '@/features/snapshot/hooks/useExport';
 import useAuth from '@/hooks/auth/useAuth';
 import useGetAuthUserProfile from '@/hooks/user/useGetAuthUserProfile';
+import { actionEvent } from '@/lib/actionDetails';
 import { cn } from '@/lib/utils';
 import {
   Accordion,
@@ -163,6 +164,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
 
   const handleVCard = useCallback(() => {
     downloadVCard(state.input.contact, state.input.socialLinks);
+    actionEvent('card_download');
   }, [state.input.contact, state.input.socialLinks]);
 
   const filename =
@@ -190,6 +192,7 @@ export const CardStudio = ({ cardId = null, initial }: CardStudioProps) => {
       });
       if (blob) {
         await copyBlobToClipboard(blob);
+        actionEvent('card_copy');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }

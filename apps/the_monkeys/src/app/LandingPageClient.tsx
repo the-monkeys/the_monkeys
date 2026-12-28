@@ -257,12 +257,16 @@ const LandingPageClient = () => {
               trendingError={trendingQuery.isError}
             />
           }
-        />
-        {showPosts && !postQuery.isLoading && !postQuery.isError ? (
-          <LandingMorePosts
-            posts={[...postSlots.latest, ...postSlots.community]}
-          />
-        ) : null}
+        >
+          {showPosts &&
+            !postQuery.isLoading &&
+            !postQuery.isError &&
+            (postSlots.latest.length > 0 || postSlots.community.length > 0) && (
+              <LandingMorePosts
+                posts={[...postSlots.latest, ...postSlots.community]}
+              />
+            )}
+        </LandingHero>
       </div>
     </LandingContentAccess>
   );

@@ -28,7 +28,11 @@ async function readDiscussion(
     headers: cookieHeader ? { Cookie: cookieHeader } : undefined,
   });
   if (res.status !== 200) return { status: res.status };
-  return { status: 200, discussion: (await res.json()) as Discussion };
+  const discussion = (await res.json()) as Discussion;
+  const receipt = res.headers?.get?.('X-Discussion-Receipt');
+  if (receipt && discussion.status === 'visible')
+    discussion.read_receipt = receipt;
+  return { status: 200, discussion };
 }
 
 export async function loadDiscussion(

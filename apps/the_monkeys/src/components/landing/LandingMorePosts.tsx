@@ -53,7 +53,7 @@ function PostImage({
   const imageClass =
     'object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]';
   const sizes = prominent
-    ? '(min-width: 1024px) 42vw, (min-width: 768px) 50vw, 100vw'
+    ? '(min-width: 1280px) 25vw, (min-width: 1024px) 42vw, (min-width: 768px) 50vw, 100vw'
     : '(min-width: 1280px) 21vw, (min-width: 640px) 50vw, 100vw';
 
   return isNonValidBannerImage(post.first_image) ? (
@@ -238,39 +238,41 @@ export function LandingMorePosts({ posts }: { posts: MetaBlog[] }) {
   return (
     <section
       aria-labelledby='more-from-community-heading'
-      className='pb-12 sm:pb-16'
+      className='min-w-0 pb-12 sm:pb-16 xl:contents'
     >
-      <div className='mb-5 flex items-end justify-between gap-4'>
-        <div>
-          <p className='font-inter text-[10px] font-bold uppercase tracking-[0.18em] text-brand-orange'>
-            Keep exploring
-          </p>
-          <h2
-            id='more-from-community-heading'
-            className='mt-1 font-newsreader text-3xl font-semibold leading-tight text-text-light dark:text-text-dark sm:text-4xl'
+      {/* Continue below the feed while the discovery rail spans both rows. */}
+      <div className='min-w-0'>
+        <div className='mb-5 flex items-end justify-between gap-4'>
+          <div>
+            <p className='font-inter text-[10px] font-bold uppercase tracking-[0.18em] text-brand-orange'>
+              Keep exploring
+            </p>
+            <h2
+              id='more-from-community-heading'
+              className='mt-1 font-newsreader text-2xl font-semibold leading-tight text-text-light dark:text-text-dark sm:text-3xl'
+            >
+              More from the community
+            </h2>
+          </div>
+          <Link
+            href={FEED_ROUTE}
+            className={`hidden min-h-11 items-center gap-2 font-inter text-sm font-semibold text-brand-orange hover:opacity-80 sm:inline-flex ${focusRing}`}
           >
-            More from the community
-          </h2>
+            View all posts
+            <Icon name='RiArrowRight' size={16} />
+          </Link>
         </div>
-        <Link
-          href={FEED_ROUTE}
-          className={`hidden min-h-11 items-center gap-2 font-inter text-sm font-semibold text-brand-orange hover:opacity-80 sm:inline-flex ${focusRing}`}
-        >
-          View all posts
-          <Icon name='RiArrowRight' size={16} />
-        </Link>
+
+        {prominentPosts.length ? (
+          <div className='grid gap-4 md:grid-cols-2'>
+            {prominentPosts.map((post) => (
+              <MorePostCard key={post.blog_id} post={post} prominent />
+            ))}
+          </div>
+        ) : null}
       </div>
-
-      {prominentPosts.length ? (
-        <div className='grid gap-4 md:grid-cols-2'>
-          {prominentPosts.map((post) => (
-            <MorePostCard key={post.blog_id} post={post} prominent />
-          ))}
-        </div>
-      ) : null}
-
       {compactPosts.length ? (
-        <div className='mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+        <div className='mt-4 grid gap-4 sm:grid-cols-2 xl:col-span-full xl:mt-0 xl:grid-cols-4'>
           {compactPosts.map((post) => (
             <MorePostCard key={post.blog_id} post={post} />
           ))}
@@ -279,7 +281,7 @@ export function LandingMorePosts({ posts }: { posts: MetaBlog[] }) {
 
       <nav
         aria-label='Continue exploring'
-        className='mt-5 grid overflow-hidden rounded-xl border border-border-light/70 bg-background-light dark:border-border-dark/40 dark:bg-background-dark sm:grid-cols-3'
+        className='mt-5 grid overflow-hidden rounded-xl border border-border-light/70 bg-background-light dark:border-border-dark/40 dark:bg-background-dark sm:grid-cols-3 xl:col-span-full xl:mb-10 xl:mt-0'
       >
         {discoveryLinks.map((item, index) => (
           <Link

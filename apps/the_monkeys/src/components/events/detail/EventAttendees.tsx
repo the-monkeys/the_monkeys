@@ -116,7 +116,7 @@ export function EventAttendees({
 
   return (
     <section aria-labelledby='event-attendees-heading'>
-      <div className='flex items-center justify-between gap-3'>
+      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5'>
         <h2
           id='event-attendees-heading'
           className='font-newsreader font-bold text-2xl md:text-3xl'
@@ -124,7 +124,7 @@ export function EventAttendees({
           Attendees
         </h2>
         {total > 0 && (
-          <span className='shrink-0 whitespace-nowrap rounded-full bg-foreground-light/50 dark:bg-foreground-dark/40 px-3 py-1 font-inter text-xs font-medium'>
+          <span className='max-w-full [overflow-wrap:anywhere] rounded-full bg-foreground-light/50 dark:bg-foreground-dark/40 px-3 py-1 font-inter text-xs font-medium'>
             {formattedTotal} attending
           </span>
         )}

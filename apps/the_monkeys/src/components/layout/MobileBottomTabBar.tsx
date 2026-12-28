@@ -123,7 +123,7 @@ export function MobileBottomTabBar() {
                 aria-current={active ? 'page' : undefined}
               >
                 <Icon name={tab.icon} size={22} />
-                <span>{tab.label}</span>
+                <span className='max-[359px]:sr-only'>{tab.label}</span>
               </Link>
             </li>
           );

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('getAllRequestHeaders', () => {
   beforeEach(() => {
@@ -6,6 +6,16 @@ describe('getAllRequestHeaders', () => {
       configurable: true,
       value: undefined,
     });
+  });
+
+  it('does not generate browser identifiers for a server render', async () => {
+    const { getAllRequestHeaders } = await import('./requestHeaders');
+    vi.stubGlobal('window', undefined);
+    try {
+      expect(await getAllRequestHeaders()).toEqual({});
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('returns browser metadata without waiting for public IP discovery', async () => {

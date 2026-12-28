@@ -8,6 +8,7 @@ import { copyBlobToClipboard } from '@/components/CopyImageButton';
 import { trackCover } from '@/components/analytics/PageAnalytics';
 import { StudioQuestions } from '@/components/seo/StudioQuestions';
 import useAuth from '@/hooks/auth/useAuth';
+import { actionEvent } from '@/lib/actionDetails';
 import { MAGAZINE_SEO } from '@/lib/seo';
 import {
   RiArrowLeftLine,
@@ -201,12 +202,14 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
     }
     if (action === 'download') {
       trackCover('cover_download');
+      actionEvent('cover_download');
       setMessage('Download started.');
       return;
     }
     if (action === 'copy') {
       try {
         await copyBlobToClipboard(blob);
+        actionEvent('cover_copy');
         setMessage('Cover copied. Paste it in your article editor.');
       } catch {
         setMessage(
@@ -231,6 +234,7 @@ function Editor({ start, back }: { start: Design; back: () => void }) {
       }
       await navigator.share({ files });
       trackCover('cover_share');
+      actionEvent('cover_share');
       setMessage('Cover shared.');
     } catch (e) {
       if ((e as Error).name !== 'AbortError')

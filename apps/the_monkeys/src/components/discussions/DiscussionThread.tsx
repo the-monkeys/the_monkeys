@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 
+import { ArticleActivity } from '@/app/blog/components/ArticleActivity';
 import { DiscussionActions } from '@/components/discussions/DiscussionActions';
 import { DiscussionAvatar } from '@/components/discussions/DiscussionAvatar';
 import { DiscussionBody } from '@/components/discussions/DiscussionBody';
@@ -163,7 +164,15 @@ function DiscussionThreadContent({ post }: { post: Discussion }) {
         <Icon name='RiArrowLeftS' size={16} /> Discussions
       </Link>
 
+      {post.status === 'visible' && (
+        <ArticleActivity
+          kind='discussion'
+          id={post.public_id}
+          receipt={post.read_receipt}
+        />
+      )}
       <DiscussionCard
+        canVote={canReply}
         showMenu={false}
         footer={<DiscussionActions post={post} />}
         linked={false}

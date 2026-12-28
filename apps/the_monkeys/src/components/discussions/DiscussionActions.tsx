@@ -47,7 +47,10 @@ export function DiscussionActions({ post }: { post: Discussion }) {
   const isAuthor = Boolean(username) && username === post.author_username;
   const editUntil = discussionInstantMs(post.edited_until);
   const canEdit =
-    isAuthor && !Number.isNaN(editUntil) && editUntil > Date.now();
+    isAuthor &&
+    !post.poll?.length &&
+    !Number.isNaN(editUntil) &&
+    editUntil > Date.now();
   const replies = post.reply_count ?? 0;
 
   async function run(action: () => Promise<void>) {

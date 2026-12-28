@@ -1,7 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
-
 import { useRouter } from 'next/navigation';
 
 // import AdUnit from '@/components/AdSense/AdUnit';
@@ -32,6 +30,7 @@ import { Button } from '@the-monkeys/ui/atoms/button';
 import moment from 'moment';
 import { RiPencilFill } from 'react-icons/ri';
 
+import { ArticleActivity } from '../components/ArticleActivity';
 import { BlogArticleBody } from '../components/BlogArticleBody';
 import { BlogReactionsContainer } from '../components/BlogReactions';
 import { BlogRecommendations } from '../components/BlogRecommendations';
@@ -50,63 +49,13 @@ const BlogPageClient = ({
 }: BlogPageClientProps) => {
   const router = useRouter();
   const { data: session } = useAuth();
-  const { blog, isError, isLoading } =
+  const { blog, isError, isLoading, isFresh } =
     useGetPublishedBlogDetailByBlogId(urlBlogId);
   const authorId = blog?.owner_account_id;
 
   const { user } = useGetProfileInfoById(authorId);
   const isOwner =
     !!session?.account_id && String(authorId) === String(session?.account_id);
-
-  useEffect(() => {
-    if (!blog || isLoading || isError) return;
-
-    const startTime = Date.now();
-    let hasSent = false;
-
-    // Function to transmit data
-    const sendData = () => {
-      const durationMs = Date.now() - startTime;
-      // Only send if substantial time spent (>1s) and not already sent
-      if (!hasSent && durationMs > 1000 && urlBlogId) {
-        hasSent = true;
-
-        const payload = JSON.stringify({
-          duration_ms: durationMs,
-          interaction_type: 'read_duration',
-        });
-        const url = `/api/v2/blog/${urlBlogId}/activity`;
-
-        // navigator.sendBeacon is more reliable for page unloads
-        // Use fetch with keepalive as it supports application/json headers reliably
-        // compared to sendBeacon which can be tricky with non-text types
-        fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-          keepalive: true,
-        }).catch((err) => {
-          // Only log internal errors if valuable
-          // console.error(err);
-        });
-      }
-    };
-
-    // Handle visibility change (e.g. switching tabs, minimizing window)
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        sendData();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    // Cleanup function for component unmount
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      sendData();
-    };
-  }, [blog, isError, isLoading, urlBlogId]);
 
   if (isLoading) {
     return <BlogPageSkeleton />;
@@ -166,6 +115,12 @@ const BlogPageClient = ({
         target={{ kind: 'blog', id: urlBlogId }}
         href={`/blog/${fullSlug}`}
       >
+        {!blog.is_draft && blogId === urlBlogId && (
+          <ArticleActivity
+            id={blogId}
+            receipt={isFresh ? blog.read_receipt : undefined}
+          />
+        )}
         <div className='px-4'>
           <Container className='pt-4 sm:pt-6 pb-6 max-w-3xl flex flex-col items-center gap-3 border-b-1 border-border-light/80 dark:border-border-dark/80'>
             <p className='text-sm opacity-90'>

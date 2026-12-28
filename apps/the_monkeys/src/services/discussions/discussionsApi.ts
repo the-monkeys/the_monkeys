@@ -8,6 +8,7 @@ import {
   DiscussionList,
   DiscussionReply,
   DiscussionScope,
+  PollOption,
 } from './discussionsTypes';
 
 const seg = (v: string) => encodeURIComponent(v);
@@ -55,16 +56,34 @@ export const listFollowingDiscussions = (
 export const createDiscussion = (
   scope: DiscussionScope,
   body: string,
-  audience?: DiscussionAudience
+  audience?: DiscussionAudience,
+  pollOptions?: string[],
+  multiple = false
 ) => {
   const path =
     scope.kind === 'site'
       ? '/discussions'
       : `/groups/${seg(scope.slug)}/discussions`;
   return axiosInstance
-    .post<Discussion>(path, { body, audience })
+    .post<Discussion>(path, {
+      body,
+      audience,
+      ...(pollOptions ? { poll_options: pollOptions } : {}),
+      ...(multiple && pollOptions ? { poll_multiple: true } : {}),
+    })
     .then((r) => r.data);
 };
+
+export const voteDiscussion = (id: string, position: number | number[]) =>
+  axiosInstance
+    .post<{
+      poll: PollOption[];
+      poll_voters?: number;
+    }>(
+      `/discussions/${seg(id)}/vote`,
+      Array.isArray(position) ? { positions: position } : { position }
+    )
+    .then((r) => r.data);
 
 export const replyToDiscussion = (id: string, body: string, parentId = '') =>
   axiosInstance

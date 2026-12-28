@@ -23,6 +23,13 @@ export type DiscussionReply = DiscussionAuthor & {
 
 export type DiscussionAudience = 'public' | 'group_only';
 
+export type PollOption = {
+  position: number;
+  label: string;
+  votes?: number;
+  selected?: boolean;
+};
+
 export type Discussion = DiscussionAuthor &
   RatedContent & {
     public_id: string;
@@ -35,6 +42,10 @@ export type Discussion = DiscussionAuthor &
     liked?: boolean;
     created_at?: DiscussionInstant;
     edited_until?: DiscussionInstant;
+    read_receipt?: string;
+    poll?: PollOption[];
+    poll_multiple?: boolean;
+    poll_voters?: number;
     files?: DiscussionFile[];
     replies?: DiscussionReply[];
   };

@@ -1,4 +1,5 @@
 import { API_URL } from '@/constants/api';
+import { setActionHeader } from '@/lib/actionDetails';
 import { getAllRequestHeaders } from '@/utils/requestHeaders';
 import axios from 'axios';
 
@@ -14,6 +15,7 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use(
   async (config) => {
     try {
+      setActionHeader(config);
       const analyticsHeaders = await getAllRequestHeaders();
 
       if (config.headers && typeof config.headers.set === 'function') {

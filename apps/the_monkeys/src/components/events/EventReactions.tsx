@@ -138,9 +138,9 @@ export function EventReactions({
   };
 
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div className='relative flex flex-wrap items-center gap-2'>
       {/* Primary trigger button + hover popover */}
-      <div className='group relative flex items-center'>
+      <div className='group flex items-center'>
         <button
           type='button'
           aria-pressed={!!mine.like}
@@ -161,7 +161,7 @@ export function EventReactions({
         </button>
 
         {/* Hover popover for all reactions */}
-        <div className='invisible absolute bottom-full left-0 mb-2 flex items-center gap-1 rounded-full border border-border-light bg-white px-3 py-2 shadow-xl opacity-0 transition-all duration-200 group-hover:visible group-hover:-translate-y-1 group-hover:opacity-100 group-focus-within:visible group-focus-within:-translate-y-1 group-focus-within:opacity-100 dark:border-border-dark/40 dark:bg-background-dark z-50'>
+        <div className='invisible absolute bottom-full left-0 mb-2 flex w-max max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl sm:rounded-full border border-border-light bg-white px-3 py-2 shadow-xl opacity-0 transition-all duration-200 group-hover:visible group-hover:-translate-y-1 group-hover:opacity-100 group-focus-within:visible group-focus-within:-translate-y-1 group-focus-within:opacity-100 dark:border-border-dark/40 dark:bg-background-dark z-50'>
           {REACTION_TYPES.map((type) => {
             const on = !!mine[type];
             return (

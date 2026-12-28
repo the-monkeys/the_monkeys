@@ -1,15 +1,16 @@
 import clientInfo from './clientInfo';
 import sessionManager from './sessionManager';
 
-export async function getAllRequestHeaders() {
+export async function getAllRequestHeaders(): Promise<Record<string, string>> {
+  // SSR is a server lookup. Never synthesize a visitor or session for it.
+  if (typeof window === 'undefined' || typeof navigator === 'undefined')
+    return {};
+
   const info = await clientInfo.getInfoSafe();
   const env = clientInfo.getEnvironmentInfo();
 
-  const isBrowser =
-    typeof window !== 'undefined' && typeof navigator !== 'undefined';
-
   return {
-    // IP & device info
+    // Browser metadata
     'X-Device': info.device,
     'X-Browser': info.browser,
     'X-OS': info.os,
@@ -21,25 +22,18 @@ export async function getAllRequestHeaders() {
     'X-Dark-Mode': env.darkMode,
 
     // Timezone & language
-    'X-Timezone': isBrowser
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : 'unknown',
+    'X-Timezone': Intl.DateTimeFormat().resolvedOptions().timeZone,
 
-    'X-Languages': isBrowser
-      ? navigator.languages?.join(',') || navigator.language || 'unknown'
-      : 'unknown',
+    'X-Languages':
+      navigator.languages?.join(',') || navigator.language || 'unknown',
 
-    'X-Timezone-Offset': isBrowser
-      ? String(new Date().getTimezoneOffset())
-      : 'unknown',
+    'X-Timezone-Offset': String(new Date().getTimezoneOffset()),
 
-    'X-Screen-Resolution': isBrowser
-      ? `${window.screen.width}x${window.screen.height}`
-      : 'unknown',
+    'X-Screen-Resolution': `${window.screen.width}x${window.screen.height}`,
 
-    'X-Color-Depth': isBrowser ? String(window.screen.colorDepth) : 'unknown',
+    'X-Color-Depth': String(window.screen.colorDepth),
 
-    'X-Is-Secure-Context': isBrowser ? String(window.isSecureContext) : 'false',
+    'X-Is-Secure-Context': String(window.isSecureContext),
 
     // Session tracking
     'X-Session-ID': sessionManager.getSessionId(),
