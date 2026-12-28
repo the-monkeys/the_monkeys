@@ -43,7 +43,11 @@ it('rejects duplicate labels, posts a normalized poll and clears the choices', a
   });
   const click = (title: string) =>
     fireEvent.click(screen.getByRole('button', { name: title }));
+  const toggle = screen.getByRole('button', { name: 'Add poll' });
+  expect(toggle.textContent).toContain('Poll');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
   click('Add poll');
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
   const option = (index: number, value: string) =>
     fireEvent.change(screen.getByLabelText('Option ' + index), {
       target: { value },
@@ -55,31 +59,33 @@ it('rejects duplicate labels, posts a normalized poll and clears the choices', a
   expect(api.createDiscussion).not.toHaveBeenCalled();
   option(2, '  Saturn ');
   click('Post discussion');
-  await screen.findByText('Add poll');
+  await screen.findByRole('button', { name: 'Add poll' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(api.createDiscussion).toHaveBeenCalledWith(
     { kind: 'site' },
     'Which planet?',
     undefined,
-    ['Mars', 'Saturn']
+    ['Mars', 'Saturn'],
+    false
   );
 });
-it('shows totals to guests and non-members with no vote control', () => {
+it('hides totals from guests and non-members with no vote control', () => {
   api.user = undefined;
   const view = render(<DiscussionPoll id='abc' canVote options={options} />);
-  expect(screen.getByText('1 vote')).toBeTruthy();
+  expect(screen.queryByText(/1 vote|%/)).toBeNull();
   expect(screen.queryByRole('button', { name: /Vote for/ })).toBeNull();
   api.user = { username: 'member' };
   view.rerender(<DiscussionPoll id='abc' canVote={false} options={options} />);
   expect(screen.getByText('Join the group to vote.')).toBeTruthy();
+  expect(screen.queryByText(/1 vote|%/)).toBeNull();
   expect(screen.queryByRole('button', { name: /Vote for/ })).toBeNull();
 });
 it('submits on a single choice, permits retry and shows the server result', async () => {
   api.voteDiscussion
     .mockRejectedValueOnce(Error())
-    .mockResolvedValueOnce([
-      { ...options[0], votes: 1, selected: true },
-      options[1],
-    ]);
+    .mockResolvedValueOnce({
+      poll: [{ ...options[0], votes: 1, selected: true }, options[1]],
+    });
   render(<DiscussionPoll id='abc' canVote options={options} />);
   const saturn = screen.getByRole('button', { name: 'Vote for Saturn' });
   expect(screen.queryByRole('button', { name: 'Vote' })).toBeNull();
@@ -90,11 +96,12 @@ it('submits on a single choice, permits retry and shows the server result', asyn
   fireEvent.click(saturn);
   await screen.findByText('Your vote');
   expect(screen.getByText('2 votes')).toBeTruthy();
+  expect(screen.getAllByText('50%')).toHaveLength(2);
   expect(api.voteDiscussion).toHaveBeenCalledWith('abc', 1);
   expect(screen.queryByRole('button', { name: /Vote for/ })).toBeNull();
 });
 it('blocks a second choice while a vote is in flight', async () => {
-  let finish!: (value: typeof options) => void;
+  let finish!: (value: { poll: typeof options }) => void;
   api.voteDiscussion.mockReturnValueOnce(
     new Promise((resolve) => {
       finish = resolve;
@@ -105,9 +112,65 @@ it('blocks a second choice while a vote is in flight', async () => {
   fireEvent.click(screen.getByText('Saturn'));
   expect(api.voteDiscussion).toHaveBeenCalledTimes(1);
   expect(api.voteDiscussion).toHaveBeenCalledWith('abc', 2);
-  finish([
-    { position: 1, label: 'Saturn' },
-    { position: 2, label: 'Mars', votes: 2, selected: true },
-  ] as typeof options);
+  finish({
+    poll: [
+      { position: 1, label: 'Saturn' },
+      { position: 2, label: 'Mars', votes: 2, selected: true },
+    ] as typeof options,
+  });
   await screen.findByText('Your vote');
+});
+it('allows multiple choices only when enabled by the creator', async () => {
+  render(<DiscussionComposer scope={{ kind: 'site' }} locked={null} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Which planets?' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add poll' }));
+  const control = screen.getByRole('switch', {
+    name: 'Allow multiple choices',
+  });
+  expect((control as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(control);
+  for (const opt of options)
+    fireEvent.change(screen.getByLabelText('Option ' + opt.position), {
+      target: { value: opt.label },
+    });
+  fireEvent.click(screen.getByRole('button', { name: 'Post discussion' }));
+  await screen.findByRole('button', { name: 'Add poll' });
+  expect(api.createDiscussion).toHaveBeenCalledWith(
+    { kind: 'site' },
+    'Which planets?',
+    undefined,
+    ['Saturn', 'Mars'],
+    true
+  );
+});
+it('hides results until a successful ballot and uses voters as the denominator', async () => {
+  api.voteDiscussion.mockResolvedValueOnce({
+    poll: options.map((o) => ({ ...o, votes: 1, selected: true })),
+    poll_voters: 1,
+  });
+  const view = render(
+    <DiscussionPoll id='abc' canVote multiple options={options} />
+  );
+  const submit = screen.getByRole('button', { name: 'Submit vote' });
+  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  for (const label of ['Mars', 'Saturn', 'Mars', 'Mars'])
+    fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(api.voteDiscussion).not.toHaveBeenCalled();
+  expect(screen.queryByText(/%/)).toBeNull();
+  fireEvent.click(submit);
+  await screen.findByText(/1 voter/);
+  expect(screen.getAllByText(/100%/)).toHaveLength(2);
+  expect(api.voteDiscussion).toHaveBeenCalledWith('abc', [1, 2]);
+  api.user = undefined;
+  view.rerender(
+    <DiscussionPoll
+      id='abc'
+      canVote
+      multiple
+      options={[{ ...options[0], selected: true }, options[1]]}
+    />
+  );
+  expect(screen.queryByText(/%|Your vote/)).toBeNull();
 });

@@ -25,10 +25,20 @@ import { cn } from '@/lib/utils';
 import { getDiscussion } from '@/services/discussions/discussionsApi';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { isSensitive } from '@/services/moderation/moderationTypes';
+import { RiBarChartFill } from '@remixicon/react';
 import { useQuery } from '@tanstack/react-query';
 
 const bodyClass =
   'mt-1 block whitespace-pre-wrap break-words font-inter text-[15px] leading-relaxed';
+
+function PollLabel() {
+  return (
+    <span className='mt-1 flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-300'>
+      <RiBarChartFill aria-hidden size={16} className='text-brand-orange' />{' '}
+      Poll
+    </span>
+  );
+}
 
 function DiscussionCardContent({
   post,
@@ -48,12 +58,15 @@ function DiscussionCardContent({
   compact?: boolean;
 }) {
   const preview = compact ? undefined : firstInternalLink(post.body);
+  const poll =
+    post.status === 'visible' && post.poll?.length ? post.poll : null;
   const textClass = cn(
     bodyClass,
     !linked && 'mt-3 text-base leading-7',
     embedded && 'text-base',
-    compact &&
-      'line-clamp-2 pr-10 text-sm [overflow-wrap:anywhere] lg:line-clamp-1'
+    (poll || compact) &&
+      'font-dm_sans text-lg font-bold leading-snug tracking-tight [overflow-wrap:anywhere]',
+    compact && 'line-clamp-2 text-base sm:text-lg'
   );
   return (
     <article
@@ -61,7 +74,7 @@ function DiscussionCardContent({
         'relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3',
         embedded
           ? 'py-0'
-          : 'rounded-2xl border border-border-light bg-white p-4 dark:border-border-dark/40 dark:bg-background-dark sm:p-5'
+          : 'rounded-2xl border border-border-light bg-white p-4 dark:border-border-dark/60 dark:bg-[#18191c] sm:p-5'
       )}
     >
       {linked ? (
@@ -71,22 +84,20 @@ function DiscussionCardContent({
           href={discussionPath(post.public_id)}
         />
       ) : null}
-      <DiscussionAvatar username={discussionHandle(post)} />
-      <div className='min-w-0 flex-1'>
-        <div
-          className={cn(
-            'flex min-w-0 items-start justify-between gap-2',
-            compact && 'relative min-h-6'
-          )}
-        >
-          <div className={cn('min-w-0 flex-1', compact && 'pr-11')}>
-            <DiscussionIdentity
-              author={post}
-              createdAt={post.created_at}
-              compact={compact}
-            />
-          </div>
-        </div>
+      <DiscussionAvatar small={compact} username={discussionHandle(post)} />
+      <div className={cn('min-w-0 pr-9', !compact && 'self-center')}>
+        <DiscussionIdentity
+          author={post}
+          createdAt={post.created_at}
+          compact={compact}
+        />
+      </div>
+      <div
+        className={cn(
+          'col-span-2 min-w-0',
+          compact ? 'min-[375px]:col-span-1 min-[375px]:col-start-2' : 'mt-2'
+        )}
+      >
         {embedded ? (
           post.audience === 'group_only' ? (
             <div className='mt-1'>
@@ -96,14 +107,16 @@ function DiscussionCardContent({
         ) : (
           <DiscussionGroupLine post={post} />
         )}
+        {poll && !compact && <PollLabel />}
         {compact ? (
           <p className={textClass}>{post.body.replace(/\s+/g, ' ').trim()}</p>
         ) : (
           <DiscussionBody body={post.body} className={textClass} />
         )}
-        {post.status === 'visible' &&
-          !!post.poll?.length &&
-          (compact || (linked && post.group_slug) ? (
+        {poll && compact && <PollLabel />}
+        {poll &&
+          !compact &&
+          (linked && post.group_slug ? (
             <p className='mt-1 text-xs font-medium text-brand-orange'>
               View poll
             </p>
@@ -111,7 +124,9 @@ function DiscussionCardContent({
             <DiscussionPoll
               key={post.public_id}
               id={post.public_id}
-              options={post.poll}
+              options={poll}
+              multiple={post.poll_multiple}
+              voters={post.poll_voters}
               canVote={canVote}
             />
           ))}
@@ -120,6 +135,11 @@ function DiscussionCardContent({
         ) : null}
         {!footer ? (
           <DiscussionStats
+            action={
+              compact && linked
+                ? { href: discussionPath(post.public_id), poll: !!poll }
+                : undefined
+            }
             likes={post.like_count ?? 0}
             replies={post.reply_count ?? 0}
           />

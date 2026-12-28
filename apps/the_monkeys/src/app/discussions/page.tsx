@@ -45,8 +45,10 @@ export default async function DiscussionsPage(props: PageProps) {
   return (
     <div className='mx-auto w-full min-w-0 max-w-3xl'>
       <JsonLd data={buildDiscussionFeedJsonLd()} />
-      <header className='mb-3'>
-        <h1 className='font-newsreader text-2xl font-semibold'>Discussions</h1>
+      <header className='mb-4'>
+        <h1 className='font-dm_sans text-2xl font-bold tracking-tight sm:text-3xl'>
+          Discussions
+        </h1>
       </header>
       {cursor ? (
         <Link

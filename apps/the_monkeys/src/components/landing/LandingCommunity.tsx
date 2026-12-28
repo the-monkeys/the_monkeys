@@ -23,10 +23,12 @@ function SectionHeader({
   title,
   href,
   link,
+  shortLink,
 }: {
   title: string;
   href: string;
   link: string;
+  shortLink?: string;
 }) {
   return (
     <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1'>
@@ -35,9 +37,10 @@ function SectionHeader({
       </h2>
       <Link
         href={href}
+        aria-label={link}
         className={`inline-flex min-h-11 items-center gap-1.5 font-inter text-sm font-medium text-brand-orange hover:underline ${focusRing}`}
       >
-        {link}
+        {shortLink ?? link}
         <Icon name='RiArrowRight' size={16} />
       </Link>
     </div>
@@ -110,17 +113,16 @@ export function LandingDiscussions({
         title='Top discussions'
         href='/discussions'
         link='View all discussions'
+        shortLink='View all'
       />
       {discussions.isPending ? (
         <Placeholder label='Loading discussions' />
       ) : discussions.isError ? (
         <Placeholder message='Discussions are taking a little longer to load.' />
       ) : discussions.data?.length ? (
-        <ul
-          className={`${border} divide-y divide-border-light/70 dark:divide-border-dark/40`}
-        >
+        <ul className='mt-2 divide-y divide-border-light/70 rounded-2xl border border-border-light bg-white px-3 dark:divide-border-dark/60 dark:border-border-dark/60 dark:bg-[#18191c] sm:px-5'>
           {discussions.data.slice(0, 2).map((post) => (
-            <li key={post.public_id} className='min-w-0 p-3 sm:p-4'>
+            <li key={post.public_id} className='min-w-0 py-3 sm:py-4'>
               <DiscussionCard post={post} linked embedded compact />
             </li>
           ))}

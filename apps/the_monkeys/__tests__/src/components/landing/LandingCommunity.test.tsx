@@ -54,6 +54,10 @@ describe('landing community presentation', () => {
               ...discussions.data[0],
               public_id: 'public-two',
               body: 'Second public thought',
+              poll: [
+                { position: 1, label: 'First' },
+                { position: 2, label: 'Second' },
+              ],
             },
             {
               ...discussions.data[0],
@@ -68,6 +72,17 @@ describe('landing community presentation', () => {
     const section = screen.getByRole('region', { name: 'Top discussions' });
     expect(within(section).getAllByRole('listitem')).toHaveLength(2);
     expect(within(section).queryByText('Third public thought')).toBeNull();
+    expect(
+      within(section).getByRole('link', { name: 'Reply' }).getAttribute('href')
+    ).toBe('/discussions/public-one#replies');
+    expect(
+      within(section)
+        .getByRole('link', { name: 'View poll' })
+        .getAttribute('href')
+    ).toBe('/discussions/public-two');
+    expect(
+      within(section).queryByRole('button', { name: /Vote for/ })
+    ).toBeNull();
     expect(
       within(section)
         .getByRole('link', { name: 'View all discussions' })

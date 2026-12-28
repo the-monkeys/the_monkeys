@@ -34,7 +34,7 @@ export function DiscussionListClient({
       initial={useInitial ? initial : undefined}
       initialCursor={initialCursor}
       refreshToken={initial}
-      signedIn={Boolean(session?.username)}
+      username={session?.username}
     />
   );
 }
@@ -42,12 +42,12 @@ export function DiscussionListClient({
 function ViewerDiscussionList({
   initial,
   refreshToken,
-  signedIn,
+  username,
   initialCursor,
 }: {
   initial?: Discussion[];
   refreshToken: Discussion[];
-  signedIn: boolean;
+  username?: string;
   initialCursor?: string;
 }) {
   const [posts, setPosts] = useState<Discussion[]>(initial ?? []);
@@ -105,7 +105,8 @@ function ViewerDiscussionList({
   return (
     <div className='min-w-0'>
       <DiscussionComposer
-        locked={signedIn ? null : 'login'}
+        locked={username ? null : 'login'}
+        username={username}
         scope={{ kind: 'site' }}
       />
       <DiscussionFeed posts={posts} />

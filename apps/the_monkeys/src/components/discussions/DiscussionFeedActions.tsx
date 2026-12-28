@@ -61,7 +61,7 @@ export function DiscussionFeedActions({ post }: { post: Discussion }) {
   }
 
   return (
-    <div className='-ml-2 mt-3 flex flex-wrap items-center gap-x-1 gap-y-0.5'>
+    <div className='mt-3 flex flex-wrap items-center gap-x-1 gap-y-0.5 border-t border-border-light pt-2 dark:border-border-dark/60 sm:gap-x-4'>
       <button
         aria-label={liked ? 'Unlike discussion' : 'Like discussion'}
         aria-pressed={liked}
@@ -80,7 +80,7 @@ export function DiscussionFeedActions({ post }: { post: Discussion }) {
           size={20}
           type={liked ? 'Fill' : undefined}
         />
-        <span>Like</span>
+        <span className='sr-only'>Like</span>
         <span
           aria-label={`${likes} ${likes === 1 ? 'like' : 'likes'}`}
           className='min-w-4 text-center font-dm_sans text-sm tabular-nums'
@@ -94,7 +94,7 @@ export function DiscussionFeedActions({ post }: { post: Discussion }) {
         href={`${discussionPath(post.public_id)}#replies`}
       >
         <Icon name='RiChat1' size={20} />
-        <span>Reply</span>
+        <span className='sr-only'>Reply</span>
         {(post.reply_count ?? 0) > 0 ? (
           <span className='tabular-nums'>
             {formatCount(post.reply_count ?? 0)}

@@ -588,7 +588,7 @@
   --slot-block-size: 5.25rem;
 }
 .content-slot-discussion {
-  --slot-block-size: 6rem;
+  --slot-block-size: 9.75rem;
 }
 
 .content-slot-group > .content-slot-revealed > a {
@@ -636,36 +636,16 @@
   line-height: 1rem;
 }
 
-.content-slot-discussion > .content-slot-revealed > article > div:last-child {
-  display: grid;
-  grid-template-rows: 1.5rem 2.875rem 1.625rem;
-  min-block-size: 0;
+/* Allow the two-line question, optional poll label and action row to fit
+   in the same space before and after the moderation gate is opened. */
+.content-slot-discussion > .content-slot-revealed > article {
+  align-content: start;
 }
-.content-slot-discussion
-  > .content-slot-revealed
-  > article
-  > div:last-child
-  > div:first-child {
-  grid-row: 1;
-}
-.content-slot-discussion
-  > .content-slot-revealed
-  > article
-  > div:last-child
-  > p {
-  grid-row: 2;
-  block-size: 2.625rem;
-  line-height: 1.3125rem;
-}
-.content-slot-discussion
-  > .content-slot-revealed
-  > article
-  > div:last-child
-  > div:last-child {
-  grid-row: 3;
-}
-.content-slot-discussion .content-slot-revealed div[class*='flex-wrap'] {
-  flex-wrap: nowrap;
+
+@media (max-width: 374px) {
+  .content-slot-discussion[data-content-slot]::before {
+    block-size: 12rem;
+  }
 }
 
 @media (min-width: 640px) {
@@ -710,22 +690,6 @@
   .content-slot-featured-event {
     --slot-feature-title-line: 2.025rem;
     --slot-feature-title: 6.075rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .content-slot-discussion {
-    --slot-block-size: 4.6875rem;
-  }
-  .content-slot-discussion > .content-slot-revealed > article > div:last-child {
-    grid-template-rows: 1.5rem 1.5625rem 1.625rem;
-  }
-  .content-slot-discussion
-    > .content-slot-revealed
-    > article
-    > div:last-child
-    > p {
-    block-size: 1.3125rem;
   }
 }
 

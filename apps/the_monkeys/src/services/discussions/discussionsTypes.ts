@@ -44,6 +44,8 @@ export type Discussion = DiscussionAuthor &
     edited_until?: DiscussionInstant;
     read_receipt?: string;
     poll?: PollOption[];
+    poll_multiple?: boolean;
+    poll_voters?: number;
     files?: DiscussionFile[];
     replies?: DiscussionReply[];
   };

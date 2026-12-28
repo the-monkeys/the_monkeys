@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
+import { DiscussionAvatar } from '@/components/discussions/DiscussionAvatar';
 import { DiscussionLoginPrompt } from '@/components/discussions/DiscussionLoginPrompt';
 import { MentionTextArea } from '@/components/discussions/MentionTextArea';
 import { cn } from '@/lib/utils';
@@ -20,23 +21,27 @@ import type {
   DiscussionAudience,
   DiscussionScope,
 } from '@/services/discussions/discussionsTypes';
+import { RiBarChartFill, RiCloseLine } from '@remixicon/react';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 export type DiscussionLock = 'login' | 'join' | null;
 
 export function DiscussionComposer({
   scope,
+  username,
   locked,
   chooseAudience = false,
   onPosted,
 }: {
   scope: DiscussionScope;
+  username?: string;
   locked: DiscussionLock;
   chooseAudience?: boolean;
   onPosted?: () => void;
 }) {
   const router = useRouter();
   const [options, setOptions] = useState<string[]>([]);
+  const [multiple, setMultiple] = useState(false);
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<DiscussionAudience>('group_only');
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +78,16 @@ export function DiscussionComposer({
     try {
       const visibility = scope.kind === 'group' ? audience : undefined;
       if (choices.length)
-        await createDiscussion(scope, body.trim(), visibility, choices);
+        await createDiscussion(
+          scope,
+          body.trim(),
+          visibility,
+          choices,
+          multiple
+        );
       else await createDiscussion(scope, body.trim(), visibility);
       setOptions([]);
+      setMultiple(false);
       setBody('');
       router.refresh();
       onPosted?.();
@@ -114,26 +126,51 @@ export function DiscussionComposer({
 
   return (
     <form
-      className='overflow-hidden rounded-xl border border-border-light bg-background-light dark:border-border-dark dark:bg-background-dark'
+      className='min-w-0 rounded-2xl border border-border-light bg-background-light p-3 focus-within:border-brand-orange/60 dark:border-border-dark/60 dark:bg-[#18191c] sm:p-4'
       onSubmit={onSubmit}
     >
-      <MentionTextArea
-        aria-label='Discussion'
-        className='min-h-[88px] border-0 bg-transparent px-4 py-3 text-[15px] focus-visible:border-transparent'
-        maxLength={2000}
-        onValueChange={setBody}
-        placeholder={options.length ? 'Ask a question' : 'Start a discussion'}
-        value={body}
-      />
+      <div className='flex items-start gap-3'>
+        {username && <DiscussionAvatar small username={username} />}
+        <div className='min-w-0 flex-1'>
+          <MentionTextArea
+            aria-label='Discussion'
+            className='block min-h-20 w-full resize-y rounded-xl border border-border-light bg-gray-50 px-4 py-3 text-base leading-6 placeholder:text-gray-500 focus-visible:border-brand-orange dark:border-white/10 dark:bg-black/20 dark:placeholder:text-gray-400'
+            maxLength={2000}
+            onValueChange={setBody}
+            placeholder={
+              options.length ? 'Ask a question' : 'Start a discussion'
+            }
+            value={body}
+          />
+        </div>
+      </div>
       {options.length > 0 && (
-        <fieldset disabled={busy} className='min-w-0 space-y-2 px-4 pb-4'>
-          <legend className='text-sm font-semibold'>
-            Poll · One choice per person
-          </legend>
+        <fieldset
+          disabled={busy}
+          className='mt-4 min-w-0 space-y-2.5 pb-2 sm:ml-11'
+        >
+          <legend className='sr-only'>Poll settings</legend>
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+            <span className='text-sm font-semibold'>Poll options</span>
+            <label className='flex min-h-10 cursor-pointer items-center gap-2 text-sm'>
+              Allow multiple choices
+              <input
+                type='checkbox'
+                role='switch'
+                checked={multiple}
+                onChange={(e) => setMultiple(e.target.checked)}
+                className='peer sr-only'
+              />
+              <span
+                aria-hidden
+                className='relative h-6 w-10 shrink-0 rounded-full bg-gray-400 transition-colors after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand-orange peer-checked:after:translate-x-4 peer-focus-visible:outline peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-orange dark:bg-gray-600 dark:peer-checked:bg-brand-orange'
+              />
+            </label>
+          </div>
           {options.map((label, index) => (
             <div key={index} className='flex items-center gap-2'>
               <input
-                className='min-w-0 flex-1 rounded-lg border border-border-light bg-transparent px-3 py-2 text-sm focus:border-brand-orange dark:border-border-dark'
+                className='min-h-11 min-w-0 flex-1 rounded-lg border border-border-light bg-transparent px-3 py-2 text-base focus:border-brand-orange dark:border-border-dark sm:text-sm'
                 aria-label={'Option ' + (index + 1)}
                 placeholder={'Option ' + (index + 1)}
                 maxLength={100}
@@ -167,47 +204,61 @@ export function DiscussionComposer({
               + Add option
             </button>
           )}
-          <p className='text-xs text-gray-500'>
-            You can’t edit the question or options after posting.
+          <p className='text-xs text-gray-600 dark:text-gray-400'>
+            Results appear after voting. Polls can’t be edited once posted.
           </p>
         </fieldset>
       )}
       {error ? (
-        <p className='px-4 pb-2 font-inter text-sm text-alert-red' role='alert'>
+        <p className='pb-2 font-inter text-sm text-alert-red' role='alert'>
           {error}
         </p>
       ) : null}
-      <div className='flex flex-wrap items-center justify-between gap-2 border-t border-border-light px-3 py-2 dark:border-border-dark'>
-        <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <button
-            disabled={busy}
-            type='button'
-            className='min-h-9 px-1 text-sm font-medium hover:text-brand-orange'
-            onClick={() => {
-              setOptions(options.length ? [] : ['', '']);
-              setError(null);
-            }}
-          >
-            {options.length ? 'Remove poll' : 'Add poll'}
-          </button>
-          {chooseAudience ? (
-            <fieldset className='inline-flex rounded-full border border-border-light p-0.5 dark:border-border-dark'>
-              <legend className='sr-only'>Who can read this</legend>
-              {audienceOption('public', 'Public')}
-              {audienceOption('group_only', 'Members only')}
-            </fieldset>
-          ) : null}
+      <div className='mt-2 flex flex-wrap items-center gap-2 border-t border-border-light pt-3 dark:border-border-dark/60'>
+        <button
+          disabled={busy}
+          type='button'
+          aria-label={options.length ? 'Remove poll' : 'Add poll'}
+          aria-expanded={options.length > 0}
+          className='inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-semibold transition-colors hover:border-brand-orange focus-visible:outline-brand-orange aria-expanded:border-brand-orange aria-expanded:bg-brand-orange/10 dark:border-gray-600'
+          onClick={() => {
+            setOptions(options.length ? [] : ['', '']);
+            setMultiple(false);
+            setError(null);
+          }}
+        >
+          <RiBarChartFill size={17} aria-hidden className='text-brand-orange' />
+          Poll
+          {options.length > 0 && <RiCloseLine size={16} aria-hidden />}
+        </button>
+        {chooseAudience ? (
+          <fieldset className='inline-flex flex-wrap rounded-2xl border border-border-light p-0.5 dark:border-border-dark'>
+            <legend className='sr-only'>Who can read this</legend>
+            {audienceOption('public', 'Public')}
+            {audienceOption('group_only', 'Members only')}
+          </fieldset>
+        ) : null}
+        <div className='ml-auto flex items-center gap-2 sm:gap-4'>
           <span
             className={`font-inter text-xs tabular-nums ${
-              count > DISCUSSION_MAX_RUNES ? 'text-alert-red' : 'text-gray-500'
+              count > DISCUSSION_MAX_RUNES
+                ? 'text-alert-red'
+                : 'text-gray-600 dark:text-gray-400'
             }`}
           >
             {count}/{DISCUSSION_MAX_RUNES}
           </span>
+          <Button
+            aria-label='Post discussion'
+            className='min-h-10 rounded-lg px-4 font-semibold sm:px-6'
+            disabled={busy}
+            size='sm'
+            type='submit'
+            variant='brand'
+          >
+            Post
+          </Button>
         </div>
-        <Button disabled={busy} size='sm' type='submit' variant='brand'>
-          Post discussion
-        </Button>
       </div>
     </form>
   );
