@@ -2,7 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 
-import { articleDiagnosticsAllowed, articleSource, readDetailsKey } from '@/lib/articleDiagnostics';
+import {
+  articleDiagnosticsAllowed,
+  articleSource,
+  discussionDetailsKey,
+  discussionDiagnosticsKey,
+  readDetailsKey,
+} from '@/lib/articleDiagnostics';
+import sessionManager from '@/utils/sessionManager';
 
 const OPEN_MS = 1500;
 const MAX_MS = 30 * 60 * 1000;
@@ -12,7 +19,9 @@ const MAX_MS = 30 * 60 * 1000;
 export function ArticleActivity({
   id,
   receipt,
+  kind = 'article',
 }: {
+  kind?: 'article' | 'discussion';
   id: string;
   receipt?: string;
 }) {
@@ -32,6 +41,7 @@ export function ArticleActivity({
     // verifies the signature and decides whether a report can be accepted.
     const [issued, alias] = receipt.split('.');
     const key = JSON.stringify([
+      kind,
       id,
       alias,
       Math.floor(Number(issued) / MAX_MS),
@@ -50,23 +60,44 @@ export function ArticleActivity({
     let timer: ReturnType<typeof setTimeout>;
     let limit: ReturnType<typeof setTimeout>;
 
-    function send(type: 'article_open' | 'read_duration') {
-      const diagnostics = articleDiagnosticsAllowed();
-      const source = diagnostics && type === 'article_open'
-        ? articleSource(document.referrer, performance.getEntriesByType?.('navigation')[0]?.name)
-        : undefined;
-      void fetch('/api/v2/blog/' + encodeURIComponent(id) + '/activity', {
+    function send(type: 'open' | 'read_duration') {
+      const thread = kind === 'discussion';
+      const diagnostics = articleDiagnosticsAllowed(
+        thread ? discussionDiagnosticsKey : undefined
+      );
+      const path = thread ? '/api/v1/discussions/' : '/api/v2/blog/';
+      const source =
+        diagnostics && type === 'open'
+          ? articleSource(
+              document.referrer,
+              performance.getEntriesByType?.('navigation')[0]?.name
+            )
+          : undefined;
+      void fetch(path + encodeURIComponent(id) + '/activity', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(thread
+            ? {
+                'X-Session-ID': sessionManager.getSessionId(),
+                'X-Visitor-ID': sessionManager.getVisitorId(),
+              }
+            : {}),
+        },
         keepalive: true,
         referrerPolicy: 'origin',
         body: JSON.stringify({
-          interaction_type: type,
+          interaction_type: type === 'open' ? kind + '_open' : type,
           read_receipt: read.receipt,
           diagnostics,
-          read_details: diagnostics && type === 'article_open' && articleDiagnosticsAllowed(readDetailsKey)
-            ? true
-            : undefined,
+          read_details:
+            diagnostics &&
+            type === 'open' &&
+            articleDiagnosticsAllowed(
+              thread ? discussionDetailsKey : readDetailsKey
+            )
+              ? true
+              : undefined,
           source,
           duration_ms:
             type === 'read_duration'
@@ -98,7 +129,7 @@ export function ArticleActivity({
           () => {
             if (document.visibilityState !== 'visible') return;
             read.opened = true;
-            send('article_open');
+            send('open');
           },
           Math.max(0, OPEN_MS - read.visible)
         );
@@ -118,6 +149,6 @@ export function ArticleActivity({
       window.removeEventListener('pageshow', resume);
       pause();
     };
-  }, [id, receipt]);
+  }, [id, receipt, kind]);
   return null;
 }

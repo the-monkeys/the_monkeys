@@ -202,3 +202,18 @@ it('starts a separate counter when the reader or half-hour changes', () => {
     [0, 3000, 0, 2500, 0, 2000]
   );
 });
+
+it('keeps discussion opens and duration separate and ignores an article-only opt-in', () => {
+  localStorage.setItem(articleDiagnosticsKey, 'allow');
+  localStorage.setItem(readDetailsKey, 'allow');
+  const {unmount}=render(<ArticleActivity kind='discussion' id='def' receipt='1.thread.sig' />);
+  vi.advanceTimersByTime(2300);
+  unmount();
+  expect(send).toHaveBeenCalledTimes(2);
+  const [url,req]=send.mock.calls[0];
+  expect(url).toBe('/api/v1/discussions/def/activity');
+  expect(req.headers['X-Session-ID']).toBeTruthy();
+  expect(req.headers['X-Visitor-ID']).toBeTruthy();
+  expect(JSON.parse(req.body)).toEqual({interaction_type:'discussion_open',read_receipt:'1.thread.sig',diagnostics:false,duration_ms:0});
+  expect(JSON.parse(send.mock.calls[1][1].body)).toMatchObject({interaction_type:'read_duration',duration_ms:2300});
+});

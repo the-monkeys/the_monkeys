@@ -36,6 +36,7 @@ export function DiscussionComposer({
   onPosted?: () => void;
 }) {
   const router = useRouter();
+  const [options, setOptions] = useState<string[]>([]);
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<DiscussionAudience>('group_only');
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,14 @@ export function DiscussionComposer({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const invalid = discussionTextError(body);
+    const choices = options.map((option) => option.trim().replace(/\s+/g, ' '));
+    const invalid =
+      discussionTextError(body) ||
+      (choices.some((choice) => !choice) &&
+        'Fill in each option or remove unused options.') ||
+      (new Set(choices.map((choice) => choice.toLowerCase())).size !==
+        choices.length &&
+        'Each option must be different.');
     if (invalid) {
       setError(invalid);
       return;
@@ -63,11 +71,11 @@ export function DiscussionComposer({
     setError(null);
     setBusy(true);
     try {
-      await createDiscussion(
-        scope,
-        body.trim(),
-        scope.kind === 'group' ? audience : undefined
-      );
+      const visibility = scope.kind === 'group' ? audience : undefined;
+      if (choices.length)
+        await createDiscussion(scope, body.trim(), visibility, choices);
+      else await createDiscussion(scope, body.trim(), visibility);
+      setOptions([]);
       setBody('');
       router.refresh();
       onPosted?.();
@@ -114,9 +122,56 @@ export function DiscussionComposer({
         className='min-h-[88px] border-0 bg-transparent px-4 py-3 text-[15px] focus-visible:border-transparent'
         maxLength={2000}
         onValueChange={setBody}
-        placeholder='Start a discussion'
+        placeholder={options.length ? 'Ask a question' : 'Start a discussion'}
         value={body}
       />
+      {options.length > 0 && (
+        <fieldset disabled={busy} className='min-w-0 space-y-2 px-4 pb-4'>
+          <legend className='text-sm font-semibold'>
+            Poll · One choice per person
+          </legend>
+          {options.map((label, index) => (
+            <div key={index} className='flex items-center gap-2'>
+              <input
+                className='min-w-0 flex-1 rounded-lg border border-border-light bg-transparent px-3 py-2 text-sm focus:border-brand-orange dark:border-border-dark'
+                aria-label={'Option ' + (index + 1)}
+                placeholder={'Option ' + (index + 1)}
+                maxLength={100}
+                value={label}
+                onChange={(e) =>
+                  setOptions(
+                    options.map((v, i) => (i === index ? e.target.value : v))
+                  )
+                }
+              />
+              {options.length > 2 && (
+                <button
+                  type='button'
+                  className='h-10 w-9 text-xl'
+                  aria-label={'Remove option ' + (index + 1)}
+                  onClick={() =>
+                    setOptions(options.filter((_, i) => i !== index))
+                  }
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+          {options.length < 6 && (
+            <button
+              type='button'
+              className='py-1 text-sm font-medium text-brand-orange'
+              onClick={() => setOptions([...options, ''])}
+            >
+              + Add option
+            </button>
+          )}
+          <p className='text-xs text-gray-500'>
+            You can’t edit the question or options after posting.
+          </p>
+        </fieldset>
+      )}
       {error ? (
         <p className='px-4 pb-2 font-inter text-sm text-alert-red' role='alert'>
           {error}
@@ -124,6 +179,17 @@ export function DiscussionComposer({
       ) : null}
       <div className='flex flex-wrap items-center justify-between gap-2 border-t border-border-light px-3 py-2 dark:border-border-dark'>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <button
+            disabled={busy}
+            type='button'
+            className='min-h-9 px-1 text-sm font-medium hover:text-brand-orange'
+            onClick={() => {
+              setOptions(options.length ? [] : ['', '']);
+              setError(null);
+            }}
+          >
+            {options.length ? 'Remove poll' : 'Add poll'}
+          </button>
           {chooseAudience ? (
             <fieldset className='inline-flex rounded-full border border-border-light p-0.5 dark:border-border-dark'>
               <legend className='sr-only'>Who can read this</legend>

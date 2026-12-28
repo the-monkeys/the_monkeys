@@ -2,6 +2,9 @@
 export const articleDiagnosticsKey = 'monkeys.article-diagnostics.v2';
 export const readDetailsKey = 'monkeys.article-read-details.v1';
 
+export const discussionDiagnosticsKey = 'monkeys.discussion-diagnostics.v1';
+export const discussionDetailsKey = 'monkeys.discussion-read-details.v1';
+
 export function articleDiagnosticsAllowed(key = articleDiagnosticsKey) {
   try {
     return localStorage.getItem(key) === 'allow';

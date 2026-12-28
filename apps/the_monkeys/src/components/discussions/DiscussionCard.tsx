@@ -10,6 +10,7 @@ import { DiscussionBody } from '@/components/discussions/DiscussionBody';
 import { DiscussionCardMenu } from '@/components/discussions/DiscussionCardMenu';
 import { DiscussionGroupLine } from '@/components/discussions/DiscussionGroupLine';
 import { DiscussionLinkPreview } from '@/components/discussions/DiscussionLinkPreview';
+import { DiscussionPoll } from '@/components/discussions/DiscussionPoll';
 import {
   DiscussionIdentity,
   DiscussionStats,
@@ -35,9 +36,11 @@ function DiscussionCardContent({
   footer,
   embedded = false,
   compact = false,
+  canVote = !post.group_slug,
 }: {
   post: Discussion;
   linked: boolean;
+  canVote?: boolean;
   footer?: ReactNode;
   /** Sit inside a parent feed row instead of drawing its own divider. */
   embedded?: boolean;
@@ -98,6 +101,20 @@ function DiscussionCardContent({
         ) : (
           <DiscussionBody body={post.body} className={textClass} />
         )}
+        {post.status === 'visible' &&
+          !!post.poll?.length &&
+          (compact || (linked && post.group_slug) ? (
+            <p className='mt-1 text-xs font-medium text-brand-orange'>
+              View poll
+            </p>
+          ) : (
+            <DiscussionPoll
+              key={post.public_id}
+              id={post.public_id}
+              options={post.poll}
+              canVote={canVote}
+            />
+          ))}
         {preview && !compact ? (
           <DiscussionLinkPreview href={preview.href} target={preview.target} />
         ) : null}
