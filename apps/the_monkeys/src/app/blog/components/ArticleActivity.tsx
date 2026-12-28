@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { articleDiagnosticsAllowed } from '@/lib/articleDiagnostics';
+import { articleDiagnosticsAllowed, articleSource } from '@/lib/articleDiagnostics';
 
 const OPEN_MS = 1500;
 const MAX_MS = 30 * 60 * 1000;
@@ -51,6 +51,10 @@ export function ArticleActivity({
     let limit: ReturnType<typeof setTimeout>;
 
     function send(type: 'article_open' | 'read_duration') {
+      const diagnostics = articleDiagnosticsAllowed();
+      const source = diagnostics && type === 'article_open'
+        ? articleSource(document.referrer, performance.getEntriesByType?.('navigation')[0]?.name)
+        : undefined;
       void fetch('/api/v2/blog/' + encodeURIComponent(id) + '/activity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,7 +63,8 @@ export function ArticleActivity({
         body: JSON.stringify({
           interaction_type: type,
           read_receipt: read.receipt,
-          diagnostics: articleDiagnosticsAllowed(),
+          diagnostics,
+          source,
           duration_ms:
             type === 'read_duration'
               ? Math.min(MAX_MS, Math.floor(read.visible))

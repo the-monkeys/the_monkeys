@@ -35,6 +35,11 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
         content={
           <>
             <AnalyticsConsentControls {...analyticsProps} />
+            <p className='mt-4 text-sm'>
+              When you read while signed in, administrators can see your account’s
+              article opens, reading time and engagement totals, including for
+              individual articles. Signed-out reads are counted separately.
+            </p>
             <label className='my-6 flex items-start gap-3'>
               <input
                 type='checkbox'
@@ -46,8 +51,10 @@ export const CookiesContent = (analyticsProps: AnalyticsProps) => {
                 Allow optional article diagnostics on this browser
                 <span className='mt-1 block text-sm'>
                   Share device type, browser and operating system family and
-                  major version with Monkeys. A shortened network address can
-                  help estimate your region. You can turn this off at any time.
+                  major version, and how you arrived (such as search or social).
+                  Monkeys receives a category without the referring URL.
+                  A shortened network address can help estimate your region.
+                  You can turn this off at any time.
                 </span>
               </span>
             </label>

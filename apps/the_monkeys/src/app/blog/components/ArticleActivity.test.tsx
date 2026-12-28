@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 
 import useGetPublishedBlogDetailByBlogId from '@/hooks/blog/useGetPublishedBlogDetailByBlogId';
-import { articleDiagnosticsKey } from '@/lib/articleDiagnostics';
+import { articleDiagnosticsKey, articleSource } from '@/lib/articleDiagnostics';
 import { authFetcherV2 } from '@/services/fetcher';
 import {
   QueryClient,
@@ -88,6 +88,29 @@ it('checks optional diagnostics at send time and cleans up after pagehide', () =
   expect(send.mock.calls.map((c) => JSON.parse(c[1].body).diagnostics)).toEqual(
     [true, false]
   );
+  expect(JSON.parse(send.mock.calls[0][1].body).source).toBe('Direct or unknown');
+  expect(JSON.parse(send.mock.calls[1][1].body).source).toBeUndefined();
+});
+
+it('does not extend the previous diagnostics opt-in to sources', () => {
+  const legacy = 'monkeys.article-diagnostics.v1';
+  localStorage.setItem(legacy, 'allow');
+  try {
+    render(<ArticleActivity id='abc' receipt='ok' />);
+    vi.advanceTimersByTime(2000);
+    expect(JSON.parse(send.mock.calls[0][1].body).source).toBeUndefined();
+  } finally {
+    localStorage.removeItem(legacy);
+  }
+});
+
+it('only sends broad source categories and handles client-side navigation', () => {
+  expect(articleSource('https://www.google.com/search?q=test')).toBe('Search');
+  expect(articleSource('https://t.co/private')).toBe('Social');
+  expect(articleSource('https://t.co.example.org/path')).toBe('Other site');
+  expect(articleSource('https://www.google.com', location.origin + '/previous')).toBe('Monkeys');
+  expect(articleSource('https://monkeys.com.co/blog/a')).toBe('Monkeys');
+  expect(articleSource('invalid')).toBe('Direct or unknown');
 });
 
 it('reports a long foreground read before the receipt expires', () => {
