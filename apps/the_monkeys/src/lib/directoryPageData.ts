@@ -275,7 +275,18 @@ export function publicDirectoryEvents(items: unknown[]): EventItem[] {
         ? raw.upcoming_dates.map(time).filter(Boolean)
         : undefined,
       venue: record(raw.venue)
-        ? strings(raw.venue, ['name', 'city'])
+        ? {
+            ...strings(raw.venue, [
+              'name',
+              'address_line1',
+              'address_line2',
+              'city',
+              'region',
+              'country',
+              'postal_code',
+            ]),
+            ...numbers(raw.venue, ['latitude', 'longitude']),
+          }
         : undefined,
       ticket_tiers: Array.isArray(raw.ticket_tiers)
         ? raw.ticket_tiers.flatMap((tier) =>

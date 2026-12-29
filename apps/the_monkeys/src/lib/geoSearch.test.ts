@@ -7,6 +7,7 @@ import {
   geoRadiusSteps,
   geocodeAddress,
   geocodeQueryFallbacks,
+  knownLocationSuggestions,
   nearMeQuery,
 } from '@/lib/geoSearch';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +28,7 @@ describe('clampSearchRadius', () => {
   it('keeps values inside 2–100', () => {
     expect(clampSearchRadius(2)).toEqual({ km: 2, apply: true });
     expect(clampSearchRadius(DEFAULT_SEARCH_RADIUS_KM)).toEqual({
-      km: 25,
+      km: 50,
       apply: true,
     });
     expect(clampSearchRadius(100)).toEqual({ km: 100, apply: true });
@@ -78,6 +79,20 @@ describe('geocodeQueryFallbacks', () => {
     expect(got).toContain('Ecospace Bellandur, Bengaluru');
     expect(got).toContain('Bellandur');
     expect(got).toContain('Ecospace Tech Park, Bellandur');
+  });
+});
+
+describe('knownLocationSuggestions', () => {
+  it('suggests major cities and common spelling variants without event data', () => {
+    expect(knownLocationSuggestions('mumbai')[0]).toMatchObject({
+      label: 'Mumbai, Maharashtra, India',
+    });
+    expect(knownLocationSuggestions('dehradoon')[0]).toMatchObject({
+      label: 'Dehradun, Uttarakhand, India',
+    });
+    expect(knownLocationSuggestions('gurgaon')[0]).toMatchObject({
+      label: 'Gurugram, Haryana, India',
+    });
   });
 });
 

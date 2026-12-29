@@ -1,13 +1,185 @@
 // Discovery radii for near-me lists. Engine clamps (2, 100) km when radius > 0.
-// 0 / omitted / negative = nationwide (no geo filter). Default UI radius is 25.
+// 0 / omitted / negative = nationwide (no geo filter). Default UI radius is 50.
 
 export const MIN_SEARCH_RADIUS_KM = 2;
-export const DEFAULT_SEARCH_RADIUS_KM = 25;
+export const DEFAULT_SEARCH_RADIUS_KM = 50;
 export const MAX_SEARCH_RADIUS_KM = 100;
 
 export const SEARCH_RADIUS_STEPS_KM = [10, 25, 50, 100] as const;
 
 export type GeoPin = { latitude: number; longitude: number };
+
+export type LocationSuggestion = GeoPin & {
+  label: string;
+};
+
+type KnownLocation = LocationSuggestion & { aliases: string[] };
+
+const KNOWN_LOCATIONS: KnownLocation[] = [
+  {
+    label: 'Mumbai, Maharashtra, India',
+    latitude: 19.076,
+    longitude: 72.8777,
+    aliases: ['mumbai', 'bombay'],
+  },
+  {
+    label: 'New Delhi, Delhi, India',
+    latitude: 28.6139,
+    longitude: 77.209,
+    aliases: ['new delhi', 'delhi'],
+  },
+  {
+    label: 'Bengaluru, Karnataka, India',
+    latitude: 12.9716,
+    longitude: 77.5946,
+    aliases: ['bengaluru', 'bangalore'],
+  },
+  {
+    label: 'Hyderabad, Telangana, India',
+    latitude: 17.385,
+    longitude: 78.4867,
+    aliases: ['hyderabad'],
+  },
+  {
+    label: 'Chennai, Tamil Nadu, India',
+    latitude: 13.0827,
+    longitude: 80.2707,
+    aliases: ['chennai', 'madras'],
+  },
+  {
+    label: 'Kolkata, West Bengal, India',
+    latitude: 22.5726,
+    longitude: 88.3639,
+    aliases: ['kolkata', 'calcutta'],
+  },
+  {
+    label: 'Pune, Maharashtra, India',
+    latitude: 18.5204,
+    longitude: 73.8567,
+    aliases: ['pune'],
+  },
+  {
+    label: 'Ahmedabad, Gujarat, India',
+    latitude: 23.0225,
+    longitude: 72.5714,
+    aliases: ['ahmedabad'],
+  },
+  {
+    label: 'Jaipur, Rajasthan, India',
+    latitude: 26.9124,
+    longitude: 75.7873,
+    aliases: ['jaipur'],
+  },
+  {
+    label: 'Surat, Gujarat, India',
+    latitude: 21.1702,
+    longitude: 72.8311,
+    aliases: ['surat'],
+  },
+  {
+    label: 'Lucknow, Uttar Pradesh, India',
+    latitude: 26.8467,
+    longitude: 80.9462,
+    aliases: ['lucknow'],
+  },
+  {
+    label: 'Indore, Madhya Pradesh, India',
+    latitude: 22.7196,
+    longitude: 75.8577,
+    aliases: ['indore'],
+  },
+  {
+    label: 'Nagpur, Maharashtra, India',
+    latitude: 21.1458,
+    longitude: 79.0882,
+    aliases: ['nagpur'],
+  },
+  {
+    label: 'Bhopal, Madhya Pradesh, India',
+    latitude: 23.2599,
+    longitude: 77.4126,
+    aliases: ['bhopal'],
+  },
+  {
+    label: 'Gurugram, Haryana, India',
+    latitude: 28.4595,
+    longitude: 77.0266,
+    aliases: ['gurugram', 'gurgaon'],
+  },
+  {
+    label: 'Noida, Uttar Pradesh, India',
+    latitude: 28.5355,
+    longitude: 77.391,
+    aliases: ['noida'],
+  },
+  {
+    label: 'Dehradun, Uttarakhand, India',
+    latitude: 30.3165,
+    longitude: 78.0322,
+    aliases: ['dehradun', 'dehradoon'],
+  },
+  {
+    label: 'Chandigarh, India',
+    latitude: 30.7333,
+    longitude: 76.7794,
+    aliases: ['chandigarh'],
+  },
+  {
+    label: 'Kochi, Kerala, India',
+    latitude: 9.9312,
+    longitude: 76.2673,
+    aliases: ['kochi', 'cochin'],
+  },
+  {
+    label: 'Coimbatore, Tamil Nadu, India',
+    latitude: 11.0168,
+    longitude: 76.9558,
+    aliases: ['coimbatore'],
+  },
+  {
+    label: 'Bhubaneswar, Odisha, India',
+    latitude: 20.2961,
+    longitude: 85.8245,
+    aliases: ['bhubaneswar'],
+  },
+  {
+    label: 'Visakhapatnam, Andhra Pradesh, India',
+    latitude: 17.6868,
+    longitude: 83.2185,
+    aliases: ['visakhapatnam', 'vizag'],
+  },
+  {
+    label: 'Patna, Bihar, India',
+    latitude: 25.5941,
+    longitude: 85.1376,
+    aliases: ['patna'],
+  },
+  {
+    label: 'Vadodara, Gujarat, India',
+    latitude: 22.3072,
+    longitude: 73.1812,
+    aliases: ['vadodara', 'baroda'],
+  },
+];
+
+export function knownLocationSuggestions(
+  query: string,
+  limit = 10
+): LocationSuggestion[] {
+  const normalized = normalizePlaceText(query);
+  if (normalized.length < 2) return [];
+  return KNOWN_LOCATIONS.filter((location) =>
+    location.aliases.some(
+      (alias) => alias.startsWith(normalized) || normalized.startsWith(alias)
+    )
+  )
+    .slice(0, limit)
+    .map(({ label, latitude, longitude }) => ({
+      label,
+      latitude,
+      longitude,
+    }));
+}
 
 /** Cosmetic address edits do not invalidate an explicitly selected map pin. */
 export function normalizePlaceText(value: string): string {
@@ -165,7 +337,44 @@ export async function geocodeAddress(
   const params = new URLSearchParams({ q });
   if (near?.trim()) params.set('near', near.trim());
   const res = await fetch(`/api/geocode?${params.toString()}`);
-  if (!res.ok) return null;
+  if (!res.ok) return knownLocationSuggestions(q, 1)[0] || null;
   const body = (await res.json()) as { latitude?: number; longitude?: number };
-  return pinFromCoords(body.latitude, body.longitude);
+  return (
+    pinFromCoords(body.latitude, body.longitude) ||
+    knownLocationSuggestions(q, 1)[0] ||
+    null
+  );
+}
+
+export async function suggestLocations(
+  query: string,
+  near?: string,
+  signal?: AbortSignal
+): Promise<LocationSuggestion[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const known = knownLocationSuggestions(q);
+  if (known.length) return known;
+  const params = new URLSearchParams({ q });
+  if (near?.trim()) params.set('near', near.trim());
+  const res = await fetch(`/api/geocode/suggest?${params.toString()}`, {
+    signal,
+  });
+  if (!res.ok) return [];
+  const body = (await res.json()) as { suggestions?: LocationSuggestion[] };
+  return Array.isArray(body.suggestions) ? body.suggestions : [];
+}
+
+export async function reverseGeocodeCity(
+  latitude: number,
+  longitude: number
+): Promise<string> {
+  const params = new URLSearchParams({
+    lat: String(latitude),
+    lng: String(longitude),
+  });
+  const res = await fetch(`/api/geocode/reverse?${params.toString()}`);
+  if (!res.ok) return '';
+  const body = (await res.json()) as { city?: string };
+  return body.city?.trim() || '';
 }

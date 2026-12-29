@@ -69,11 +69,11 @@ const EventGridCardContent = memo(function EventGridCardContent({
   const extraDates = formatUpcomingDates(event.upcoming_dates, timezone);
 
   return (
-    <article className='group flex h-full flex-col overflow-hidden rounded-xl border border-border-light bg-background-light shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 dark:border-border-dark/40 dark:bg-background-dark'>
+    <article className='group flex h-full flex-col overflow-hidden rounded-xl border border-orange-100 bg-orange-50/30 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 dark:border-border-dark/40 dark:bg-background-dark'>
       <Link
         href={href}
         aria-label={event.title}
-        className='relative block aspect-[16/10] overflow-hidden bg-gray-100 dark:bg-gray-800'
+        className='relative block aspect-[2/1] overflow-hidden bg-gray-100 dark:bg-gray-800'
       >
         <Cover event={event} />
         {date && (
