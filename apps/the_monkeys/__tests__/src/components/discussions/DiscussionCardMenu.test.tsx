@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   copy: vi.fn(),
+  card: vi.fn(),
   session: { account_id: 'alice', username: 'alice' } as {
     account_id: string;
     username: string;
@@ -43,6 +44,7 @@ vi.mock('@/components/moderation/ContentLabelToggle', () => ({
 }));
 vi.mock('@/features/snapshot/lib/discussionClipboard', () => ({
   copyDiscussionSnap: mocks.copy,
+  fetchDiscussionImage: mocks.card,
 }));
 vi.mock('@the-monkeys/ui/atoms/dropdown-menu', () => ({
   DropdownMenuSeparator: () => <hr />,
@@ -95,6 +97,7 @@ it('offers Studio and direct snap copying from the card menu', async () => {
   expect(
     screen.getByRole('link', { name: 'Open Studio' }).getAttribute('href')
   ).toBe('/snapshot/discussion/abc');
+  expect(screen.getByRole('button', { name: 'Create café card' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Copy snap' }));
   await screen.findByRole('status');
   expect(mocks.copy).toHaveBeenCalledWith(
@@ -103,9 +106,43 @@ it('offers Studio and direct snap copying from the card menu', async () => {
   expect(screen.getByRole('status').textContent).toContain('copied');
 });
 
+it('reuses one verified card for the download and all ten print slots', async () => {
+  const create = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn().mockReturnValue('blob:card');
+  URL.revokeObjectURL = vi.fn();
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+  try {
+    mocks.card.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    const { unmount } = render(<DiscussionCardMenu post={post} />);
+    expect(mocks.card).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Create café card' }));
+    const download = await screen.findByRole('link', { name: 'Download PNG' });
+    expect(download.getAttribute('download')).toBe('cafe-card-abc.png');
+    expect(mocks.card).toHaveBeenCalledWith(
+      '/discussions/abc/image?variant=cafe'
+    );
+    expect(mocks.card).toHaveBeenCalledTimes(1);
+    expect(mocks.copy).not.toHaveBeenCalled();
+    expect(
+      document.querySelectorAll('#cafe-sheet img[src="blob:card"]')
+    ).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Print 10 on A4' }));
+    expect(print).toHaveBeenCalledOnce();
+    unmount();
+    expect(document.querySelector('#cafe-sheet')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:card');
+  } finally {
+    print.mockRestore();
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = revoke;
+  }
+});
+
 it('keeps member-only discussions out of public snapshot generation', () => {
   render(<DiscussionCardMenu post={{ ...post, audience: 'group_only' }} />);
   expect(screen.queryByRole('link', { name: 'Open Studio' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create café card' })).toBeNull();
   expect(
     (screen.getByRole('button', { name: 'Copy snap' }) as HTMLButtonElement)
       .disabled

@@ -65,6 +65,21 @@ describe('discussionSeo', () => {
     expect(JSON.stringify(pub.openGraph)).toContain('/discussions/abc/image');
     expect(JSON.stringify(pub.twitter)).toContain('/discussions/abc/image');
     expect(priv.openGraph).toBeUndefined();
+    expect(pub.openGraph?.images).toMatchObject([
+      {
+        type: 'image/png',
+        width: 1200,
+        height: 630,
+        url: 'https://monkeys.com.co/discussions/abc/image?v=2',
+      },
+    ]);
+    expect(pub.twitter?.images).toEqual([
+      'https://monkeys.com.co/discussions/abc/image?v=2',
+    ]);
+    expect(
+      buildDiscussionMetadata({ ...post, audience: 'group_only' }, true)
+        .openGraph
+    ).toBeUndefined();
   });
 
   it('lists discussion ids as encoded sitemap urls', () => {
