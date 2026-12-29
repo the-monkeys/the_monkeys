@@ -104,6 +104,52 @@ it('renders a print card with the canonical discussion QR regardless of request 
   expect(mocks.load).toHaveBeenCalledWith('abc', '');
 });
 
+it('provides only the public prompt, QR and safe binary labels to the theme picker', async () => {
+  const post = {
+    public_id: 'abc',
+    status: 'visible',
+    body: 'Which one?',
+    poll: [
+      { label: 'Past', votes: 19, selected: true },
+      { label: 'Future', votes: 91 },
+    ],
+    poll_voters: 110,
+  };
+  const load = async (
+    discussion: typeof post & { poll_multiple?: boolean }
+  ) => {
+    mocks.load.mockResolvedValue({ state: 'ok', discussion });
+    const res = await GET(
+      new Request(
+        'http://localhost/discussions/abc/image?variant=cafe&format=json'
+      ),
+      { params: { id: 'abc' } }
+    );
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    return res.json();
+  };
+  expect(await load(post)).toEqual({
+    question: post.body,
+    choices: ['Past', 'Future'],
+    poll: true,
+    qr: expect.stringMatching(/^data:image\/svg\+xml;base64,/),
+  });
+  expect((await load({ ...post, poll_multiple: true })).choices).toBeNull();
+  expect(
+    (
+      await load({
+        ...post,
+        poll: [...post.poll, { label: 'Neither', votes: 1 }],
+      })
+    ).choices
+  ).toBeNull();
+  expect(await load({ ...post, poll: [] })).toMatchObject({
+    choices: [],
+    poll: false,
+  });
+  expect(mocks.load).toHaveBeenCalledWith('abc', '');
+});
+
 it.each([
   { state: 'missing' },
   {
@@ -134,6 +180,16 @@ it.each([
   },
 ])('does not render private, deleted or missing content', async (found) => {
   mocks.load.mockResolvedValue(found);
+  expect(
+    (
+      await GET(
+        new Request(
+          'http://localhost/discussions/abc/image?variant=cafe&format=json'
+        ),
+        { params: { id: 'abc' } }
+      )
+    ).status
+  ).toBe(404);
   expect(
     (
       await GET(new Request('http://localhost/discussions/abc/image'), {

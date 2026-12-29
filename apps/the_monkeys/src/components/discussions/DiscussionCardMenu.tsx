@@ -2,6 +2,7 @@
 
 import { useContext, useEffect, useState } from 'react';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 import Icon from '@/components/icon';
@@ -10,8 +11,9 @@ import { contentOptionsTriggerClass } from '@/components/moderation/menuStyles';
 import { canSnapshotDiscussion } from '@/features/snapshot/adapters/fromDiscussion';
 import {
   copyDiscussionSnap,
-  fetchDiscussionImage,
+  fetchCafeCard,
 } from '@/features/snapshot/lib/discussionClipboard';
+import type { CafeCardData } from '@/features/snapshot/lib/tableTalk';
 import useAuth from '@/hooks/auth/useAuth';
 import { discussionPath } from '@/lib/discussionSeo';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
@@ -34,9 +36,10 @@ import {
   DropdownMenuTrigger,
 } from '@the-monkeys/ui/atoms/dropdown-menu';
 import { toast } from '@the-monkeys/ui/hooks/use-toast';
-import { createPortal } from 'react-dom';
 
 import { DiscussionReportDialog } from './DiscussionReportDialog';
+
+const CafeCardDialog = dynamic(() => import('./CafeCardDialog'));
 
 function DiscussionCardMenuContent({
   post,
@@ -47,9 +50,8 @@ function DiscussionCardMenuContent({
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [preview, setPreview] = useState<{ blob: Blob; cafe: boolean }>();
-  const fallback = preview?.blob;
-  const cafe = preview?.cafe;
+  const [fallback, setFallback] = useState<Blob>();
+  const [cafe, setCafe] = useState<CafeCardData>();
   const [previewUrl, setPreviewUrl] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
@@ -76,8 +78,7 @@ function DiscussionCardMenuContent({
     setMessage('');
     try {
       if (card) {
-        const blob = await fetchDiscussionImage(`${path}/image?variant=cafe`);
-        setPreview({ blob, cafe: true });
+        setCafe(await fetchCafeCard(path));
         return;
       }
       const result = await copyDiscussionSnap(`${path}/image?variant=snapshot`);
@@ -88,7 +89,7 @@ function DiscussionCardMenuContent({
           description: 'Paste the image into your chat or social post.',
         });
       } else if (result.blob) {
-        setPreview({ blob: result.blob, cafe: false });
+        setFallback(result.blob);
       }
     } catch {
       setMessage('The discussion image could not be loaded.');
@@ -102,12 +103,11 @@ function DiscussionCardMenuContent({
     }
   }
 
-  const file =
-    fallback && !cafe
-      ? new File([fallback], `discussion-${post.public_id}.png`, {
-          type: 'image/png',
-        })
-      : undefined;
+  const file = fallback
+    ? new File([fallback], `discussion-${post.public_id}.png`, {
+        type: 'image/png',
+      })
+    : undefined;
   const canShare =
     typeof navigator !== 'undefined' &&
     file &&
@@ -206,29 +206,22 @@ function DiscussionCardMenuContent({
       <Dialog
         open={Boolean(fallback)}
         onOpenChange={(open) => {
-          if (!open) setPreview(undefined);
+          if (!open) setFallback(undefined);
         }}
       >
-        <DialogContent
-          className={`max-h-[90vh] w-[calc(100vw_-_2rem)] overflow-y-auto rounded-2xl ${cafe ? 'max-w-xl' : 'max-w-md'}`}
-        >
+        <DialogContent className='max-h-[90vh] w-[calc(100vw_-_2rem)] overflow-y-auto rounded-2xl max-w-md'>
           <DialogHeader>
-            <DialogTitle>{cafe ? 'Café card' : 'Discussion snap'}</DialogTitle>
+            <DialogTitle>Discussion snap</DialogTitle>
             <DialogDescription>
-              {cafe
-                ? 'Scan to open this discussion on Monkeys. Print at 100% on A4 for ten 90 × 55 mm cards.'
-                : 'Image copying is unavailable in this browser. Download the image to share it, or open Studio to customize it.'}
+              Image copying is unavailable in this browser. Download the image
+              to share it, or open Studio to customize it.
             </DialogDescription>
           </DialogHeader>
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewUrl}
-              alt={
-                cafe
-                  ? 'Café card with a QR code for this discussion'
-                  : 'Discussion snap preview'
-              }
+              alt='Discussion snap preview'
               className='h-auto w-full rounded-xl'
             />
           ) : null}
@@ -236,9 +229,9 @@ function DiscussionCardMenuContent({
             <Button asChild disabled={!previewUrl}>
               <a
                 href={previewUrl || undefined}
-                download={`${cafe ? 'cafe-card' : 'discussion'}-${post.public_id}.png`}
+                download={`discussion-${post.public_id}.png`}
               >
-                {cafe ? 'Download PNG' : 'Download image'}
+                Download image
               </a>
             </Button>
             {canShare && file ? (
@@ -253,42 +246,19 @@ function DiscussionCardMenuContent({
                 Share image
               </Button>
             ) : null}
-            {cafe ? (
-              <Button
-                variant='outline'
-                disabled={!previewUrl}
-                onClick={() => window.print()}
-              >
-                Print 10 on A4
-              </Button>
-            ) : (
-              <Button asChild variant='outline'>
-                <Link href={studioPath}>Open Studio</Link>
-              </Button>
-            )}
+            <Button asChild variant='outline'>
+              <Link href={studioPath}>Open Studio</Link>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
-      {cafe &&
-        previewUrl &&
-        createPortal(
-          <div id='cafe-sheet' className='hidden' aria-hidden='true'>
-            <style>{`
-            @media print {
-              @page { size: A4 portrait; margin: 10mm }
-              body > :not(#cafe-sheet) { display: none !important }
-              body { margin: 0 !important; padding: 0 !important; background: white }
-              #cafe-sheet { display: grid; grid-template-columns: repeat(2,90mm); justify-content: center }
-              #cafe-sheet img { width: 90mm; height: 55mm; outline: .15mm solid #999 }
-            }
-          `}</style>
-            {Array.from({ length: 10 }, (_, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src={previewUrl} alt='' />
-            ))}
-          </div>,
-          document.body
-        )}
+      {available && cafe && (
+        <CafeCardDialog
+          id={post.public_id}
+          data={cafe}
+          onClose={() => setCafe(undefined)}
+        />
+      )}
       <Dialog open={labelOpen} onOpenChange={setLabelOpen}>
         <DialogContent className='w-[calc(100vw_-_2rem)] max-w-lg rounded-2xl'>
           <DialogHeader>
@@ -340,5 +310,5 @@ function ViewerDiscussionCardMenu({ post }: { post: Discussion }) {
 }
 
 function menuContentKey(post: Discussion) {
-  return `${post.public_id}:${isSensitive(post)}:${!!post.content_unavailable}:${post.content_rating?.revision ?? 0}`;
+  return `${post.public_id}:${canSnapshotDiscussion(post)}:${isSensitive(post)}:${!!post.content_unavailable}:${post.content_rating?.revision ?? 0}`;
 }

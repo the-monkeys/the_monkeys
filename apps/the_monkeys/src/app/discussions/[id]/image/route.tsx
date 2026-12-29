@@ -5,6 +5,7 @@ import {
   canSnapshotDiscussion,
   fromDiscussion,
 } from '@/features/snapshot/adapters/fromDiscussion';
+import type { CafeCardData } from '@/features/snapshot/lib/tableTalk';
 import { DiscussionCafeCard } from '@/features/snapshot/templates/DiscussionCafeCard';
 import { quoteCard } from '@/features/snapshot/templates/QuoteCard';
 import { DEFAULT_THEME_ID, getThemeById } from '@/features/snapshot/themes';
@@ -52,7 +53,8 @@ export async function GET(
   )
     return new Response('Not found', { status: 404, headers });
   const post = found.discussion;
-  const variant = new URL(request.url).searchParams.get('variant');
+  const paramsQuery = new URL(request.url).searchParams;
+  const variant = paramsQuery.get('variant');
   const snapshot = variant === 'snapshot';
   const handle = post.author_gone ? '' : post.author_username?.trim();
   const authorPromise = (async (): Promise<SnapshotAuthor | undefined> => {
@@ -90,12 +92,26 @@ export async function GET(
         margin: 4,
         errorCorrectionLevel: 'M',
       });
+      const qrUrl = `data:image/svg+xml;base64,${btoa(qr)}`;
+      // Check visibility as a guest once. Theme changes need only local artwork.
+      if (paramsQuery.get('format') === 'json') {
+        const data: CafeCardData = {
+          question: post.body.trim().replace(/\s+/g, ' '),
+          poll: !!post.poll?.length,
+          choices:
+            post.poll_multiple || (post.poll?.length ?? 0) > 2
+              ? null
+              : (post.poll ?? []).map((option) => option.label),
+          qr: qrUrl,
+        };
+        return Response.json(data, { headers });
+      }
       return new ImageResponse(
         (
           <DiscussionCafeCard
             input={input}
             logo={assetUrls.logo}
-            qr={`data:image/svg+xml;base64,${btoa(qr)}`}
+            qr={qrUrl}
             poll={!!post.poll?.length}
           />
         ),

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   copy: vi.fn(),
   card: vi.fn(),
+  render: vi.fn(),
+  copyImage: vi.fn(),
   session: { account_id: 'alice', username: 'alice' } as {
     account_id: string;
     username: string;
@@ -44,7 +46,11 @@ vi.mock('@/components/moderation/ContentLabelToggle', () => ({
 }));
 vi.mock('@/features/snapshot/lib/discussionClipboard', () => ({
   copyDiscussionSnap: mocks.copy,
-  fetchDiscussionImage: mocks.card,
+  fetchCafeCard: mocks.card,
+  copyDiscussionPng: mocks.copyImage,
+}));
+vi.mock('@/features/snapshot/lib/renderCafeCard', () => ({
+  renderCafeCard: mocks.render,
 }));
 vi.mock('@the-monkeys/ui/atoms/dropdown-menu', () => ({
   DropdownMenuSeparator: () => <hr />,
@@ -113,14 +119,41 @@ it('reuses one verified card for the download and all ten print slots', async ()
   URL.revokeObjectURL = vi.fn();
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
   try {
-    mocks.card.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    mocks.card.mockResolvedValue({
+      question: 'Past or future?',
+      poll: true,
+      choices: [],
+      qr: 'verified',
+    });
+    mocks.render.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    mocks.copyImage.mockResolvedValue({ copied: true });
     const { unmount } = render(<DiscussionCardMenu post={post} />);
     expect(mocks.card).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Create café card' }));
-    const download = await screen.findByRole('link', { name: 'Download PNG' });
+    const download = await screen.findByRole(
+      'link',
+      { name: 'Download PNG' },
+      { timeout: 6000 }
+    );
     expect(download.getAttribute('download')).toBe('cafe-card-abc.png');
-    expect(mocks.card).toHaveBeenCalledWith(
-      '/discussions/abc/image?variant=cafe'
+    expect(mocks.card).toHaveBeenCalledWith('/discussions/abc');
+    expect(mocks.render).toHaveBeenCalledWith(
+      expect.objectContaining({ qr: 'verified' }),
+      expect.objectContaining({ id: 'time' })
+    );
+    expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy image' }));
+    await screen.findByText('Image copied.');
+    expect((await mocks.copyImage.mock.calls[0][0]).name).toBe(
+      'cafe-card-abc.png'
+    );
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'pets' },
+    });
+    await screen.findByRole('link', { name: 'Download PNG' });
+    expect(mocks.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({ qr: 'verified' }),
+      expect.objectContaining({ id: 'pets' })
     );
     expect(mocks.card).toHaveBeenCalledTimes(1);
     expect(mocks.copy).not.toHaveBeenCalled();
@@ -136,6 +169,37 @@ it('reuses one verified card for the download and all ten print slots', async ()
     print.mockRestore();
     URL.createObjectURL = create;
     URL.revokeObjectURL = revoke;
+  }
+});
+
+it('shares the actual card file with the exact canonical discussion link on supported devices', async () => {
+  const oldCreate = URL.createObjectURL,
+    oldRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn().mockReturnValue('blob:preview');
+  URL.revokeObjectURL = vi.fn();
+  const share = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { ...navigator, canShare: () => true, share });
+  try {
+    mocks.card.mockResolvedValue({
+      question: 'What do you think?',
+      poll: false,
+      choices: [],
+      qr: 'verified',
+    });
+    mocks.render.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    const { rerender } = render(<DiscussionCardMenu post={post} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create café card' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith({
+      files: [expect.objectContaining({ name: 'cafe-card-abc.png' })],
+      text: 'https://monkeys.com.co/discussions/abc',
+    });
+    rerender(<DiscussionCardMenu post={{ ...post, audience: 'group_only' }} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  } finally {
+    URL.createObjectURL = oldCreate;
+    URL.revokeObjectURL = oldRevoke;
   }
 });
 
