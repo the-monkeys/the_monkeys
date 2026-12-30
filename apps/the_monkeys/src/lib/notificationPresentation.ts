@@ -4,6 +4,7 @@ import {
   GROUPS_ROUTE,
   SETTINGS_ROUTE,
 } from '@/constants/routeConstants';
+import { discussionPath } from '@/lib/discussionSeo';
 import {
   FRNNotification,
   FRNNotificationContent,
@@ -78,8 +79,29 @@ export function postHref(data?: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+export function discussionHref(
+  data?: Record<string, unknown>
+): string | undefined {
+  const id = data?.discussion_id;
+  if (typeof id !== 'string' || !/^[a-f0-9]{16}$/.test(id)) return;
+  if (data?.discussion_action === 'like') return discussionPath(id);
+
+  const reply = data?.reply_id;
+  if (
+    (data?.discussion_action === 'comment' ||
+      data?.discussion_action === 'reply') &&
+    typeof reply === 'string' &&
+    /^[a-f0-9]{16}$/.test(reply)
+  ) {
+    return discussionPath(id) + '#reply-' + reply;
+  }
+}
+
 export function notificationHref(notif: FRNNotification): string | undefined {
   const data = notif.content?.data;
+  const discussion = discussionHref(data);
+  if (discussion) return discussion;
+
   const eventSlug = typeof data?.event_slug === 'string' ? data.event_slug : '';
   if (eventSlug) return `${EVENTS_ROUTE}/${eventSlug}`;
 
@@ -101,6 +123,11 @@ export function notificationIcon(notif: FRNNotification): IconName {
   const category = (notif.category || '').toLowerCase();
 
   if (category === 'security' || name.includes('login')) return 'RiShield';
+  if (discussionHref(notif.content?.data)) {
+    return notif.content.data.discussion_action === 'like'
+      ? 'RiHeart3'
+      : 'RiChat1';
+  }
   if (name.includes('like')) return 'RiHeart3';
   if (name.includes('comment')) return 'RiChat1';
   if (name.includes('follow')) return 'RiUser';
@@ -162,6 +189,13 @@ function actionRest(
   data?: Record<string, unknown>
 ): string {
   const template = (notif.template_id || '').toLowerCase();
+
+  if (discussionHref(data)) {
+    if (data?.discussion_action === 'like') return ' liked your discussion';
+    if (data?.discussion_action === 'comment')
+      return ' commented on your discussion';
+    return ' replied to your comment';
+  }
 
   if (template.includes('event_cohost_added')) {
     return ' added you as a co-host';

@@ -126,7 +126,11 @@ const Nav = () => {
 
                 <ThemeSwitch />
                 {session && (
-                  <WSNotificationDropdown username={session.username} />
+                  <WSNotificationDropdown
+                    key={session.account_id || session.username}
+                    username={session.username}
+                    viewer={session.account_id || session.username}
+                  />
                 )}
 
                 <div className={STYLES.divider} />

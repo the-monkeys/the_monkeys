@@ -62,13 +62,19 @@ function ReplyItem({
   const anchor = `reply-${reply.public_id}`;
   if (!isVisibleReply(reply)) {
     return (
-      <p className='py-3 font-inter text-sm italic text-gray-500' id={anchor}>
+      <p
+        className='scroll-mt-28 py-3 font-inter text-sm italic text-gray-500'
+        id={anchor}
+      >
         This reply was removed.
       </p>
     );
   }
   return (
-    <article className='flex min-w-0 items-start gap-3 py-3' id={anchor}>
+    <article
+      className='flex min-w-0 scroll-mt-28 items-start gap-3 rounded-lg py-3 target:bg-brand-orange/[0.08]'
+      id={anchor}
+    >
       <DiscussionAvatar small={small} username={discussionHandle(reply)} />
       <div className='min-w-0 flex-1'>
         <DiscussionIdentity author={reply} createdAt={reply.created_at} />

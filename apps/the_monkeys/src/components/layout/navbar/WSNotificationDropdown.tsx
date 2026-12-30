@@ -7,12 +7,15 @@ import Link from 'next/link';
 import Icon from '@/components/icon';
 import { FRN_URL } from '@/constants/api';
 import { NOTIFICATIONS_ROUTE } from '@/constants/routeConstants';
+import { fetchFRNNotifications } from '@/hooks/notification/useGetAllNotifications';
 import {
   isUnreadStatus,
   notificationRowsAfterPanelChange,
 } from '@/lib/notificationPresentation';
+import { queryKeys } from '@/lib/queryKeys';
 import axiosInstance from '@/services/api/axiosInstance';
 import { FRNNotification } from '@/services/notification/notificationTypes';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 import {
   Popover,
@@ -25,9 +28,11 @@ import { NotificationRow } from './NotificationRow';
 
 type Props = {
   username: string;
+  viewer?: string;
 };
 
-const WSNotificationDropdown = ({ username }: Props) => {
+const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<FRNNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -39,6 +44,13 @@ const WSNotificationDropdown = ({ username }: Props) => {
   const esRef = useRef<EventSource | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout>>();
   const generation = useRef(0);
+  const { data, dataUpdatedAt } = useQuery({
+    queryKey: [...queryKeys.notifications.list(viewer), 'bell'],
+    queryFn: () => fetchFRNNotifications(20),
+    enabled: !!username,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   const disconnect = useCallback(() => {
     esRef.current?.close();
@@ -47,30 +59,28 @@ const WSNotificationDropdown = ({ username }: Props) => {
     reconnectTimer.current = undefined;
   }, []);
 
-  const fetchNotifications = useCallback(async () => {
-    if (!username) return;
-    try {
-      const { data } = await axiosInstance.get<{
-        notifications: FRNNotification[] | null;
-        total: number;
-      }>('/notification/frn?page_size=20&channel=in_app');
-
-      const list = (data.notifications ?? []).filter(
-        (n) => n.status !== 'failed'
-      );
-      setNotifications(list);
-      setUnreadCount(list.filter((n) => isUnreadStatus(n.status)).length);
-    } catch {
-      // Gateway or FRN unreachable
-    }
-  }, [username]);
+  // Keep the unread styling until the panel closes. The full inbox and
+  // the bell share invalidation, while the navbar still loads just 20 rows.
+  useEffect(() => {
+    const rows = data ?? [];
+    setNotifications(rows);
+    setUnreadCount(rows.filter((n) => isUnreadStatus(n.status)).length);
+  }, [data, dataUpdatedAt]);
 
   const markAllRead = useCallback(() => {
     setUnreadCount(0);
-    void axiosInstance.post('/notification/frn/read-all').catch(() => {
-      // next fetch restores unread if FRN failed
-    });
-  }, []);
+    void axiosInstance
+      .post('/notification/frn/read-all')
+      .then(() => {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.notifications.list(viewer),
+          exact: true,
+        });
+      })
+      .catch(() => {
+        // next fetch restores unread if FRN failed
+      });
+  }, [queryClient, viewer]);
 
   const handleOpenChange = useCallback((next: boolean) => {
     setOpen(next);
@@ -111,7 +121,9 @@ const WSNotificationDropdown = ({ username }: Props) => {
         if (gen !== generation.current) return;
         // FRN SSE rows are a different channel than the in-app list. Refetch
         // so the dropdown stays on in_app copy (template_id, title, body).
-        fetchNotifications();
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.notifications.list(viewer),
+        });
       });
 
       es.addEventListener('unread_count', (event) => {
@@ -143,22 +155,19 @@ const WSNotificationDropdown = ({ username }: Props) => {
       if (gen !== generation.current) return;
       reconnectTimer.current = setTimeout(connect, 10_000);
     }
-  }, [username, fetchNotifications]);
+  }, [username, viewer, queryClient]);
 
   useEffect(() => {
     generation.current += 1;
     disconnect();
-    setNotifications([]);
-    setUnreadCount(0);
     setDetail(null);
-    fetchNotifications();
     connect();
 
     return () => {
       generation.current += 1;
       disconnect();
     };
-  }, [username, connect, fetchNotifications, disconnect]);
+  }, [username, connect, disconnect]);
 
   useEffect(() => {
     if (!open) return;
@@ -218,7 +227,11 @@ const WSNotificationDropdown = ({ username }: Props) => {
             {notifications.length > 0 ? (
               <span
                 className='inline-flex min-w-6 items-center justify-center rounded-full bg-foreground-light/50 px-2 py-0.5 font-inter text-xs font-semibold text-gray-600 dark:bg-foreground-dark/60 dark:text-gray-300'
-                aria-label={`${notifications.length} notifications`}
+                aria-label={
+                  notifications.length === 1
+                    ? '1 notification'
+                    : `${notifications.length} notifications`
+                }
               >
                 {notifications.length}
               </span>

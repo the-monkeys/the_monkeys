@@ -9,6 +9,7 @@ import ProfileImage, { ProfileFrame } from '@/components/profileImage';
 import { useNotificationPost } from '@/hooks/notification/useNotificationPost';
 import {
   actorUsername,
+  discussionHref,
   isUnreadStatus,
   notificationCopy,
   notificationIcon,
@@ -35,6 +36,7 @@ export function NotificationRow({ notif, onNavigate, onOpenDetails }: Props) {
   const copy = notificationCopy(notif);
   const icon = notificationIcon(notif);
   const userHref = profileHref(copy.actor);
+  const discussion = discussionHref(notif.content?.data);
   const post = useNotificationPost(notif.content?.data);
   const quotedRaw = post.title || copy.eventTitle || copy.groupName;
   const quotedHref = post.href || copy.eventHref || copy.groupHref;
@@ -159,26 +161,39 @@ export function NotificationRow({ notif, onNavigate, onOpenDetails }: Props) {
       : 'hover:bg-foreground-light/40 dark:hover:bg-foreground-dark/40'
   );
 
+  const targetClass =
+    'absolute inset-0 min-h-11 w-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-orange';
   return (
     <>
       <div
         className={className}
         data-notification-state={unread ? 'unread' : 'read'}
       >
-        {/* Sibling links sit above the stretched button, never nested in it. */}
-        <button
-          ref={detailTrigger}
-          type='button'
-          aria-label={`View notification: ${copy.fallbackTitle}`}
-          aria-haspopup='dialog'
-          onClick={() =>
-            onOpenDetails ? onOpenDetails(notif) : setSelected(notif)
-          }
-          className='absolute inset-0 min-h-11 w-full cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-orange'
-        />
+        {discussion ? (
+          <Link
+            href={discussion}
+            prefetch={false}
+            aria-label={
+              showComposed ? `@${copy.actor}${copy.rest}` : copy.fallbackTitle
+            }
+            onClick={onNavigate}
+            className={targetClass}
+          />
+        ) : (
+          <button
+            ref={detailTrigger}
+            type='button'
+            aria-label={`View notification: ${copy.fallbackTitle}`}
+            aria-haspopup='dialog'
+            onClick={() =>
+              onOpenDetails ? onOpenDetails(notif) : setSelected(notif)
+            }
+            className={targetClass}
+          />
+        )}
         {inner}
       </div>
-      {!onOpenDetails && (
+      {!discussion && !onOpenDetails && (
         <NotificationDetailDialog
           notification={selected}
           onOpenChange={(open) => {

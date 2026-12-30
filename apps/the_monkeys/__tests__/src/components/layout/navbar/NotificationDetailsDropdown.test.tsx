@@ -1,3 +1,4 @@
+import { MarkReadButton } from '@/app/notifications/components/MarkReadButton';
 import WSNotificationDropdown from '@/components/layout/navbar/WSNotificationDropdown';
 import axiosInstance from '@/services/api/axiosInstance';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
@@ -87,4 +88,39 @@ it('opens full details using only the keyboard and returns to the bell', async (
   ).toBeDefined();
   await user.keyboard('{Escape}');
   await waitFor(() => expect(document.activeElement).toBe(bell));
+});
+
+it('clears a stale bell count when the full inbox marks all as read', async () => {
+  let read = false;
+  axiosInstance.defaults.adapter = async (config) => {
+    if (config.url === '/notification/frn/read-all') read = true;
+    const data = config.url?.startsWith('/notification/frn?')
+      ? {
+          notifications: [
+            {
+              notification_id: 'discussion-alert',
+              status: read ? 'read' : 'delivered',
+              content: { title: 'Discussion activity', body: '', data: {} },
+            },
+          ],
+        }
+      : {};
+    return { config, data, headers: {}, status: 200, statusText: 'OK' };
+  };
+  renderWithProviders(
+    <>
+      <WSNotificationDropdown username='local-user' viewer='member-id' />
+      <MarkReadButton />
+    </>
+  );
+  expect(
+    await screen.findByRole('button', { name: 'View notifications, 1 unread' })
+  ).toBeDefined();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Mark all as read' })
+  );
+  expect(
+    await screen.findByRole('button', { name: 'View notifications' })
+  ).toBeDefined();
+  expect(read).toBe(true);
 });

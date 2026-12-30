@@ -44,6 +44,60 @@ const postNotification: FRNNotification = {
 describe('NotificationRow', () => {
   afterEach(cleanup);
 
+  it.each([
+    ['like', 'liked your discussion', ''],
+    ['comment', 'commented on your discussion', '#reply-1234567890abcdef'],
+    ['reply', 'replied to your comment', '#reply-1234567890abcdef'],
+  ])(
+    'opens the precise target for a discussion %s',
+    (action, message, hash) => {
+      const notif = {
+        ...postNotification,
+        template_id: undefined,
+        content: {
+          title: 'Activity',
+          body: '',
+          data: {
+            actor_name: 'alice',
+            discussion_action: action,
+            discussion_id: 'fedcba0987654321',
+            reply_id: hash ? '1234567890abcdef' : undefined,
+          },
+        },
+      };
+      renderWithProviders(<NotificationRow notif={notif} />);
+      expect(
+        screen
+          .getByRole('link', { name: '@alice ' + message })
+          .getAttribute('href')
+      ).toBe('/discussions/fedcba0987654321' + hash);
+      expect(
+        screen.getByRole('link', { name: '@alice' }).getAttribute('href')
+      ).toBe('/alice');
+      expect(screen.queryByRole('button')).toBeNull();
+    }
+  );
+
+  it('does not turn an invalid reply ID into a destination', () => {
+    renderWithProviders(
+      <NotificationRow
+        notif={{
+          ...postNotification,
+          content: {
+            title: 'Bad link',
+            body: '',
+            data: {
+              discussion_id: 'fedcba0987654321',
+              discussion_action: 'reply',
+              reply_id: '../bad',
+            },
+          },
+        }}
+      />
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('announces unread notifications while preserving the visual unread state', () => {
     const { container } = renderWithProviders(
       <NotificationRow notif={unreadNotification} />

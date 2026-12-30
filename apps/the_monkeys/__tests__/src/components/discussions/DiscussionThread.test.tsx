@@ -76,7 +76,9 @@ it('shows replies at any depth with a reply button on each', () => {
     />
   );
   for (const id of ['l1', 'l2', 'l3', 'l4', 'l5']) {
-    expect(screen.getByText(`Body ${id}`)).toBeTruthy();
+    const target = screen.getByText(`Body ${id}`).closest('article');
+    expect(target?.id).toBe(`reply-${id}`);
+    expect(target?.classList.contains('scroll-mt-28')).toBe(true);
     expect(screen.getByText(`reply to ${id}`)).toBeTruthy();
   }
   expect(screen.getByRole('heading', { name: 'Replies (5)' })).toBeTruthy();
