@@ -78,6 +78,8 @@ export const queryKeys = {
       scoped(['groups', 'landing', 'public'] as const, viewer),
   },
   discussions: {
+    search: (query: string, tab: 'discussions' | 'replies', viewer: Viewer) =>
+      scoped(['discussions', 'search', query, tab] as const, viewer),
     profile: (
       username: string,
       tab: 'discussions' | 'replies',

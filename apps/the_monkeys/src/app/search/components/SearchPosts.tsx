@@ -41,6 +41,7 @@ const SearchHitCard = ({ hit }: { hit: SearchBlogHit }) => {
     <article className='relative flex overflow-hidden rounded-lg border border-border-light dark:border-border-dark border-opacity-40 hover:border-opacity-100 transition'>
       <div className='min-w-0 flex-1 p-3 sm:p-4'>
         <Link
+          prefetch={false}
           href={`${BLOG_ROUTE}/${slug}-${hit.blog_id}`}
           className='group block space-y-1.5 break-words after:absolute after:inset-0'
         >

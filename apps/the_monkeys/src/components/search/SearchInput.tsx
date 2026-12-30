@@ -5,8 +5,6 @@ import React, { ChangeEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { LOGIN_ROUTE } from '@/constants/routeConstants';
-import useAuth from '@/hooks/auth/useAuth';
 import { Button } from '@the-monkeys/ui/atoms/button';
 import { Separator } from '@the-monkeys/ui/atoms/separator';
 import { twMerge } from 'tailwind-merge';
@@ -16,7 +14,6 @@ import { SearchPosts } from './SearchPosts';
 import { SearchUsers } from './SearchUsers';
 
 export const SearchInput = ({ className }: { className?: string }) => {
-  const { isSuccess } = useAuth();
   const router = useRouter();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -68,14 +65,15 @@ export const SearchInput = ({ className }: { className?: string }) => {
             name='RiSearch'
             size={18}
             className={twMerge(
-              'text-gray-400·dark:text-gray-500·transition-colors',
-              focused && 'text-gray-900·dark:text-gray-100'
+              'text-gray-400 dark:text-gray-500 transition-colors',
+              focused && 'text-gray-900 dark:text-gray-100'
             )}
           />
 
           <input
             value={searchQuery}
-            placeholder='Search stories...'
+            aria-label='Search Monkeys'
+            placeholder='Search Monkeys'
             className='w-full text-[15px] bg-transparent focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 font-inter'
             onChange={handleInputChange}
             onFocus={() => setFocused(true)}
@@ -85,6 +83,7 @@ export const SearchInput = ({ className }: { className?: string }) => {
           {searchQuery.trim() && (
             <button
               type='button'
+              aria-label='Clear search'
               className='absolute top-[50%] -translate-y-[50%] right-[10px] opacity-80 hover:opacity-100'
               onClick={() => setSearchQuery('')}
             >
@@ -92,54 +91,40 @@ export const SearchInput = ({ className }: { className?: string }) => {
             </button>
           )}
 
-          {debouncedQuery && focused && (
-            <div className='absolute top-full left-0 max-w-[520px] w-screen pr-2 pt-4 z-20 search-results-container'>
-              <div className='p-4 flex flex-col gap-4 bg-background-light dark:bg-background-dark rounded-md border-1 border-border-light/40 dark:border-border-dark/40 shadow-lg'>
-                <div>
-                  <h6 className='px-1 font-dm_sans opacity-90'>Posts</h6>
+          {debouncedQuery &&
+            debouncedQuery === searchQuery.trim() &&
+            focused && (
+              <div className='absolute top-full left-1/2 -translate-x-1/2 w-[min(440px,90vw)] pt-2 z-20 search-results-container'>
+                <div className='max-h-[70vh] overflow-y-auto p-4 flex flex-col gap-4 bg-background-light dark:bg-background-dark rounded-md border-1 border-border-light/40 dark:border-border-dark/40 shadow-lg'>
+                  <div>
+                    <h6 className='px-1 font-dm_sans opacity-90'>Posts</h6>
 
-                  <Separator className='mt-1 mb-2' />
+                    <Separator className='mt-1 mb-2' />
 
-                  <SearchPosts query={debouncedQuery} onClose={handleClose} />
-                </div>
+                    <SearchPosts query={debouncedQuery} onClose={handleClose} />
+                  </div>
 
-                <div>
-                  <h6 className='px-1 font-dm_sans opacity-90'>Authors</h6>
+                  <div>
+                    <h6 className='px-1 font-dm_sans opacity-90'>Users</h6>
 
-                  <Separator className='mt-1 mb-2' />
+                    <Separator className='mt-1 mb-2' />
 
-                  {isSuccess ? (
                     <SearchUsers query={debouncedQuery} onClose={handleClose} />
-                  ) : (
-                    <div className='py-2 flex justify-center items-center gap-1'>
-                      <Link
-                        href={LOGIN_ROUTE}
-                        className='font-medium text-sm text-brand-orange underline'
-                      >
-                        Login
-                      </Link>
+                  </div>
 
-                      <p className='text-sm opacity-90 text-center'>
-                        to find authors.
-                      </p>
-                    </div>
-                  )}
+                  {/* See-all footer links to the full results page.
+                   */}
+                  <Link
+                    href={`/search?query=${encodeURIComponent(debouncedQuery)}`}
+                    className='self-center p-1 max-w-full truncate text-sm hover:underline opacity-90'
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={handleClose}
+                  >
+                    See all results for &apos;{debouncedQuery}&apos;
+                  </Link>
                 </div>
-
-                {/* See-all footer links to the full results page.
-                    Triggers on mousedown so the click registers before
-                    the input's blur handler closes the dropdown. */}
-                <Link
-                  href={`/search?query=${encodeURIComponent(debouncedQuery)}`}
-                  className='self-center p-1 text-sm hover:underline opacity-90'
-                  onMouseDown={handleClose}
-                  onClick={handleClose}
-                >
-                  See all results for &apos;{debouncedQuery}&apos;
-                </Link>
               </div>
-            </div>
-          )}
+            )}
         </div>
       </form>
     </div>

@@ -65,7 +65,10 @@ it('waits for an anonymous response before showing an empty feed', async () => {
     </QueryClientProvider>
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Replies' }));
-  expect(await screen.findByText('Loading replies…')).toBeTruthy();
+  // The first tab selection also loads the shared discussion chunk.
+  expect(
+    await screen.findByText('Loading replies…', {}, { timeout: 4000 })
+  ).toBeTruthy();
   expect(screen.queryByText('No public replies yet.')).toBeNull();
   finish();
   expect(await screen.findByText('No public replies yet.')).toBeTruthy();
@@ -111,7 +114,7 @@ it('opens Posts first, fetches each participation tab on demand and refreshes af
   expect(await screen.findByText('The river path.')).toBeTruthy();
   expect(screen.getByText('Which trail?')).toBeTruthy();
   expect(screen.getByText(/View thread/).getAttribute('href')).toBe(
-    '/discussions/walk'
+    '/discussions/walk#reply-answer'
   );
   select('Events');
   expect(screen.getByText('Event list')).toBeTruthy();

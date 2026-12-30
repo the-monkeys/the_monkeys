@@ -37,6 +37,19 @@ export const listDiscussions = (scope: DiscussionScope, beforeId?: string) =>
     .get<DiscussionList>(listPath(scope, beforeId))
     .then((r) => r.data);
 
+export const searchDiscussions = (
+  q: string,
+  tab: 'discussions' | 'replies',
+  beforeId: string,
+  signal: AbortSignal
+) =>
+  axiosInstanceNoAuth
+    .get<DiscussionList & { next_cursor?: string }>('/discussions/search', {
+      params: { q, tab, before_id: beforeId || undefined },
+      signal,
+    })
+    .then((r) => r.data);
+
 export const listProfileDiscussions = (
   username: string,
   tab: 'discussions' | 'replies',

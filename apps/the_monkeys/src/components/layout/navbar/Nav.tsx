@@ -111,16 +111,18 @@ const Nav = () => {
 
             {/* Right: Search & Actions */}
             <div className='flex items-center justify-end gap-0 max-[320px]:ml-auto min-[375px]:gap-4 shrink-0'>
-              {!home && (
+              {!home && pathname !== '/search' && (
                 <div className='hidden max-w-[240px] lg:block'>
                   <SearchInput className='hidden lg:block' />
                 </div>
               )}
 
               <div className='flex items-center gap-0 min-[400px]:gap-3'>
-                <div className='block lg:hidden'>
-                  <SearchInputLink />
-                </div>
+                {pathname !== '/search' && (
+                  <div className='block lg:hidden'>
+                    <SearchInputLink />
+                  </div>
+                )}
 
                 <ThemeSwitch />
                 {session && (

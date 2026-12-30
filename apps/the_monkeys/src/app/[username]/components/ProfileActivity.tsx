@@ -11,7 +11,9 @@ import { Blogs } from './Blogs';
 import { ProfileEvents } from './ProfileEvents';
 import { ProfileGroups } from './ProfileGroups';
 
-const Participation = dynamic(() => import('./Participation'));
+const Participation = dynamic(
+  () => import('@/components/discussions/Participation')
+);
 type Tab = 'posts' | 'discussions' | 'replies' | 'events' | 'groups';
 
 export function ProfileActivity({

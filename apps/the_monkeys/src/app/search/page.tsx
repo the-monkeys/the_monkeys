@@ -1,141 +1,129 @@
 'use client';
 
-import React, { ChangeEvent, useEffect, useState } from 'react';
-
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import Icon from '@/components/icon';
-import { LOGIN_ROUTE } from '@/constants/routeConstants';
-import useAuth from '@/hooks/auth/useAuth';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@the-monkeys/ui/atoms/tabs';
 
 import { SearchPosts } from './components/SearchPosts';
 import { SearchUsers } from './components/SearchUsers';
 
-const SearchPage = () => {
-  const { isSuccess } = useAuth();
+const Participation = dynamic(
+  () => import('@/components/discussions/Participation')
+);
+const Collections = dynamic(() => import('./components/SearchCollections'));
+const categories = [
+  'posts',
+  'users',
+  'discussions',
+  'replies',
+  'events',
+  'groups',
+] as const;
+type Category = (typeof categories)[number];
+
+function searchUrl(query: string, type: Category) {
+  const params = new URLSearchParams();
+  if (query) params.set('query', query);
+  params.set('type', type);
+  return `/search?${params}`;
+}
+
+export default function SearchPage() {
+  const params = useSearchParams();
   const router = useRouter();
-
-  const searchParams = useSearchParams();
-  const searchQueryParam = searchParams.get('query') || '';
-
-  const [searchQuery, setSearchQuery] = useState<string>(searchQueryParam);
-
-  useEffect(() => {
-    setSearchQuery(searchQueryParam);
-  }, [searchQueryParam]);
-
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-  };
-
-  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const formData = new FormData(e.currentTarget);
-    const searchText = formData.get('searchText') as string;
-
-    if (searchText?.trim()) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('query', searchText.trim());
-      router.push(`/search?${params.toString()}`);
-    }
-  };
+  const query = params.get('query')?.trim() || '';
+  const requested = params.get('type');
+  const active =
+    categories.find((c) => c === requested) ??
+    (query.startsWith('@') ||
+    requested === 'authors' ||
+    params.has('authorPage')
+      ? 'users'
+      : 'posts');
+  const term = active === 'users' ? query.replace(/^@+/, '').trim() : query;
+  const needsTwo = active === 'discussions' || active === 'replies';
+  const tooLong =
+    new TextEncoder().encode(term).length > (active === 'users' ? 128 : 256);
 
   return (
-    <div className='space-y-4'>
+    <div className='mx-auto w-full max-w-4xl space-y-5'>
       <form
-        onSubmit={handleFormSubmit}
-        className='relative mx-auto max-w-3xl flex items-center gap-2 pb-4 sm:hidden'
+        role='search'
+        key={query}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const text = String(
+            new FormData(event.currentTarget).get('query') ?? ''
+          ).trim();
+          if (text)
+            router.push(
+              searchUrl(text, text.startsWith('@') ? 'users' : active)
+            );
+        }}
+        className='mx-auto flex max-w-2xl items-center gap-2 rounded-full border border-border-light bg-white py-1.5 pl-4 pr-1.5 focus-within:border-brand-orange dark:border-border-dark dark:bg-background-dark'
       >
-        <div className='p-1 flex justify-center'>
-          <Icon name='RiSearch' />
-        </div>
-
+        <Icon name='RiSearch' size={18} className='shrink-0 opacity-60' />
         <input
-          name='searchText'
-          value={searchQuery}
-          placeholder='e.g. Layoffs'
-          className='py-2 px-1 w-full bg-transparent focus:outline-none border-b-2 border-border-light dark:border-border-dark border-opacity-40 focus:border-opacity-100'
-          onChange={handleInputChange}
+          type='search'
+          aria-label='Search Monkeys'
+          placeholder='Search Monkeys'
+          name='query'
+          defaultValue={query}
+          maxLength={256}
           required
+          className='min-w-0 flex-1 bg-transparent py-2 text-base outline-none'
         />
-
-        {searchQuery.trim() && (
-          <button
-            type='button'
-            className='absolute top-[50%] -translate-y-[50%] right-[10px]'
-            onClick={() => setSearchQuery('')}
-          >
-            <Icon name='RiClose' size={16} className='text-alert-red' />
-          </button>
-        )}
+        <button
+          type='submit'
+          aria-label='Search'
+          className='flex min-h-10 shrink-0 items-center justify-center rounded-full bg-brand-orange px-4 text-sm font-semibold text-black'
+        >
+          <span className='hidden min-[360px]:inline'>Search</span>
+          <span className='min-[360px]:hidden'>
+            <Icon name='RiSearch' size={18} />
+          </span>
+        </button>
       </form>
-
-      {searchQueryParam.trim() && (
-        <>
-          <h3 className='w-full text-center block sm:text-lg mx-auto pb-2 font-medium'>
-            Showing results for&nbsp;
-            <span className='text-brand-orange'>{searchQueryParam}</span>
-          </h3>
-
-          <div className='mx-auto max-w-4xl min-h-[800px]'>
-            <Tabs defaultValue='posts' className='space-y-8'>
-              <TabsList className='pb-4 flex justify-center gap-2'>
-                <TabsTrigger value='posts'>
-                  <p className='px-[10px] font-dm_sans text-sm sm:text-base opacity-80 group-hover:opacity-100 group-data-[state=active]:opacity-100'>
-                    Posts
-                  </p>
-                  <div className='mt-[6px] h-[2px] w-0 bg-brand-orange rounded-full group-data-[state=active]:w-3/5 transition-all' />
-                </TabsTrigger>
-
-                <TabsTrigger value='authors'>
-                  <p className='px-[10px] font-dm_sans text-sm sm:text-base opacity-80 group-hover:opacity-100 group-data-[state=active]:opacity-100'>
-                    Authors
-                  </p>
-                  <div className='mt-[6px] h-[2px] w-0 bg-brand-orange rounded-full group-data-[state=active]:w-3/5 transition-all' />
-                </TabsTrigger>
-              </TabsList>
-
-              <div className='w-full'>
-                <TabsContent className='w-full' value='posts'>
-                  <SearchPosts
-                    key={searchQueryParam}
-                    query={searchQueryParam}
-                  />
-                </TabsContent>
-
-                <TabsContent className='w-full' value='authors'>
-                  {isSuccess ? (
-                    <SearchUsers query={searchQueryParam} />
-                  ) : (
-                    <div className='flex justify-center items-center gap-1'>
-                      <Link
-                        href={LOGIN_ROUTE}
-                        className='font-medium text-sm text-brand-orange underline'
-                      >
-                        Login
-                      </Link>
-
-                      <p className='text-sm opacity-90 text-center'>
-                        to find authors.
-                      </p>
-                    </div>
-                  )}
-                </TabsContent>
-              </div>
-            </Tabs>
-          </div>
-        </>
-      )}
+      <nav
+        aria-label='Search categories'
+        className='grid grid-cols-2 gap-x-1 border-b border-border-light min-[350px]:grid-cols-3 sm:grid-cols-6 dark:border-border-dark'
+      >
+        {categories.map((type) => (
+          <Link
+            key={type}
+            href={searchUrl(query, type)}
+            prefetch={false}
+            scroll={false}
+            aria-current={active === type ? 'page' : undefined}
+            className={`flex min-h-11 items-center justify-center border-b-2 text-sm capitalize transition-colors hover:text-brand-orange md:text-base ${active === type ? 'border-brand-orange font-semibold' : 'border-transparent opacity-75'}`}
+          >
+            {type}
+          </Link>
+        ))}
+      </nav>
+      <div key={active + ':' + query} className='min-w-0'>
+        {!term || (needsTwo && Array.from(term).length < 2) || tooLong ? (
+          <p role='status' className='py-8 text-center text-sm opacity-75'>
+            {tooLong
+              ? 'Try a shorter search.'
+              : active === 'users'
+                ? 'Enter a name or @username.'
+                : needsTwo
+                  ? `Enter at least two characters to search ${active}.`
+                  : `Enter a search term to find ${active}.`}
+          </p>
+        ) : active === 'posts' ? (
+          <SearchPosts query={term} />
+        ) : active === 'users' ? (
+          <SearchUsers query={term} />
+        ) : active === 'discussions' || active === 'replies' ? (
+          <Participation search={term} tab={active} />
+        ) : (
+          <Collections query={term} type={active} />
+        )}
+      </div>
     </div>
   );
-};
-
-export default SearchPage;
+}

@@ -13,14 +13,19 @@ import { accountIdentity, hasKnownViewer } from '@/lib/authQuerySession';
 import { discussionPath } from '@/lib/discussionSeo';
 import { discussionTimeLabel } from '@/lib/discussionTime';
 import { queryKeys } from '@/lib/queryKeys';
-import { listProfileDiscussions } from '@/services/discussions/discussionsApi';
+import {
+  listProfileDiscussions,
+  searchDiscussions,
+} from '@/services/discussions/discussionsApi';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 function ReplyThread({ post }: { post: Discussion }) {
   const reply = post.replies?.[0];
-  const href = discussionPath(post.public_id);
+  const href =
+    discussionPath(post.public_id) +
+    (reply?.public_id ? '#reply-' + reply.public_id : '');
   return (
     <ContentGate
       content={post}
@@ -42,6 +47,7 @@ function ReplyThread({ post }: { post: Discussion }) {
                   <div className='flex flex-wrap items-center gap-x-2 text-sm'>
                     {handle ? (
                       <Link
+                        prefetch={false}
                         href={`/${encodeURIComponent(handle)}`}
                         className='truncate font-semibold hover:underline'
                       >
@@ -60,6 +66,7 @@ function ReplyThread({ post }: { post: Discussion }) {
                   />
                   {index === 1 && (
                     <Link
+                      prefetch={false}
                       href={href}
                       className='mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-brand-orange hover:underline'
                     >
@@ -78,16 +85,22 @@ function ReplyThread({ post }: { post: Discussion }) {
 
 export default function Participation({
   username,
+  search,
   tab,
-}: {
-  username: string;
+}: (
+  | { username: string; search?: never }
+  | { username?: never; search: string }
+) & {
   tab: 'discussions' | 'replies';
 }) {
   const auth = useAuth();
   const viewer = accountIdentity(auth.data);
   const ready = hasKnownViewer(auth);
   const client = useQueryClient();
-  const queryKey = queryKeys.discussions.profile(username, tab, viewer);
+  const queryKey =
+    search !== undefined
+      ? queryKeys.discussions.search(search, tab, viewer)
+      : queryKeys.discussions.profile(username, tab, viewer);
   // Likes and polls update in place. Refresh this viewer's copy on return.
   const onChange = () =>
     void client.invalidateQueries({ queryKey, refetchType: 'none' });
@@ -96,7 +109,9 @@ export default function Participation({
     enabled: ready,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
-      listProfileDiscussions(username, tab, pageParam, signal),
+      search !== undefined
+        ? searchDiscussions(search, tab, pageParam, signal)
+        : listProfileDiscussions(username, tab, pageParam, signal),
     getNextPageParam: (page) => page.next_cursor || undefined,
     staleTime: 60_000,
     retry: false,
@@ -151,7 +166,7 @@ export default function Participation({
         </div>
       ) : items.length === 0 ? (
         <p className='py-10 text-center text-sm opacity-75'>
-          No public {tab} yet.
+          {search ? `No matching ${tab}.` : `No public ${tab} yet.`}
         </p>
       ) : (
         feed.hasNextPage && (

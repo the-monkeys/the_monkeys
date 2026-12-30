@@ -31,13 +31,12 @@ function placeLabel(event: EventItem): string {
   return event.location || eventTypeLabel(event.event_type);
 }
 
-// Removed thin wrapper — call eventDateParts directly to avoid arg mismatch.
+type EventCardProps = { event: EventItem; hostHandleOnly?: boolean };
 
 const EventGridCardContent = memo(function EventGridCardContent({
   event,
-}: {
-  event: EventItem;
-}) {
+  hostHandleOnly,
+}: EventCardProps) {
   const href = `${EVENTS_ROUTE}/${event.slug}`;
   const timezone = useViewerTimezone();
   const date = eventDateParts(event.start_time, timezone);
@@ -115,6 +114,7 @@ const EventGridCardContent = memo(function EventGridCardContent({
             <span className='flex min-w-0 items-center gap-1.5'>
               <Icon name='RiUser' size={14} className='shrink-0 opacity-70' />
               <EventHostName
+                handleOnly={hostHandleOnly}
                 username={event.organizer_username}
                 accountId={event.organizer_account_id}
                 className='text-inherit'
@@ -135,7 +135,7 @@ const EventGridCardContent = memo(function EventGridCardContent({
   );
 });
 
-export function EventGridCard({ event }: { event: EventItem }) {
+export function EventGridCard({ event, hostHandleOnly }: EventCardProps) {
   return (
     <div className='relative h-full min-w-0'>
       <EventContentOptions
@@ -148,7 +148,7 @@ export function EventGridCard({ event }: { event: EventItem }) {
         compact
         href={`/events/${event.slug}`}
       >
-        <EventGridCardContent event={event} />
+        <EventGridCardContent event={event} hostHandleOnly={hostHandleOnly} />
       </ContentGate>
     </div>
   );
