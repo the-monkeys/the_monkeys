@@ -2,17 +2,23 @@
 
 import { useContext, useEffect, useState } from 'react';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 import Icon from '@/components/icon';
 import { ContentLabelToggle } from '@/components/moderation/ContentLabelToggle';
 import { contentOptionsTriggerClass } from '@/components/moderation/menuStyles';
 import { canSnapshotDiscussion } from '@/features/snapshot/adapters/fromDiscussion';
-import { copyDiscussionSnap } from '@/features/snapshot/lib/discussionClipboard';
+import {
+  copyDiscussionSnap,
+  fetchCafeCard,
+} from '@/features/snapshot/lib/discussionClipboard';
+import type { CafeCardData } from '@/features/snapshot/lib/tableTalk';
 import useAuth from '@/hooks/auth/useAuth';
 import { discussionPath } from '@/lib/discussionSeo';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { isSensitive } from '@/services/moderation/moderationTypes';
+import { RiQrCodeLine } from '@remixicon/react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 import {
@@ -33,6 +39,8 @@ import { toast } from '@the-monkeys/ui/hooks/use-toast';
 
 import { DiscussionReportDialog } from './DiscussionReportDialog';
 
+const CafeCardDialog = dynamic(() => import('./CafeCardDialog'));
+
 function DiscussionCardMenuContent({
   post,
   canLabel = false,
@@ -43,6 +51,7 @@ function DiscussionCardMenuContent({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [fallback, setFallback] = useState<Blob>();
+  const [cafe, setCafe] = useState<CafeCardData>();
   const [previewUrl, setPreviewUrl] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
@@ -63,11 +72,15 @@ function DiscussionCardMenuContent({
     return () => URL.revokeObjectURL(url);
   }, [fallback]);
 
-  async function copySnap() {
+  async function makeImage(card = false) {
     if (busy || !available) return;
     setBusy(true);
     setMessage('');
     try {
+      if (card) {
+        setCafe(await fetchCafeCard(path));
+        return;
+      }
       const result = await copyDiscussionSnap(`${path}/image?variant=snapshot`);
       if (result.copied) {
         setMessage('Discussion image copied.');
@@ -75,14 +88,14 @@ function DiscussionCardMenuContent({
           title: 'Snap copied',
           description: 'Paste the image into your chat or social post.',
         });
-      } else {
+      } else if (result.blob) {
         setFallback(result.blob);
       }
     } catch {
       setMessage('The discussion image could not be loaded.');
       toast({
         variant: 'error',
-        title: 'Unable to copy snap',
+        title: card ? 'Unable to create café card' : 'Unable to copy snap',
         description: 'Please try again or open Studio.',
       });
     } finally {
@@ -126,13 +139,22 @@ function DiscussionCardMenuContent({
           <DropdownMenuItem
             disabled={!available || busy}
             onSelect={() => {
-              void copySnap();
+              void makeImage();
             }}
             className='flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-dm_sans text-sm sm:text-base'
           >
             <Icon name='RiClipboard' size={18} className='shrink-0' />
             <span className='flex-1 text-left'>Copy snap</span>
           </DropdownMenuItem>
+          {available && (
+            <DropdownMenuItem
+              onSelect={() => void makeImage(true)}
+              className='flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-dm_sans text-sm sm:text-base'
+            >
+              <RiQrCodeLine size={18} className='shrink-0' />
+              <span className='flex-1 text-left'>Create café card</span>
+            </DropdownMenuItem>
+          )}
           {available ? (
             <DropdownMenuItem asChild>
               <Link
@@ -187,7 +209,7 @@ function DiscussionCardMenuContent({
           if (!open) setFallback(undefined);
         }}
       >
-        <DialogContent className='max-h-[85vh] w-[calc(100vw_-_2rem)] max-w-md overflow-y-auto'>
+        <DialogContent className='max-h-[90vh] w-[calc(100vw_-_2rem)] overflow-y-auto rounded-2xl max-w-md'>
           <DialogHeader>
             <DialogTitle>Discussion snap</DialogTitle>
             <DialogDescription>
@@ -230,6 +252,13 @@ function DiscussionCardMenuContent({
           </div>
         </DialogContent>
       </Dialog>
+      {available && cafe && (
+        <CafeCardDialog
+          id={post.public_id}
+          data={cafe}
+          onClose={() => setCafe(undefined)}
+        />
+      )}
       <Dialog open={labelOpen} onOpenChange={setLabelOpen}>
         <DialogContent className='w-[calc(100vw_-_2rem)] max-w-lg rounded-2xl'>
           <DialogHeader>
@@ -281,5 +310,5 @@ function ViewerDiscussionCardMenu({ post }: { post: Discussion }) {
 }
 
 function menuContentKey(post: Discussion) {
-  return `${post.public_id}:${isSensitive(post)}:${!!post.content_unavailable}:${post.content_rating?.revision ?? 0}`;
+  return `${post.public_id}:${canSnapshotDiscussion(post)}:${isSensitive(post)}:${!!post.content_unavailable}:${post.content_rating?.revision ?? 0}`;
 }

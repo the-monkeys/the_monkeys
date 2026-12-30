@@ -32,10 +32,18 @@ export default function LoginPage() {
     rememberAuthCallback(callbackURL);
   }, [callbackURL]);
 
-  if (isSuccess) {
-    router.replace(callbackURL || peekAuthCallback());
-    return;
-  }
+  useEffect(() => {
+    if (!isSuccess) return;
+    const target = callbackURL || peekAuthCallback();
+    // A cached guest discussion cannot show the signed-in viewer's ballot.
+    if (target.startsWith('/discussions/')) {
+      window.location.replace(target);
+    } else {
+      router.replace(target);
+    }
+  }, [callbackURL, isSuccess, router]);
+
+  if (isSuccess) return null;
 
   return (
     <>

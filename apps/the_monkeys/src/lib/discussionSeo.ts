@@ -69,7 +69,11 @@ export function buildDiscussionMetadata(
   }
   const title = `${discussionHeadline(post.body)} | Monkeys`;
   const description = discussionDescription(post.body);
-  if (!indexable) {
+  if (
+    !indexable ||
+    post.audience === 'group_only' ||
+    post.status !== 'visible'
+  ) {
     return {
       title: { absolute: title },
       description,
@@ -81,7 +85,8 @@ export function buildDiscussionMetadata(
     description,
     path: discussionPath(post.public_id),
     type: 'article',
-    image: `${discussionPath(post.public_id)}/image`,
+    image: `${discussionPath(post.public_id)}/image?v=2`,
+    imageType: 'image/png',
   });
 }
 
