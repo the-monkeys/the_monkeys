@@ -78,6 +78,33 @@ describe('NotificationRow', () => {
     }
   );
 
+  it.each([
+    ['@{{.actor_name}} answered your comment', '@alice answered your comment'],
+    ['A response from @{{.actor_name}}', 'A response from @alice'],
+  ])('uses the FRN discussion body %s for the reply link', (body, label) => {
+    renderWithProviders(
+      <NotificationRow
+        notif={{
+          ...postNotification,
+          template_id: 'discussion_reply_inapp',
+          content: {
+            title: 'Discussion activity',
+            body,
+            data: {
+              actor_name: 'alice',
+              discussion_action: 'reply',
+              discussion_id: 'fedcba0987654321',
+              reply_id: '1234567890abcdef',
+            },
+          },
+        }}
+      />
+    );
+    expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(
+      '/discussions/fedcba0987654321#reply-1234567890abcdef'
+    );
+  });
+
   it('does not turn an invalid reply ID into a destination', () => {
     renderWithProviders(
       <NotificationRow

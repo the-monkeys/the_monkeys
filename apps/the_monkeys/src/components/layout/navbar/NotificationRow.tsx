@@ -174,7 +174,9 @@ export function NotificationRow({ notif, onNavigate, onOpenDetails }: Props) {
             href={discussion}
             prefetch={false}
             aria-label={
-              showComposed ? `@${copy.actor}${copy.rest}` : copy.fallbackTitle
+              showComposed
+                ? `@${copy.actor}${copy.rest}`
+                : copy.fallbackBody || copy.fallbackTitle
             }
             onClick={onNavigate}
             className={targetClass}

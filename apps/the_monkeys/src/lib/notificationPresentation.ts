@@ -186,11 +186,18 @@ export function groupHref(data?: Record<string, unknown>): string | undefined {
 
 function actionRest(
   notif: FRNNotification,
-  data?: Record<string, unknown>
+  actor: string,
+  body: string
 ): string {
+  const data = notif.content?.data;
   const template = (notif.template_id || '').toLowerCase();
 
   if (discussionHref(data)) {
+    // Keep the profile link when the FRN message starts with the actor.
+    // Other word orders use the entire resolved body. Older alerts may lack one.
+    if (body) {
+      return body.startsWith(`@${actor} `) ? body.slice(actor.length + 1) : '';
+    }
     if (data?.discussion_action === 'like') return ' liked your discussion';
     if (data?.discussion_action === 'comment')
       return ' commented on your discussion';
@@ -282,10 +289,10 @@ function actionRest(
 export function notificationCopy(notif: FRNNotification): NotificationCopy {
   const data = notif.content?.data;
   const actor = actorUsername(data);
-  const rest = actor ? actionRest(notif, data) : '';
   const fallbackTitle =
     resolveTemplate(notif.content?.title || '', data) || 'Notification';
   const fallbackBody = resolveTemplate(notif.content?.body || '', data);
+  const rest = actor ? actionRest(notif, actor, fallbackBody) : '';
 
   return {
     actor,
