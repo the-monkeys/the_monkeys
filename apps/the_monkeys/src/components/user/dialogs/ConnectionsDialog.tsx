@@ -50,9 +50,6 @@ export const ConnectionsDialog = ({
 }: {
   label: 'followers' | 'following';
 }) => {
-  const { followers, followerLoading } = useGetFollowers();
-  const { following, followingLoading } = useGetFollowing();
-
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -68,11 +65,7 @@ export const ConnectionsDialog = ({
 
         <Tabs defaultValue={label} className='space-y-4'>
           <TabsList className='flex gap-0 bg-background-light dark:bg-background-dark z-30'>
-            <TabsTrigger
-              disabled={followerLoading}
-              value='followers'
-              className='w-full'
-            >
+            <TabsTrigger value='followers' className='w-full'>
               <p className='font-dm_sans opacity-80 group-hover:opacity-100 group-data-[state=active]:opacity-100'>
                 Followers
               </p>
@@ -80,11 +73,7 @@ export const ConnectionsDialog = ({
               <div className='mt-[6px] h-[1px] w-0 bg-brand-orange group-data-[state=active]:w-4/5 transition-all' />
             </TabsTrigger>
 
-            <TabsTrigger
-              disabled={followingLoading}
-              value='following'
-              className='w-full'
-            >
+            <TabsTrigger value='following' className='w-full'>
               <p className='font-dm_sans opacity-80 group-hover:opacity-100 group-data-[state=active]:opacity-100'>
                 Following
               </p>
@@ -94,56 +83,67 @@ export const ConnectionsDialog = ({
           </TabsList>
 
           <div className='max-h-[50vh] sm:max-h-[400px] overflow-auto'>
-            {followerLoading || followingLoading ? (
-              <ConnectionsListSkeleton />
-            ) : (
-              <>
-                <TabsContent className='flex flex-col gap-2' value='followers'>
-                  {followers?.users ? (
-                    followers?.users.map((follower) => {
-                      return (
-                        <ConnectionCard
-                          key={follower?.username}
-                          first_name={follower.first_name}
-                          last_name={
-                            follower.last_name ? follower.last_name : ''
-                          }
-                          username={follower.username}
-                        />
-                      );
-                    })
-                  ) : (
-                    <p className='py-4 text-xs sm:text-sm text-center opacity-80'>
-                      You don&apos;t have any followers yet.
-                    </p>
-                  )}
-                </TabsContent>
-
-                <TabsContent className='flex flex-col gap-2' value='following'>
-                  {following?.users ? (
-                    following?.users.map((following) => {
-                      return (
-                        <ConnectionCard
-                          key={following?.username}
-                          first_name={following.first_name}
-                          last_name={
-                            following.last_name ? following.last_name : ''
-                          }
-                          username={following.username}
-                        />
-                      );
-                    })
-                  ) : (
-                    <p className='py-4 text-xs sm:text-sm text-center opacity-80'>
-                      You&apos;re not following anyone yet.
-                    </p>
-                  )}
-                </TabsContent>
-              </>
-            )}
+            <TabsContent value='followers'>
+              <FollowerList />
+            </TabsContent>
+            <TabsContent value='following'>
+              <FollowingList />
+            </TabsContent>
           </div>
         </Tabs>
       </DialogContent>
     </Dialog>
   );
 };
+
+// Radix mounts only the open dialog's selected panel.
+function FollowerList() {
+  const { followers, followerLoading, followerError } = useGetFollowers();
+  if (followerLoading) return <ConnectionsListSkeleton />;
+  if (followerError) return <p role='alert'>Could not load followers.</p>;
+  return (
+    <ConnectionList
+      users={followers?.users}
+      empty="You don't have any followers yet."
+    />
+  );
+}
+
+function FollowingList() {
+  const { following, followingLoading, followingError } = useGetFollowing();
+  if (followingLoading) return <ConnectionsListSkeleton />;
+  if (followingError) return <p role='alert'>Could not load following.</p>;
+  return (
+    <ConnectionList
+      users={following?.users}
+      empty="You're not following anyone yet."
+    />
+  );
+}
+
+function ConnectionList({
+  users,
+  empty,
+}: {
+  users?:
+    | { username: string; first_name: string; last_name?: string | null }[]
+    | null;
+  empty: string;
+}) {
+  if (!users?.length)
+    return (
+      <p className='py-4 text-xs sm:text-sm text-center opacity-80'>{empty}</p>
+    );
+  return (
+    <div className='flex flex-col gap-2'>
+      {users.map((user) => (
+        <ConnectionCard
+          key={user.username}
+          username={user.username}
+          first_name={user.first_name}
+          last_name={user.last_name || ''}
+        />
+      ))}
+    </div>
+  );
+}
