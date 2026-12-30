@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -46,6 +48,7 @@ export const ProfileBlogCard = ({
   const titleContent = purifyHTMLString(blog?.title);
   const descriptionContent = purifyHTMLString(blog?.first_paragraph);
   const imageContent = blog?.first_image;
+  const [failedImage, setFailedImage] = useState<string>();
 
   const blogSlug = fromMetaBlog(blog).slug;
   const blogURL = `${BLOG_ROUTE}/${blogSlug}-${blogId}`;
@@ -67,7 +70,8 @@ export const ProfileBlogCard = ({
         <article className='flex min-w-0 flex-col gap-3 min-[320px]:flex-row sm:gap-5'>
           <div className='relative aspect-[2/1] w-full shrink-0 self-start overflow-hidden rounded-lg bg-foreground-light/60 dark:bg-foreground-dark/60 min-[320px]:aspect-square min-[320px]:w-[26%] sm:aspect-[1.8] sm:w-[32%] lg:aspect-[2.2] lg:max-w-[300px]'>
             <Link href={blogURL} className='absolute inset-0'>
-              {isNonValidBannerImage(imageContent) ? (
+              {isNonValidBannerImage(imageContent) ||
+              imageContent === failedImage ? (
                 <BlogPlaceholderImage
                   title={titleContent}
                   className='h-full w-full object-cover object-center'
@@ -77,6 +81,7 @@ export const ProfileBlogCard = ({
                   content={blog}
                   title={titleContent}
                   image={imageContent}
+                  onError={() => setFailedImage(imageContent)}
                   className='h-full w-full object-cover object-center'
                 />
               )}

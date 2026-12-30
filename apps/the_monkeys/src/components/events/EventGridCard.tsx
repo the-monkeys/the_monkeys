@@ -4,6 +4,7 @@ import { memo } from 'react';
 
 import Link from 'next/link';
 
+import { GridCardCover } from '@/components/cards/GridCardCover';
 import { EventContentOptions } from '@/components/events/EventContentOptions';
 import { EventHostName } from '@/components/events/EventHostName';
 import { EventSeriesNote } from '@/components/events/detail/EventSeriesNote';
@@ -11,7 +12,6 @@ import Icon from '@/components/icon';
 import { ContentGate } from '@/components/moderation/ContentGate';
 import { EVENTS_ROUTE } from '@/constants/routeConstants';
 import { useViewerTimezone } from '@/hooks/events/useViewerTimezone';
-import { authenticatedArticleImageUrl } from '@/lib/articleMedia';
 import {
   eventDateParts,
   eventTypeLabel,
@@ -22,25 +22,6 @@ import {
   lowestTierPrice,
 } from '@/lib/eventTime';
 import { EventItem } from '@/services/events/eventTypes';
-
-function Cover({ event }: { event: EventItem }) {
-  if (event.cover_image) {
-    return (
-      <img
-        src={authenticatedArticleImageUrl(event.cover_image)}
-        alt=''
-        loading='lazy'
-        decoding='async'
-        className='absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105'
-      />
-    );
-  }
-  return (
-    <div className='absolute inset-0 flex items-center justify-center bg-gradient-to-br from-brand-orange/10 via-[#FFF5F3] to-[#FFEEE8] dark:from-brand-orange/15 dark:via-brand-orange/5 dark:to-transparent text-brand-orange/60'>
-      <Icon name='RiCalendar' size={36} />
-    </div>
-  );
-}
 
 function placeLabel(event: EventItem): string {
   if (event.event_type === 'virtual') return 'Online';
@@ -75,7 +56,11 @@ const EventGridCardContent = memo(function EventGridCardContent({
         aria-label={event.title}
         className='relative block aspect-[2/1] overflow-hidden bg-gray-100 dark:bg-gray-800'
       >
-        <Cover event={event} />
+        <GridCardCover src={event.cover_image}>
+          <div className='absolute inset-0 flex items-center justify-center bg-gradient-to-br from-brand-orange/10 via-[#FFF5F3] to-[#FFEEE8] dark:from-brand-orange/15 dark:via-brand-orange/5 dark:to-transparent text-brand-orange/60'>
+            <Icon name='RiCalendar' size={36} />
+          </div>
+        </GridCardCover>
         {date && (
           <span className='absolute left-3 top-3 flex min-w-[44px] flex-col items-center rounded-lg bg-background-light/95 px-2 py-1 text-center leading-none shadow-sm dark:bg-background-dark/90'>
             <span className='font-inter text-[10px] font-bold uppercase tracking-wider text-brand-orange'>
