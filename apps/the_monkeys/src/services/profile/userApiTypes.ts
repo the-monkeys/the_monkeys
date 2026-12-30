@@ -16,7 +16,8 @@ export interface ConnectionCountResponse {
   following: number;
 }
 
-export interface GetPublicUserProfileApiResponse {
+export interface GetPublicUserProfileApiResponse
+  extends Partial<ConnectionCountResponse> {
   username: string;
   /** Blue-check state; absent/undefined on stale data means "unknown", never "verified". */
   is_verified?: boolean;

@@ -23,7 +23,13 @@ import {
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { toast } from '@the-monkeys/ui/hooks/use-toast';
 
-export function DiscussionFeedActions({ post }: { post: Discussion }) {
+export function DiscussionFeedActions({
+  post,
+  onLikeChange,
+}: {
+  post: Discussion;
+  onLikeChange?: () => void;
+}) {
   const pathname = usePathname();
   const session = useAuth().data as { username?: string } | null | undefined;
   const [liked, setLiked] = useState(Boolean(post.liked));
@@ -46,6 +52,7 @@ export function DiscussionFeedActions({ post }: { post: Discussion }) {
     try {
       const res = await likeDiscussion(post.public_id);
       setLiked(res.liked);
+      onLikeChange?.();
       setLikes(Math.max(0, before + (res.liked ? 1 : -1)));
     } catch (err) {
       setLiked(wasLiked);

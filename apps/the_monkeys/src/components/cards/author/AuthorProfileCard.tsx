@@ -23,7 +23,6 @@ import useAuth from '@/hooks/auth/useAuth';
 import { useGetConnectionCount } from '@/hooks/user/useUserConnections';
 import { GetPublicUserProfileApiResponse } from '@/services/profile/userApiTypes';
 import { Button } from '@the-monkeys/ui/atoms/button';
-import moment from 'moment';
 
 const SocialLinkButton = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -52,112 +51,89 @@ export const AuthorProfileCard = ({
   const { connections, connectionsLoading, connectionsError } =
     useGetConnectionCount(user?.username);
 
-  const joinedDate = user?.created_at
-    ? moment.unix(user?.created_at.seconds).format('MMM, YYYY')
-    : 'Not available';
+  const joinedDate = user?.created_at?.seconds
+    ? new Intl.DateTimeFormat('en-GB', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(user.created_at.seconds * 1000)
+    : null;
 
   return (
-    <div className='flex min-w-0 flex-col gap-4'>
-      <div className='flex min-w-0 flex-col gap-4'>
-        <div className='flex min-w-0 flex-col  gap-3  sm:text-left'>
-          <div className='flex flex-row items-end gap-4'>
-            <ProfileFrame className='group relative size-[88px] shrink-0 ring-2 ring-border-light/40 dark:ring-border-dark/40 sm:size-[80px]'>
-              <ProfileImage username={user?.username} />
-              <div className='hidden absolute inset-0 w-full h-full group-hover:flex justify-center items-center bg-black/20 backdrop-blur-sm'>
-                <ShowcaseProfileDialog username={user?.username} />
-              </div>
-            </ProfileFrame>
-
-            {isAuthenticated && <UpdateDialog data={session} />}
-          </div>
-
-          <div className='min-w-0 flex-1 space-y-1 mt-1'>
-            <h2 className='inline-flex max-w-full items-center gap-1 font-dm_sans text-[1.6rem] font-bold capitalize leading-tight tracking-tight sm:text-[1.8rem]'>
-              <AuthorName
-                firstName={user?.first_name}
-                lastName={user?.last_name}
-                isVerified={user?.is_verified}
-                size={20}
-              />
-            </h2>
-
-            <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 '>
-              <p className='max-w-full truncate px-[2px] text-sm opacity-60 sm:text-base'>
-                {user?.username ? `@${user.username}` : '@user'}
-              </p>
-              {isAuthenticated && <UpdateUsernameDialog user={user} />}
-            </div>
-          </div>
+    <header className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 min-[380px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2'>
+      <ProfileFrame className='group relative size-14 shrink-0 ring-1 ring-border-light dark:ring-border-dark sm:row-span-4 sm:size-24 sm:self-start lg:size-28'>
+        <ProfileImage username={user?.username} />
+        <div className='absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'>
+          <ShowcaseProfileDialog username={user?.username} />
         </div>
-
-        <div className='flex flex-wrap  gap-2 '>
-          {!isAuthenticated && user?.username && (
-            <FollowButton username={user.username} className='h-9 px-4' />
-          )}
-
-          {user?.username && (
-            <ShareProfileDialog username={user.username} size={20} />
-          )}
+      </ProfileFrame>
+      <div className='min-w-0'>
+        <h2 className='flex items-center font-dm_sans text-xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl'>
+          <AuthorName
+            firstName={user?.first_name}
+            lastName={user?.last_name}
+            isVerified={user?.is_verified}
+            size={19}
+          />
+        </h2>
+        <div className='flex items-center gap-1'>
+          <span className='min-w-0 truncate text-sm opacity-70'>
+            @{user?.username}
+          </span>
+          {isAuthenticated && <UpdateUsernameDialog user={user} />}
         </div>
       </div>
-
-      <div className='flex flex-wrap  gap-x-4 gap-y-2 '>
-        <div className='flex items-center gap-1 text-sm sm:text-base'>
-          <p className='font-medium'>
-            {connectionsLoading || connectionsError
-              ? '-'
-              : connections?.followers || 0}
-          </p>
-
-          {isAuthenticated ? (
-            <ConnectionsDialog label='followers' />
-          ) : (
-            <p className='opacity-80'>Followers</p>
-          )}
-        </div>
-
-        <div className='flex items-center gap-1 text-sm sm:text-base'>
-          <p className='font-medium'>
-            {connectionsLoading || connectionsError
-              ? '-'
-              : connections?.following || 0}
-          </p>
-
-          {isAuthenticated ? (
-            <ConnectionsDialog label='following' />
-          ) : (
-            <p className='opacity-80'>Following</p>
-          )}
-        </div>
+      <div className='col-span-2 flex flex-wrap items-center gap-2 min-[380px]:col-span-1 sm:self-start'>
+        {isAuthenticated ? (
+          <UpdateDialog data={session} />
+        ) : (
+          user?.username && (
+            <FollowButton
+              username={user.username}
+              className='h-10 px-4 sm:px-6 [&[data-testid=follow-button]]:border-brand-orange [&[data-testid=follow-button]]:bg-brand-orange [&[data-testid=follow-button]]:text-black'
+            />
+          )
+        )}
+        {user?.username && (
+          <ShareProfileDialog username={user.username} size={18} />
+        )}
       </div>
-
       {user?.bio && (
-        <p className='max-w-full break-words py-1  text-sm leading-relaxed sm:text-left'>
+        <p className='col-span-full text-sm leading-relaxed [overflow-wrap:anywhere] sm:col-start-2 sm:text-base'>
           {user.bio}
         </p>
       )}
-
-      <div className='flex flex-wrap  gap-x-3 gap-y-2 sm:justify-start'>
-        <div className='flex min-w-0 items-center gap-[6px]'>
-          <Icon name='RiCalendar' type='Fill' className='shrink-0 opacity-90' />
-
-          <p className='text-sm'>Joined {joinedDate}</p>
-        </div>
-
+      <div className='col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 text-xs opacity-75 sm:col-start-2 sm:text-sm'>
         {user?.address && (
-          <div className='flex min-w-0 items-center gap-[6px]'>
-            <Icon
-              name='RiMapPinUser'
-              type='Fill'
-              className='shrink-0 opacity-90'
-            />
-
-            <p className='min-w-0 truncate text-sm'>{user.address}</p>
-          </div>
+          <span className='flex min-w-0 items-center gap-1.5'>
+            <Icon name='RiMapPinUser' className='shrink-0' />
+            <span className='truncate'>{user.address}</span>
+          </span>
+        )}
+        {joinedDate && (
+          <span className='flex items-center gap-1.5'>
+            <Icon name='RiCalendar' />
+            Joined {joinedDate}
+          </span>
         )}
       </div>
-
-      <div className='flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start'>
+      <div className='col-span-full flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:col-start-2 sm:text-base'>
+        {(['followers', 'following'] as const).map((label) => (
+          <div key={label} className='flex items-center gap-1.5'>
+            <strong>
+              {connectionsLoading || connectionsError
+                ? '–'
+                : connections?.[label] ?? 0}
+            </strong>
+            {isAuthenticated ? (
+              <ConnectionsDialog label={label} />
+            ) : (
+              <span className='capitalize opacity-80'>{label}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className='col-span-full flex flex-wrap items-center gap-2 empty:hidden sm:col-start-2'>
         {user?.twitter && (
           <SocialLinkButton>
             <Link
@@ -210,6 +186,6 @@ export const AuthorProfileCard = ({
           </SocialLinkButton>
         )}
       </div>
-    </div>
+    </header>
   );
 };

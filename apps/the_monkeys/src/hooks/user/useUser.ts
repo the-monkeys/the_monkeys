@@ -1,5 +1,6 @@
 import { queryKeys } from '@/lib/queryKeys';
 import { fetcher } from '@/services/fetcher';
+import { publicProfile } from '@/services/profile/publicProfile';
 import { GetPublicUserProfileApiResponse } from '@/services/profile/userApiTypes';
 import { useQuery } from '@tanstack/react-query';
 
@@ -11,7 +12,10 @@ const useUser = (username: string | undefined) => {
     Error
   >({
     queryKey: queryKeys.profile.byUsername(username),
-    queryFn: () => fetcher(`/user/public/${username}`),
+    queryFn: () =>
+      fetcher(`/user/public/${encodeURIComponent(username!)}`).then(
+        publicProfile
+      ),
     enabled: !!username,
     staleTime: 60 * 1000,
   });

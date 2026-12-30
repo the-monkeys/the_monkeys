@@ -54,7 +54,7 @@ describe('profile layout structured data and compatibility', () => {
     vi.mocked(loadPublicProfile).mockResolvedValue(profile);
   });
 
-  it('renders exactly one complete ProfilePage and preserves the existing layout', async () => {
+  it('renders one complete ProfilePage inside the responsive profile column', async () => {
     const document = await renderProfile();
     const schemas = Array.from(
       document.querySelectorAll('script[type="application/ld+json"]')
@@ -89,8 +89,9 @@ describe('profile layout structured data and compatibility', () => {
       document.querySelector('article > [data-testid="profile-content"]')
         ?.textContent
     ).toBe('Existing profile content');
-    expect(document.querySelector('body > div')?.className).toBe(
-      'mx-auto max-w-[1400px] px-4 py-6 min-h-[800px] space-y-10'
+    const column = document.querySelector('body > div')!;
+    expect(Array.from(column.classList)).toEqual(
+      expect.arrayContaining(['mx-auto', 'w-full', 'min-w-0', 'max-w-5xl'])
     );
     expect(queryClient.getQueryData([USER_QUERY_KEY, 'ada'])).toEqual(profile);
   });

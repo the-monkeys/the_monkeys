@@ -86,7 +86,7 @@ export function useUserEvents(
     queryKey: queryKeys.events.user(username, filters, viewer),
     queryFn: () => listUserEvents(username!, filters),
     enabled: hasKnownViewer(auth) && enabled && !!username,
-    staleTime: LIVE_LIST_STALE_MS,
+    staleTime: 60_000,
   });
 }
 

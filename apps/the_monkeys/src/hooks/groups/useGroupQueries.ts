@@ -94,7 +94,7 @@ export function useUserGroups(
     queryKey: queryKeys.groups.user(username, filters, viewer),
     queryFn: () => listUserGroups(username!, filters),
     enabled: hasKnownViewer(auth) && enabled && !!username,
-    staleTime: LIVE_LIST_STALE_MS,
+    staleTime: 60_000,
   });
 }
 

@@ -78,6 +78,11 @@ export const queryKeys = {
       scoped(['groups', 'landing', 'public'] as const, viewer),
   },
   discussions: {
+    profile: (
+      username: string,
+      tab: 'discussions' | 'replies',
+      viewer: Viewer
+    ) => scoped(['discussions', 'profile', username, tab] as const, viewer),
     preview: (target: unknown, timezone?: string) =>
       ['discussion-link-preview', target, timezone] as const,
     following: (viewer?: string) =>

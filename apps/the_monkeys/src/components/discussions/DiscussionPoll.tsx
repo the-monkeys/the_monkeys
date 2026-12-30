@@ -20,6 +20,7 @@ type Props = {
   canVote: boolean;
   multiple?: boolean;
   voters?: number;
+  onVote?: () => void;
 };
 
 export function DiscussionPoll(props: Props) {
@@ -35,6 +36,7 @@ function Ballot({
   signed,
   multiple = false,
   voters,
+  onVote,
 }: Props & { signed: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -57,6 +59,7 @@ function Ballot({
     setError('');
     try {
       setSaved(await voteDiscussion(id, selection));
+      onVote?.();
       router.refresh();
     } catch (err) {
       setError(discussionError(err));
