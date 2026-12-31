@@ -60,7 +60,7 @@ export const AuthorProfileCard = ({
     : null;
 
   return (
-    <header className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 min-[380px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2'>
+    <header className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2'>
       <ProfileFrame className='group relative size-14 shrink-0 ring-1 ring-border-light dark:ring-border-dark sm:row-span-4 sm:size-24 sm:self-start lg:size-28'>
         <ProfileImage username={user?.username} />
         <div className='absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'>
@@ -73,17 +73,18 @@ export const AuthorProfileCard = ({
             firstName={user?.first_name}
             lastName={user?.last_name}
             isVerified={user?.is_verified}
+            wrap
             size={19}
           />
         </h2>
         <div className='flex items-center gap-1'>
-          <span className='min-w-0 truncate text-sm opacity-70'>
+          <span className='min-w-0 text-sm opacity-70 [overflow-wrap:anywhere]'>
             @{user?.username}
           </span>
           {isAuthenticated && <UpdateUsernameDialog user={user} />}
         </div>
       </div>
-      <div className='col-span-2 flex flex-wrap items-center gap-2 min-[380px]:col-span-1 sm:self-start'>
+      <div className='col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:self-start'>
         {isAuthenticated ? (
           <UpdateDialog data={session} />
         ) : (

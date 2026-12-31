@@ -46,8 +46,16 @@ describe('NotificationRow', () => {
 
   it.each([
     ['like', 'liked your discussion', ''],
-    ['comment', 'commented on your discussion', '#reply-1234567890abcdef'],
-    ['reply', 'replied to your comment', '#reply-1234567890abcdef'],
+    [
+      'comment',
+      'commented on your discussion',
+      '?reply_id=1234567890abcdef#reply-1234567890abcdef',
+    ],
+    [
+      'reply',
+      'replied to your comment',
+      '?reply_id=1234567890abcdef#reply-1234567890abcdef',
+    ],
   ])(
     'opens the precise target for a discussion %s',
     (action, message, hash) => {
@@ -101,7 +109,7 @@ describe('NotificationRow', () => {
       />
     );
     expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(
-      '/discussions/fedcba0987654321#reply-1234567890abcdef'
+      '/discussions/fedcba0987654321?reply_id=1234567890abcdef#reply-1234567890abcdef'
     );
   });
 

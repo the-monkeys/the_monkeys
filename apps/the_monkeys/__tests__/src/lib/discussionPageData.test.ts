@@ -38,6 +38,19 @@ describe('discussionPageData', () => {
     vi.stubGlobal('fetch', vi.fn());
   });
 
+  it('requests a later reply only on its own discussion and ignores invalid targets', async () => {
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(publicPost))
+    );
+    await loadDiscussion('abc', 'session=1', 'r101');
+    await loadDiscussion('abc', '', 'r101&other=1');
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      'http://api.test/discussions/abc?reply_id=r101',
+      'http://api.test/discussions/abc?reply_id=r101',
+      'http://api.test/discussions/abc',
+    ]);
+  });
+
   it('refuses reads when the API URL is unset', async () => {
     api.url = '';
     expect(await loadDiscussion('abc', 'session=1')).toEqual({

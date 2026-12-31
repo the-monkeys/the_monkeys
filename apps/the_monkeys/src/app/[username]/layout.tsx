@@ -74,11 +74,9 @@ export default async function ProfilePageLayout({
   const jsonLd = profile ? buildProfileJsonLd(profile) : null;
   const queryClient = getQueryClient();
   if (profile) {
-    queryClient.setQueryData(
-      queryKeys.profile.byUsername(username),
-      publicProfile(profile)
-    );
-    const { followers, following } = profile;
+    // Enforce the allowlist at the server-to-browser boundary even if the loader changes.
+    const { followers, following, ...details } = publicProfile(profile);
+    queryClient.setQueryData(queryKeys.profile.byUsername(username), details);
     if (typeof followers === 'number' && typeof following === 'number') {
       queryClient.setQueryData(
         queryKeys.profile.connectionCount(profile.username),

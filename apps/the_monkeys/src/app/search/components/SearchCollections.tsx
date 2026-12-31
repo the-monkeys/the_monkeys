@@ -7,9 +7,11 @@ import {
 import { EventGridCard } from '@/components/events/EventGridCard';
 import { GroupGridCard } from '@/components/groups/GroupGridCard';
 import { Loader } from '@/components/loader';
+import useAuth from '@/hooks/auth/useAuth';
 import { useEventList } from '@/hooks/events/useEventQueries';
 import { useGroupList } from '@/hooks/groups/useGroupQueries';
 import { usePagination } from '@/hooks/user/usePagination';
+import { hasKnownViewer } from '@/lib/authQuerySession';
 
 const limit = 12;
 
@@ -20,6 +22,8 @@ export default function SearchCollections({
   query: string;
   type: 'events' | 'groups';
 }) {
+  const auth = useAuth();
+  const ready = hasKnownViewer(auth);
   const { page, prev, next } = usePagination();
   const filters = { q: query, limit, offset: page * limit };
   const events = useEventList(
@@ -29,17 +33,20 @@ export default function SearchCollections({
   const groups = useGroupList(filters, type === 'groups');
   const result = type === 'events' ? events : groups;
 
-  if (result.isPending)
+  if (auth.isPending || (ready && result.isPending))
     return (
       <div className='flex justify-center py-8'>
         <Loader />
       </div>
     );
-  if (result.isError)
+  if (!ready || result.isError)
     return (
       <p role='alert' className='text-center'>
         Could not load {type}.{' '}
-        <button className='underline' onClick={() => result.refetch()}>
+        <button
+          className='underline'
+          onClick={() => (ready ? result.refetch() : auth.refetch())}
+        >
           Try again
         </button>
       </p>

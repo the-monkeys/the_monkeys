@@ -24,6 +24,7 @@ export function ProfileActivity({
   viewer?: IUser;
 }) {
   const [tab, setTab] = useState<Tab>('posts');
+  const profile = { username, isSelf: viewer?.username === username };
 
   return (
     <section className='min-w-0 space-y-4 dark:[&_[role=tab][aria-selected=false]]:text-gray-400 [&_[role=tab][aria-selected=true]]:font-semibold [&_[role=tab][aria-selected=true]]:text-inherit [&_[role=tab]]:px-1.5 sm:[&_[role=tab]]:px-4 sm:[&_[role=tab]]:text-base'>
@@ -44,9 +45,9 @@ export function ProfileActivity({
       ) : tab === 'discussions' || tab === 'replies' ? (
         <Participation key={tab} username={username} tab={tab} />
       ) : tab === 'events' ? (
-        <ProfileEvents username={username} />
+        <ProfileEvents {...profile} />
       ) : (
-        <ProfileGroups username={username} />
+        <ProfileGroups {...profile} />
       )}
     </section>
   );

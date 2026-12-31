@@ -20,9 +20,16 @@ export const MarkReadButton = () => {
         title: 'Success',
         description: 'Notifications marked as read.',
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.notifications.list(),
-      });
+      const key = queryKeys.notifications.list();
+      queryClient.setQueriesData(
+        {
+          queryKey: key,
+          predicate: (query) =>
+            query.queryKey[2] === 'unread' && query.getObserversCount() > 0,
+        },
+        null
+      );
+      void queryClient.invalidateQueries({ queryKey: key });
     } catch {
       toast({
         variant: 'error',

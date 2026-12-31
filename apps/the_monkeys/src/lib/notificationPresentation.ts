@@ -93,7 +93,7 @@ export function discussionHref(
     typeof reply === 'string' &&
     /^[a-f0-9]{16}$/.test(reply)
   ) {
-    return discussionPath(id) + '#reply-' + reply;
+    return discussionPath(id, reply);
   }
 }
 
@@ -118,12 +118,15 @@ export function notificationHref(notif: FRNNotification): string | undefined {
   return undefined;
 }
 
-export function notificationIcon(notif: FRNNotification): IconName {
+export function notificationIcon(
+  notif: FRNNotification,
+  discussion = Boolean(discussionHref(notif.content?.data))
+): IconName {
   const name = (notif.template_id || '').toLowerCase();
   const category = (notif.category || '').toLowerCase();
 
   if (category === 'security' || name.includes('login')) return 'RiShield';
-  if (discussionHref(notif.content?.data)) {
+  if (discussion) {
     return notif.content.data.discussion_action === 'like'
       ? 'RiHeart3'
       : 'RiChat1';
@@ -187,12 +190,13 @@ export function groupHref(data?: Record<string, unknown>): string | undefined {
 function actionRest(
   notif: FRNNotification,
   actor: string,
-  body: string
+  body: string,
+  discussion: boolean
 ): string {
   const data = notif.content?.data;
   const template = (notif.template_id || '').toLowerCase();
 
-  if (discussionHref(data)) {
+  if (discussion) {
     // Keep the profile link when the FRN message starts with the actor.
     // Other word orders use the entire resolved body. Older alerts may lack one.
     if (body) {
@@ -286,13 +290,16 @@ function actionRest(
   return '';
 }
 
-export function notificationCopy(notif: FRNNotification): NotificationCopy {
+export function notificationCopy(
+  notif: FRNNotification,
+  discussion = Boolean(discussionHref(notif.content?.data))
+): NotificationCopy {
   const data = notif.content?.data;
   const actor = actorUsername(data);
   const fallbackTitle =
     resolveTemplate(notif.content?.title || '', data) || 'Notification';
   const fallbackBody = resolveTemplate(notif.content?.body || '', data);
-  const rest = actor ? actionRest(notif, actor, fallbackBody) : '';
+  const rest = actor ? actionRest(notif, actor, fallbackBody, discussion) : '';
 
   return {
     actor,

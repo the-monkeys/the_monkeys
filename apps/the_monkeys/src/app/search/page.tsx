@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import Icon from '@/components/icon';
+import { peopleQuery } from '@/hooks/search/useSearchV2';
 
 import { SearchPosts } from './components/SearchPosts';
 import { SearchUsers } from './components/SearchUsers';
@@ -42,10 +43,11 @@ export default function SearchPage() {
     params.has('authorPage')
       ? 'users'
       : 'posts');
-  const term = active === 'users' ? query.replace(/^@+/, '').trim() : query;
+  const term = active === 'users' ? peopleQuery(query) : query;
   const needsTwo = active === 'discussions' || active === 'replies';
   const tooLong =
-    new TextEncoder().encode(term).length > (active === 'users' ? 128 : 256);
+    new TextEncoder().encode(term).length >
+    (active === 'posts' || active === 'users' ? 128 : 256);
 
   return (
     <div className='mx-auto w-full max-w-4xl space-y-5'>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { useSearchPeopleV2 } from '@/hooks/search/useSearchV2';
+import { peopleQuery, useSearchPeopleV2 } from '@/hooks/search/useSearchV2';
 import { SearchUserV2 } from '@/services/search/searchTypes';
 
 import ProfileImage, { ProfileFrame } from '../profileImage';
@@ -55,7 +55,7 @@ export const SearchUsers = ({
   // requests `limit` items directly so we don't need a client-side
   // slice (the v1 hook returned up to 10 and we threw half away).
   const { users, isLoading, isError } = useSearchPeopleV2({
-    query: query.replace(/^@+/, ''),
+    query: peopleQuery(query),
     limit,
   });
 

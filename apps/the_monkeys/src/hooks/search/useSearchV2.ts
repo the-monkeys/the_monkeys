@@ -10,6 +10,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 // React Query keys for the search-v2 endpoints. Exported so callers
 // can call `queryClient.invalidateQueries({ queryKey: [SEARCH_BLOGS_V2_KEY] })`
 // after a publish without having to know the param shape.
+const handlePrefix = /^@+/;
+export const peopleQuery = (input: string) =>
+  input.trim().replace(handlePrefix, '').trim();
+
 export const SEARCH_BLOGS_V2_KEY = 'search-blogs-v2';
 export const SEARCH_PEOPLE_V2_KEY = 'search-people-v2';
 export const SEARCH_SUGGEST_KEY = 'search-suggest-v2';

@@ -193,6 +193,21 @@ describe('DiscussionCard', () => {
     expect(screen.queryByLabelText('3 likes')).toBeNull();
   });
 
+  it('keeps the author and uses the supplied group slug in public search', () => {
+    render(
+      <DiscussionCard
+        linked
+        embedded
+        participation='search'
+        post={{ ...post, group_slug: 'tea' }}
+      />
+    );
+    expect(screen.getByText('@dave')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'tea' }).getAttribute('href')).toBe(
+      '/groups/tea'
+    );
+  });
+
   it('shows the group name and a members-only badge', () => {
     render(
       <DiscussionCard

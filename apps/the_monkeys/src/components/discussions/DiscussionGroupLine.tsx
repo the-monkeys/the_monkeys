@@ -6,12 +6,17 @@ import { BlogAudienceBadge } from '@/components/blog/BlogAudienceBadge';
 import { useGroupDetail } from '@/hooks/groups/useGroupQueries';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 
-export function DiscussionGroupLine({ post }: { post: Discussion }) {
+export function DiscussionGroupLine({
+  post,
+  slugOnly,
+}: {
+  post: Discussion;
+  slugOnly?: boolean;
+}) {
   const slug = post.group_slug?.trim() ?? '';
-  const { data } = useGroupDetail(slug || undefined);
+  const { data } = useGroupDetail(slugOnly ? undefined : slug || undefined);
   const membersOnly = post.audience === 'group_only';
   if (!slug && !membersOnly) return null;
-  const name = data?.group?.name?.trim() || slug;
   return (
     <p className='mt-1 flex min-w-0 flex-wrap items-center gap-2 font-inter text-xs text-gray-500'>
       {slug ? (
@@ -19,9 +24,10 @@ export function DiscussionGroupLine({ post }: { post: Discussion }) {
           in{' '}
           <Link
             className='relative z-10 font-medium hover:underline'
+            prefetch={false}
             href={`/groups/${encodeURIComponent(slug)}`}
           >
-            {name}
+            {data?.group?.name?.trim() || slug}
           </Link>
         </span>
       ) : null}

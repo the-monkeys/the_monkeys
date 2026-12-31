@@ -46,7 +46,7 @@ function DiscussionCardContent({
   linked,
   footer,
   embedded = false,
-  profile = false,
+  participation,
   onVote,
   compact = false,
   canVote = !post.group_slug,
@@ -57,11 +57,12 @@ function DiscussionCardContent({
   footer?: ReactNode;
   /** Sit inside a parent feed row instead of drawing its own divider. */
   embedded?: boolean;
-  profile?: boolean;
+  participation?: 'profile' | 'search';
   onVote?: () => void;
   /** Short landing preview; full feeds and threads keep their existing layout. */
   compact?: boolean;
 }) {
+  const profile = participation === 'profile';
   const preview = compact ? undefined : firstInternalLink(post.body);
   const poll =
     post.status === 'visible' && post.poll?.length ? post.poll : null;
@@ -112,14 +113,14 @@ function DiscussionCardContent({
           compact ? 'min-[375px]:col-span-1 min-[375px]:col-start-2' : 'mt-2'
         )}
       >
-        {embedded && !profile ? (
+        {embedded && !participation ? (
           post.audience === 'group_only' ? (
             <div className='mt-1'>
               <BlogAudienceBadge />
             </div>
           ) : null
         ) : (
-          <DiscussionGroupLine post={post} />
+          <DiscussionGroupLine post={post} slugOnly={!!participation} />
         )}
         {poll && !compact && !profile && <PollLabel />}
         {compact ? (

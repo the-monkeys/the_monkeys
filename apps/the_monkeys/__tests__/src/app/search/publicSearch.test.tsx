@@ -49,3 +49,10 @@ it('keeps a shareable reply search and skips invalid one-character requests', ()
   fireEvent.submit(screen.getByRole('search'));
   expect(push).toHaveBeenCalledWith('/search?query=Q%26A&type=replies');
 });
+
+it.each(['posts', 'users'])('honours the 128-byte limit on %s', (category) => {
+  params.set('type', category);
+  params.set('query', '\u00e9'.repeat(65));
+  render(<SearchPage />);
+  expect(screen.getByRole('status').textContent).toMatch(/shorter search/);
+});

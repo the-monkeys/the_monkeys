@@ -37,30 +37,27 @@ export const listDiscussions = (scope: DiscussionScope, beforeId?: string) =>
     .get<DiscussionList>(listPath(scope, beforeId))
     .then((r) => r.data);
 
-export const searchDiscussions = (
-  q: string,
+export function listParticipation(
+  scope: { search: string } | { username: string },
   tab: 'discussions' | 'replies',
   beforeId: string,
   signal: AbortSignal
-) =>
-  axiosInstanceNoAuth
-    .get<DiscussionList & { next_cursor?: string }>('/discussions/search', {
-      params: { q, tab, before_id: beforeId || undefined },
+) {
+  const path =
+    'search' in scope
+      ? '/discussions/search'
+      : `/discussions/profile/${seg(scope.username)}`;
+  return axiosInstanceNoAuth
+    .get<DiscussionList & { next_cursor?: string }>(path, {
+      params: {
+        q: 'search' in scope ? scope.search : undefined,
+        tab,
+        before_id: beforeId || undefined,
+      },
       signal,
     })
     .then((r) => r.data);
-
-export const listProfileDiscussions = (
-  username: string,
-  tab: 'discussions' | 'replies',
-  beforeId: string,
-  signal: AbortSignal
-) =>
-  axiosInstanceNoAuth
-    .get<
-      DiscussionList & { next_cursor?: string }
-    >(`/discussions/profile/${seg(username)}`, { params: { tab, before_id: beforeId || undefined }, signal })
-    .then((r) => r.data);
+}
 
 export const getDiscussion = (id: string) =>
   axiosInstanceNoAuth

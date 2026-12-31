@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { ProfileActivity } from '@/app/[username]/components/ProfileActivity';
-import { listProfileDiscussions } from '@/services/discussions/discussionsApi';
+import { listParticipation } from '@/services/discussions/discussionsApi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -19,7 +19,7 @@ vi.mock('@/app/[username]/components/ProfileGroups', () => ({
   ProfileGroups: () => <p>Group list</p>,
 }));
 vi.mock('@/services/discussions/discussionsApi', () => ({
-  listProfileDiscussions: vi.fn(),
+  listParticipation: vi.fn(),
 }));
 vi.mock('@/components/discussions/DiscussionAvatar', () => ({
   DiscussionAvatar: () => null,
@@ -39,9 +39,11 @@ vi.mock('@/components/discussions/DiscussionCard', () => ({
   ),
 }));
 vi.mock('@/components/discussions/DiscussionFeedActions', () => ({
-  DiscussionFeedActions: ({ onLikeChange }: { onLikeChange: () => void }) => (
-    <button onClick={onLikeChange}>Like</button>
-  ),
+  DiscussionFeedActions: ({
+    onLikeChange,
+  }: {
+    onLikeChange: (liked: boolean, count: number) => void;
+  }) => <button onClick={() => onLikeChange(true, 1)}>Like</button>,
 }));
 vi.mock('@/components/discussions/DiscussionBody', () => ({
   DiscussionBody: ({ body }: { body: string }) => <p>{body}</p>,
@@ -53,7 +55,7 @@ vi.mock('@/components/moderation/ContentGate', () => ({
 afterEach(cleanup);
 it('waits for an anonymous response before showing an empty feed', async () => {
   let finish!: () => void;
-  vi.mocked(listProfileDiscussions).mockImplementationOnce(
+  vi.mocked(listParticipation).mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         finish = () => resolve({ discussions: [] });
@@ -75,7 +77,7 @@ it('waits for an anonymous response before showing an empty feed', async () => {
 });
 
 it('opens Posts first, fetches each participation tab on demand and refreshes after a change', async () => {
-  const api = vi.mocked(listProfileDiscussions);
+  const api = vi.mocked(listParticipation);
   api.mockClear();
   const thread = {
     public_id: 'walk',
@@ -114,7 +116,7 @@ it('opens Posts first, fetches each participation tab on demand and refreshes af
   expect(await screen.findByText('The river path.')).toBeTruthy();
   expect(screen.getByText('Which trail?')).toBeTruthy();
   expect(screen.getByText(/View thread/).getAttribute('href')).toBe(
-    '/discussions/walk#reply-answer'
+    '/discussions/walk?reply_id=answer#reply-answer'
   );
   select('Events');
   expect(screen.getByText('Event list')).toBeTruthy();
@@ -123,10 +125,33 @@ it('opens Posts first, fetches each participation tab on demand and refreshes af
   select('Discussions');
   expect(await screen.findByText('My poll')).toBeTruthy();
   expect(api.mock.calls.map((call) => call.slice(0, 3))).toEqual([
-    ['sam', 'discussions', ''],
-    ['sam', 'replies', ''],
+    [{ username: 'sam' }, 'discussions', ''],
+    [{ username: 'sam' }, 'replies', ''],
   ]);
+  const key = [
+    'discussions',
+    'participation',
+    null,
+    'discussions',
+    'search',
+    'trail',
+  ];
+  const second = [
+    'discussions',
+    'participation',
+    'another',
+    'discussions',
+    'search',
+    'trail',
+  ];
+  const cached = { pages: [{ discussions: [thread] }], pageParams: [''] };
+  client.setQueryData(key, cached);
+  client.setQueryData(second, cached);
   fireEvent.click(screen.getByText('Like'));
+  expect(client.getQueryData(key)).toMatchObject({
+    pages: [{ discussions: [{ liked: true, like_count: 1 }] }],
+  });
+  expect(client.getQueryData(second)).toEqual(cached);
   select('Posts');
   select('Discussions');
   expect(await screen.findByText('My poll')).toBeTruthy();

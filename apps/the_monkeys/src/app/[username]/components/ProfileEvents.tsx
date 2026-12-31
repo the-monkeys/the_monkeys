@@ -3,14 +3,20 @@
 import { EventGridCard } from '@/components/events/EventGridCard';
 import { Loader } from '@/components/loader';
 import { useUserEvents } from '@/hooks/events/useEventQueries';
-import { uniqueSeriesEvents } from '@/lib/eventTime';
+import { isEventEnded, uniqueSeriesEvents } from '@/lib/eventTime';
 
-export function ProfileEvents({ username }: { username: string }) {
-  const { data, isLoading, isError } = useUserEvents(username, {
+import { type ProfileScope, visibleOnProfile } from './profileVisibility';
+
+export function ProfileEvents(profile: ProfileScope) {
+  const { data, isLoading, isError } = useUserEvents(profile.username, {
     date: 'upcoming',
     limit: 12,
   });
-  const events = uniqueSeriesEvents(data?.events || []);
+  const events = uniqueSeriesEvents(
+    (data?.events || []).filter(
+      (event) => visibleOnProfile(profile, event) && !isEventEnded(event)
+    )
+  );
 
   if (isLoading) {
     return (

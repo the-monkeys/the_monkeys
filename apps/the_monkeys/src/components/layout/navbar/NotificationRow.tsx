@@ -33,10 +33,10 @@ export function NotificationRow({ notif, onNavigate, onOpenDetails }: Props) {
   const detailTrigger = useRef<HTMLButtonElement>(null);
   const unread = isUnreadStatus(notif.status);
   const actor = actorUsername(notif.content?.data);
-  const copy = notificationCopy(notif);
-  const icon = notificationIcon(notif);
-  const userHref = profileHref(copy.actor);
   const discussion = discussionHref(notif.content?.data);
+  const copy = notificationCopy(notif, Boolean(discussion));
+  const icon = notificationIcon(notif, Boolean(discussion));
+  const userHref = profileHref(copy.actor);
   const post = useNotificationPost(notif.content?.data);
   const quotedRaw = post.title || copy.eventTitle || copy.groupName;
   const quotedHref = post.href || copy.eventHref || copy.groupHref;

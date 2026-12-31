@@ -13,19 +13,14 @@ import { accountIdentity, hasKnownViewer } from '@/lib/authQuerySession';
 import { discussionPath } from '@/lib/discussionSeo';
 import { discussionTimeLabel } from '@/lib/discussionTime';
 import { queryKeys } from '@/lib/queryKeys';
-import {
-  listProfileDiscussions,
-  searchDiscussions,
-} from '@/services/discussions/discussionsApi';
+import { listParticipation } from '@/services/discussions/discussionsApi';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 
 function ReplyThread({ post }: { post: Discussion }) {
   const reply = post.replies?.[0];
-  const href =
-    discussionPath(post.public_id) +
-    (reply?.public_id ? '#reply-' + reply.public_id : '');
+  const href = discussionPath(post.public_id, reply?.public_id);
   return (
     <ContentGate
       content={post}
@@ -97,25 +92,49 @@ export default function Participation({
   const viewer = accountIdentity(auth.data);
   const ready = hasKnownViewer(auth);
   const client = useQueryClient();
-  const queryKey =
-    search !== undefined
-      ? queryKeys.discussions.search(search, tab, viewer)
-      : queryKeys.discussions.profile(username, tab, viewer);
+  const scope = queryKeys.discussions.participation(viewer);
+  const queryKey = [
+    ...scope,
+    tab,
+    search === undefined ? 'profile' : 'search',
+    search ?? username,
+  ];
   // Likes and polls update in place. Refresh this viewer's copy on return.
   const onChange = () =>
-    void client.invalidateQueries({ queryKey, refetchType: 'none' });
+    void client.invalidateQueries({ queryKey: scope, refetchType: 'none' });
   const feed = useInfiniteQuery({
     queryKey,
     enabled: ready,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
-      search !== undefined
-        ? searchDiscussions(search, tab, pageParam, signal)
-        : listProfileDiscussions(username, tab, pageParam, signal),
+      listParticipation(
+        search === undefined ? { username } : { search },
+        tab,
+        pageParam,
+        signal
+      ),
     getNextPageParam: (page) => page.next_cursor || undefined,
     staleTime: 60_000,
     retry: false,
   });
+  function updateLike(id: string, liked: boolean, count: number) {
+    client.setQueriesData<NonNullable<typeof feed.data>>(
+      { queryKey: [...scope, 'discussions'] },
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            discussions: page.discussions?.map((post) =>
+              post.public_id === id
+                ? { ...post, liked, like_count: count }
+                : post
+            ),
+          })),
+        }
+    );
+    onChange();
+  }
   const items =
     feed.data?.pages.flatMap((page) => page.discussions ?? []) ?? [];
   if (auth.isPending || (ready && feed.isPending))
@@ -138,10 +157,15 @@ export default function Participation({
                 post={post}
                 linked
                 embedded
-                profile
+                participation={search === undefined ? 'profile' : 'search'}
                 onVote={onChange}
                 footer={
-                  <DiscussionFeedActions post={post} onLikeChange={onChange} />
+                  <DiscussionFeedActions
+                    post={post}
+                    onLikeChange={(liked, count) =>
+                      updateLike(post.public_id, liked, count)
+                    }
+                  />
                 }
               />
             )}

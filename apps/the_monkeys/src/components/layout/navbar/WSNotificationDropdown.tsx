@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Link from 'next/link';
 
@@ -15,7 +15,7 @@ import {
 import { queryKeys } from '@/lib/queryKeys';
 import axiosInstance from '@/services/api/axiosInstance';
 import { FRNNotification } from '@/services/notification/notificationTypes';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@the-monkeys/ui/atoms/button';
 import {
   Popover,
@@ -34,8 +34,11 @@ type Props = {
 const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState<FRNNotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
+  const { data: liveCount } = useQuery<number | null>({
+    queryKey: queryKeys.notifications.unread(viewer),
+    queryFn: skipToken,
+  });
   const [detail, setDetail] = useState<{
     username: string;
     notification: FRNNotification;
@@ -44,7 +47,7 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
   const esRef = useRef<EventSource | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout>>();
   const generation = useRef(0);
-  const { data, dataUpdatedAt } = useQuery({
+  const { data } = useQuery({
     queryKey: [...queryKeys.notifications.list(viewer), 'bell'],
     queryFn: () => fetchFRNNotifications(20),
     enabled: !!username,
@@ -59,32 +62,54 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
     reconnectTimer.current = undefined;
   }, []);
 
-  // Keep the unread styling until the panel closes. The full inbox and
-  // the bell share invalidation, while the navbar still loads just 20 rows.
-  useEffect(() => {
-    const rows = data ?? [];
-    setNotifications(rows);
-    setUnreadCount(rows.filter((n) => isUnreadStatus(n.status)).length);
-  }, [data, dataUpdatedAt]);
+  // The query owns read status. Retain highlights only while this panel is open.
+  const unreadIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const row of data ?? [])
+      if (isUnreadStatus(row.status)) ids.add(row.notification_id);
+    return ids;
+  }, [data]);
+  const notifications = (data ?? []).map((row) => {
+    return highlighted?.has(row.notification_id)
+      ? { ...row, status: 'unread' }
+      : row;
+  });
+  const unreadCount = liveCount ?? unreadIds.size;
 
   const markAllRead = useCallback(() => {
-    setUnreadCount(0);
+    const rows = data ?? [];
+    const key = queryKeys.notifications.list(viewer);
+    setHighlighted(unreadIds);
+    queryClient.setQueryData(queryKeys.notifications.unread(viewer), 0);
     void axiosInstance
       .post('/notification/frn/read-all')
       .then(() => {
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.notifications.list(viewer),
-          exact: true,
-        });
+        queryClient.setQueryData<FRNNotification[]>(
+          [...key, 'bell'],
+          (current) =>
+            current === data
+              ? notificationRowsAfterPanelChange(rows, false)
+              : current
+        );
+        queryClient.setQueryData<number | null>(
+          queryKeys.notifications.unread(viewer),
+          (count) => (count === 0 ? null : count)
+        );
+        void queryClient.invalidateQueries({ queryKey: key, exact: true });
       })
       .catch(() => {
-        // next fetch restores unread if FRN failed
+        queryClient.setQueryData(queryKeys.notifications.unread(viewer), null);
+        // Reconcile on the next mount without starting a read/retry loop.
+        void queryClient.invalidateQueries({
+          queryKey: key,
+          refetchType: 'none',
+        });
       });
-  }, [queryClient, viewer]);
+  }, [data, queryClient, viewer, unreadIds]);
 
   const handleOpenChange = useCallback((next: boolean) => {
     setOpen(next);
-    setNotifications((prev) => notificationRowsAfterPanelChange(prev, next));
+    if (!next) setHighlighted(null);
   }, []);
 
   const connect = useCallback(async () => {
@@ -119,6 +144,12 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
 
       es.addEventListener('notification', () => {
         if (gen !== generation.current) return;
+        // Fall back to newly fetched rows if a read-all was followed by
+        // a notification without a matching unread_count event.
+        queryClient.setQueryData<number | null>(
+          queryKeys.notifications.unread(viewer),
+          (count) => (count === 0 ? null : count)
+        );
         // FRN SSE rows are a different channel than the in-app list. Refetch
         // so the dropdown stays on in_app copy (template_id, title, body).
         void queryClient.invalidateQueries({
@@ -131,7 +162,10 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
         try {
           const payload = JSON.parse(event.data);
           if (typeof payload.count === 'number') {
-            setUnreadCount(payload.count);
+            queryClient.setQueryData(
+              queryKeys.notifications.unread(viewer),
+              payload.count
+            );
           }
         } catch {
           // ignore
@@ -161,6 +195,7 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
     generation.current += 1;
     disconnect();
     setDetail(null);
+    setHighlighted(null);
     connect();
 
     return () => {
@@ -177,9 +212,9 @@ const WSNotificationDropdown = ({ username, viewer = username }: Props) => {
   }, [open, handleOpenChange]);
 
   useEffect(() => {
-    if (!open || unreadCount === 0) return;
+    if (!open || highlighted || unreadCount === 0) return;
     markAllRead();
-  }, [open, unreadCount, markAllRead]);
+  }, [open, highlighted, unreadCount, markAllRead]);
 
   return (
     <>

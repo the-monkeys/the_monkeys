@@ -57,6 +57,7 @@ function qs(filters: GroupListFilters = {}): string {
   if (filters.user_lng) p.set('user_lng', String(filters.user_lng));
   if (filters.radius) p.set('radius', String(filters.radius));
   if (filters.public_only) p.set('public_only', '1');
+  if (filters.profile_only) p.set('profile_only', '1');
   const s = p.toString();
   return s ? `?${s}` : '';
 }

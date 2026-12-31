@@ -7,12 +7,14 @@ export const AuthorName = ({
   lastName,
   isVerified,
   className,
+  wrap = false,
   size = 14,
 }: {
   firstName?: string;
   lastName?: string;
   isVerified?: boolean;
   className?: string;
+  wrap?: boolean;
   size?: number;
 }) => {
   const name = [firstName, lastName].filter(Boolean).join(' ');
@@ -24,7 +26,9 @@ export const AuthorName = ({
         className
       )}
     >
-      <span className='min-w-0 truncate group-hover/author:underline'>
+      <span
+        className={`min-w-0 group-hover/author:underline ${wrap ? '[overflow-wrap:anywhere]' : 'truncate'}`}
+      >
         {name}
       </span>
       <VerifiedBadge

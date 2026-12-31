@@ -58,6 +58,7 @@ export const queryKeys = {
     categories: () => ['all-categories'] as const,
   },
   notifications: {
+    unread: (viewer: Viewer) => ['notifications', viewer, 'unread'] as const,
     list: (viewer?: Viewer) =>
       viewer === undefined
         ? (['notifications'] as const)
@@ -78,13 +79,8 @@ export const queryKeys = {
       scoped(['groups', 'landing', 'public'] as const, viewer),
   },
   discussions: {
-    search: (query: string, tab: 'discussions' | 'replies', viewer: Viewer) =>
-      scoped(['discussions', 'search', query, tab] as const, viewer),
-    profile: (
-      username: string,
-      tab: 'discussions' | 'replies',
-      viewer: Viewer
-    ) => scoped(['discussions', 'profile', username, tab] as const, viewer),
+    participation: (viewer: Viewer) =>
+      ['discussions', 'participation', viewer] as const,
     preview: (target: unknown, timezone?: string) =>
       ['discussion-link-preview', target, timezone] as const,
     following: (viewer?: string) =>
