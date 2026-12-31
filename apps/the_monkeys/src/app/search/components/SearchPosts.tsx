@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import Link from 'next/link';
 
@@ -85,26 +85,48 @@ const SearchHitCard = ({ hit }: { hit: SearchBlogHit }) => {
   );
 };
 
+function SearchProgress() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 2500);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow ? (
+    <p role='status' className='py-4 text-center text-sm opacity-80'>
+      Post search is taking longer than usual. Still searching...
+    </p>
+  ) : null;
+}
+
 export const SearchPosts = ({ query }: { query: string }) => {
   const [cursors, setCursors] = useState<string[]>([]);
-  const { hits, nextCursor, isLoading, isError, isFetching } = useSearchBlogsV2(
-    {
+  const { hits, nextCursor, isLoading, isError, isFetching, refetch } =
+    useSearchBlogsV2({
       query,
+      submitted: true,
       cursor: cursors.at(-1),
       limit: SEARCH_POSTS_PER_PAGE,
-    }
-  );
-
-  if (isLoading)
-    return <FeedBlogCardListSkeleton count={SEARCH_POSTS_PER_PAGE} />;
+    });
 
   return (
-    <div className='flex flex-col gap-4' aria-busy={isFetching}>
-      {isError || !hits.length ? (
+    <div className='flex flex-col gap-4'>
+      {isFetching && <SearchProgress />}
+      {isLoading ? (
+        <FeedBlogCardListSkeleton count={SEARCH_POSTS_PER_PAGE} />
+      ) : isError ? (
+        <div role='alert' className='text-center text-sm'>
+          Couldn&rsquo;t load posts.{' '}
+          <button
+            type='button'
+            className='underline'
+            onClick={() => void refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !hits.length ? (
         <p className='w-full text-center text-sm opacity-80'>
-          {isError
-            ? 'Failed to load search results.'
-            : 'No posts found for your search.'}
+          No posts found for your search.
         </p>
       ) : (
         hits.map((hit) => <SearchHitCard hit={hit} key={hit.blog_id} />)

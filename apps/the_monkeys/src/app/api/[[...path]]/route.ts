@@ -2,6 +2,12 @@ import { cookies } from 'next/headers';
 
 import { API_URL, API_URL_V2 } from '@/constants/api';
 
+const searchPaths = new Set([
+  '/api/v2/blog/search/v2',
+  '/api/v2/user/search',
+  '/api/v1/discussions/search',
+]);
+
 async function proxyRequest(req: Request) {
   const cookieStore = cookies();
   const authToken = cookieStore.get('mat');
@@ -46,6 +52,7 @@ async function proxyRequest(req: Request) {
   try {
     const response = await fetch(targetUrl, {
       method: upstreamMethod,
+      signal: searchPaths.has(clientUrl.pathname) ? req.signal : undefined,
       headers,
       body: hasBody ? req.body : undefined,
       cache: 'no-store',
