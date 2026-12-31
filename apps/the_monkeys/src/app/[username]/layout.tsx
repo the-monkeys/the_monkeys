@@ -4,6 +4,7 @@ import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import Container from '@/components/layout/Container';
 import { queryKeys } from '@/lib/queryKeys';
 import { noIndexFollowRobots } from '@/lib/seo';
+import { publicProfile } from '@/services/profile/publicProfile';
 import { getQueryClient } from '@/utils/get-query-client';
 import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 
@@ -73,25 +74,19 @@ export default async function ProfilePageLayout({
   const jsonLd = profile ? buildProfileJsonLd(profile) : null;
   const queryClient = getQueryClient();
   if (profile) {
-    // Allow only fields from the public profile contract into the initial page.
-    queryClient.setQueryData(queryKeys.profile.byUsername(username), {
-      username: profile.username,
-      first_name: profile.first_name,
-      last_name: profile.last_name,
-      bio: profile.bio,
-      address: profile.address,
-      twitter: profile.twitter,
-      github: profile.github,
-      linkedin: profile.linkedin,
-      instagram: profile.instagram,
-      created_at: profile.created_at,
-      topics: profile.topics,
-      is_verified: profile.is_verified,
-    });
+    // Enforce the allowlist at the server-to-browser boundary even if the loader changes.
+    const { followers, following, ...details } = publicProfile(profile);
+    queryClient.setQueryData(queryKeys.profile.byUsername(username), details);
+    if (typeof followers === 'number' && typeof following === 'number') {
+      queryClient.setQueryData(
+        queryKeys.profile.connectionCount(profile.username),
+        { followers, following }
+      );
+    }
   }
 
   return (
-    <Container className='px-4 py-6 min-h-[800px] space-y-10'>
+    <Container className='w-full min-w-0 max-w-5xl pb-16 pt-1 sm:pt-3'>
       <article>
         <h1 className='text-2xl hidden font-bold'>{`Profile of @${username}`}</h1>
         <HydrationBoundary state={dehydrate(queryClient)}>

@@ -10,9 +10,9 @@ import { noIndexFollowRobots, pageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = {
   ...pageMetadata({
-    title: 'Search Posts and Authors | Monkeys',
+    title: 'Search | Monkeys',
     description:
-      'Search public posts and authors on Monkeys, then explore their topics, events, and communities.',
+      'Find public posts, people, discussions, replies, events and groups on Monkeys.',
     path: '/search',
   }),
   robots: noIndexFollowRobots,
@@ -24,11 +24,11 @@ const SearchPageLayout = ({
   children: React.ReactNode;
 }>) => {
   return (
-    <Container className='pb-12 px-4 min-h-[800px] space-y-6'>
+    <Container className='min-w-0 pb-12 px-3 sm:px-4 space-y-5'>
       <PageHeader>
         <PageHeading heading='Search' />
         <PageSubheading
-          subheading='Explore posts, people and topics.'
+          subheading='Find posts, people and conversations across Monkeys.'
           className='text-center'
         />
       </PageHeader>

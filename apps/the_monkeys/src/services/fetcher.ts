@@ -7,26 +7,17 @@ import axiosInstanceV2 from './api/axiosInstanceV2';
 export const authFetcher = (url: string) =>
   axiosInstance.get(url).then((res) => res.data);
 
-// Fetcher function for public API requests
-export const fetcher = async (url: string) => {
-  try {
-    const response = await axiosInstanceNoAuth.get(url);
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching data:', error, url);
-    throw error;
-  }
-};
+// Axios errors may carry search text, URLs and headers. Let the caller
+// handle the rejection without copying request details to the console.
+export const fetcher = (url: string) =>
+  axiosInstanceNoAuth.get(url).then((res) => res.data);
 
 export const authFetcherV2 = (url: string) =>
   axiosInstanceV2.get(url).then((res) => res.data);
 
-export const fetcherV2 = async (url: string, signal?: AbortSignal) => {
-  try {
-    const response = await axiosInstanceNoAuthV2.get(url, { signal });
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching data:', error, url);
-    throw error;
-  }
-};
+export const fetcherV2 = (
+  url: string,
+  signal?: AbortSignal,
+  timeout?: number
+) =>
+  axiosInstanceNoAuthV2.get(url, { signal, timeout }).then((res) => res.data);

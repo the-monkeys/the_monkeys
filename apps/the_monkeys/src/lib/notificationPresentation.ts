@@ -4,6 +4,7 @@ import {
   GROUPS_ROUTE,
   SETTINGS_ROUTE,
 } from '@/constants/routeConstants';
+import { discussionPath } from '@/lib/discussionSeo';
 import {
   FRNNotification,
   FRNNotificationContent,
@@ -78,8 +79,29 @@ export function postHref(data?: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+export function discussionHref(
+  data?: Record<string, unknown>
+): string | undefined {
+  const id = data?.discussion_id;
+  if (typeof id !== 'string' || !/^[a-f0-9]{16}$/.test(id)) return;
+  if (data?.discussion_action === 'like') return discussionPath(id);
+
+  const reply = data?.reply_id;
+  if (
+    (data?.discussion_action === 'comment' ||
+      data?.discussion_action === 'reply') &&
+    typeof reply === 'string' &&
+    /^[a-f0-9]{16}$/.test(reply)
+  ) {
+    return discussionPath(id, reply);
+  }
+}
+
 export function notificationHref(notif: FRNNotification): string | undefined {
   const data = notif.content?.data;
+  const discussion = discussionHref(data);
+  if (discussion) return discussion;
+
   const eventSlug = typeof data?.event_slug === 'string' ? data.event_slug : '';
   if (eventSlug) return `${EVENTS_ROUTE}/${eventSlug}`;
 
@@ -96,11 +118,19 @@ export function notificationHref(notif: FRNNotification): string | undefined {
   return undefined;
 }
 
-export function notificationIcon(notif: FRNNotification): IconName {
+export function notificationIcon(
+  notif: FRNNotification,
+  discussion = Boolean(discussionHref(notif.content?.data))
+): IconName {
   const name = (notif.template_id || '').toLowerCase();
   const category = (notif.category || '').toLowerCase();
 
   if (category === 'security' || name.includes('login')) return 'RiShield';
+  if (discussion) {
+    return notif.content.data.discussion_action === 'like'
+      ? 'RiHeart3'
+      : 'RiChat1';
+  }
   if (name.includes('like')) return 'RiHeart3';
   if (name.includes('comment')) return 'RiChat1';
   if (name.includes('follow')) return 'RiUser';
@@ -159,9 +189,24 @@ export function groupHref(data?: Record<string, unknown>): string | undefined {
 
 function actionRest(
   notif: FRNNotification,
-  data?: Record<string, unknown>
+  actor: string,
+  body: string,
+  discussion: boolean
 ): string {
+  const data = notif.content?.data;
   const template = (notif.template_id || '').toLowerCase();
+
+  if (discussion) {
+    // Keep the profile link when the FRN message starts with the actor.
+    // Other word orders use the entire resolved body. Older alerts may lack one.
+    if (body) {
+      return body.startsWith(`@${actor} `) ? body.slice(actor.length + 1) : '';
+    }
+    if (data?.discussion_action === 'like') return ' liked your discussion';
+    if (data?.discussion_action === 'comment')
+      return ' commented on your discussion';
+    return ' replied to your comment';
+  }
 
   if (template.includes('event_cohost_added')) {
     return ' added you as a co-host';
@@ -245,13 +290,16 @@ function actionRest(
   return '';
 }
 
-export function notificationCopy(notif: FRNNotification): NotificationCopy {
+export function notificationCopy(
+  notif: FRNNotification,
+  discussion = Boolean(discussionHref(notif.content?.data))
+): NotificationCopy {
   const data = notif.content?.data;
   const actor = actorUsername(data);
-  const rest = actor ? actionRest(notif, data) : '';
   const fallbackTitle =
     resolveTemplate(notif.content?.title || '', data) || 'Notification';
   const fallbackBody = resolveTemplate(notif.content?.body || '', data);
+  const rest = actor ? actionRest(notif, actor, fallbackBody, discussion) : '';
 
   return {
     actor,

@@ -23,11 +23,23 @@ import {
 import type { Discussion } from '@/services/discussions/discussionsTypes';
 import { toast } from '@the-monkeys/ui/hooks/use-toast';
 
-export function DiscussionFeedActions({ post }: { post: Discussion }) {
+export function DiscussionFeedActions({
+  post,
+  onLikeChange,
+}: {
+  post: Discussion;
+  onLikeChange?: (liked: boolean, likes: number) => void;
+}) {
   const pathname = usePathname();
   const session = useAuth().data as { username?: string } | null | undefined;
-  const [liked, setLiked] = useState(Boolean(post.liked));
-  const [likes, setLikes] = useState(post.like_count ?? 0);
+  const [change, setChange] = useState<{
+    source: Discussion;
+    liked: boolean;
+    likes: number;
+  } | null>(null);
+  const current = change?.source === post ? change : null;
+  const liked = current?.liked ?? Boolean(post.liked);
+  const likes = current?.likes ?? post.like_count ?? 0;
   const [busy, setBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const shareUrl = `${LIVE_URL ?? ''}${discussionPath(post.public_id)}`;
@@ -38,18 +50,20 @@ export function DiscussionFeedActions({ post }: { post: Discussion }) {
       return;
     }
     if (busy) return;
-    const before = likes;
-    const wasLiked = liked;
-    setLiked(!wasLiked);
-    setLikes(Math.max(0, before + (wasLiked ? -1 : 1)));
+    const result = (next: boolean) => ({
+      source: post,
+      liked: next,
+      likes: Math.max(0, likes + Number(next) - Number(liked)),
+    });
+    setChange(result(!liked));
     setBusy(true);
     try {
       const res = await likeDiscussion(post.public_id);
-      setLiked(res.liked);
-      setLikes(Math.max(0, before + (res.liked ? 1 : -1)));
+      const confirmed = result(res.liked);
+      setChange(confirmed);
+      onLikeChange?.(confirmed.liked, confirmed.likes);
     } catch (err) {
-      setLiked(wasLiked);
-      setLikes(before);
+      setChange(current);
       toast({
         variant: 'error',
         title: 'Error',

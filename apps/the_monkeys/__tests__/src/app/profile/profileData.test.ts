@@ -28,13 +28,19 @@ describe('public profile SEO loader', () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ username: 'ada' }),
+      json: async () => ({
+        username: 'ada',
+        email: 'private@example.test',
+        contact_number: '123456789',
+        followers: 0,
+        following: 8,
+      }),
     });
 
     const res = await loadPublicProfile('@ada');
-    expect(res).toEqual({ username: 'ada' });
+    expect(res).toEqual({ username: 'ada', followers: 0, following: 8 });
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.example.test/user/public/ada',
+      'https://api.example.test/user/public/ada?include=counts',
       expect.any(Object)
     );
   });

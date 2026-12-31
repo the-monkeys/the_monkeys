@@ -34,14 +34,14 @@ type Values = z.infer<typeof updateProfileSchema>;
 
 export const UpdateDialog = ({ data }: { data: IUser }) => {
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const {
     data: user,
     isLoading,
     isError,
-  } = useGetAuthUserProfile(data.username);
+  } = useGetAuthUserProfile(open ? data.username : undefined);
   const { imageUrl } = useProfileImage(data.username);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
   const [step, setStep] = useState<UpdateDialogStep>('details');
   const resetStepTimeout = useRef<ReturnType<typeof setTimeout>>();
 
@@ -112,8 +112,6 @@ export const UpdateDialog = ({ data }: { data: IUser }) => {
     }
   };
 
-  if (isError) return null;
-
   const isDeleteStep = step === 'delete-image';
 
   return (
@@ -137,7 +135,11 @@ export const UpdateDialog = ({ data }: { data: IUser }) => {
             !isDeleteStep && 'flex-1 flex flex-col min-h-0 relative'
           )}
         >
-          {isLoading ? (
+          {isError ? (
+            <p role='alert'>
+              Could not load your profile. Close and try again.
+            </p>
+          ) : isLoading || !user ? (
             <UpdateDetailsFormSkeleton />
           ) : step === 'details' ? (
             <UpdateDetailsStep

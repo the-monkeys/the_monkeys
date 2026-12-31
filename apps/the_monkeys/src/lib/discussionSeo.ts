@@ -42,8 +42,11 @@ function discussionAuthor(username?: string, gone?: boolean) {
   };
 }
 
-export function discussionPath(id: string): string {
-  return `/discussions/${encodeURIComponent(id)}`;
+export function discussionPath(id: string, reply?: string): string {
+  const path = '/discussions/' + encodeURIComponent(id);
+  if (!reply) return path;
+  const target = encodeURIComponent(reply);
+  return path + '?reply_id=' + target + '#reply-' + target;
 }
 
 export function discussionsSitemap(

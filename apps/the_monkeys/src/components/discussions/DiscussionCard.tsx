@@ -21,6 +21,7 @@ import { useLandingContentAccess } from '@/components/moderation/LandingContentA
 import useAuth from '@/hooks/auth/useAuth';
 import { firstInternalLink } from '@/lib/discussionLinks';
 import { discussionHeadline, discussionPath } from '@/lib/discussionSeo';
+import { discussionTimeLabel } from '@/lib/discussionTime';
 import { cn } from '@/lib/utils';
 import { getDiscussion } from '@/services/discussions/discussionsApi';
 import type { Discussion } from '@/services/discussions/discussionsTypes';
@@ -45,6 +46,8 @@ function DiscussionCardContent({
   linked,
   footer,
   embedded = false,
+  participation,
+  onVote,
   compact = false,
   canVote = !post.group_slug,
 }: {
@@ -54,9 +57,12 @@ function DiscussionCardContent({
   footer?: ReactNode;
   /** Sit inside a parent feed row instead of drawing its own divider. */
   embedded?: boolean;
+  participation?: 'profile' | 'search';
+  onVote?: () => void;
   /** Short landing preview; full feeds and threads keep their existing layout. */
   compact?: boolean;
 }) {
+  const profile = participation === 'profile';
   const preview = compact ? undefined : firstInternalLink(post.body);
   const poll =
     post.status === 'visible' && post.poll?.length ? post.poll : null;
@@ -84,30 +90,39 @@ function DiscussionCardContent({
           href={discussionPath(post.public_id)}
         />
       ) : null}
-      <DiscussionAvatar small={compact} username={discussionHandle(post)} />
-      <div className={cn('min-w-0 pr-9', !compact && 'self-center')}>
-        <DiscussionIdentity
-          author={post}
-          createdAt={post.created_at}
-          compact={compact}
-        />
-      </div>
+      {profile ? (
+        <div className='col-span-2 flex items-center gap-2 pr-9 text-xs text-gray-500 dark:text-gray-400'>
+          {poll && <PollLabel />}
+          {discussionTimeLabel(post.created_at)}
+        </div>
+      ) : (
+        <>
+          <DiscussionAvatar small={compact} username={discussionHandle(post)} />
+          <div className={cn('min-w-0 pr-9', !compact && 'self-center')}>
+            <DiscussionIdentity
+              author={post}
+              createdAt={post.created_at}
+              compact={compact}
+            />
+          </div>
+        </>
+      )}
       <div
         className={cn(
           'col-span-2 min-w-0',
           compact ? 'min-[375px]:col-span-1 min-[375px]:col-start-2' : 'mt-2'
         )}
       >
-        {embedded ? (
+        {embedded && !participation ? (
           post.audience === 'group_only' ? (
             <div className='mt-1'>
               <BlogAudienceBadge />
             </div>
           ) : null
         ) : (
-          <DiscussionGroupLine post={post} />
+          <DiscussionGroupLine post={post} slugOnly={!!participation} />
         )}
-        {poll && !compact && <PollLabel />}
+        {poll && !compact && !profile && <PollLabel />}
         {compact ? (
           <p className={textClass}>{post.body.replace(/\s+/g, ' ').trim()}</p>
         ) : (
@@ -125,6 +140,7 @@ function DiscussionCardContent({
               key={post.public_id}
               id={post.public_id}
               options={poll}
+              onVote={onVote}
               multiple={post.poll_multiple}
               voters={post.poll_voters}
               canVote={canVote}

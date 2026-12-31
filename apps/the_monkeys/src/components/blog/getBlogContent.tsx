@@ -130,6 +130,7 @@ export const BlogDescription = ({
 export const BlogImage = ({
   title,
   image,
+  onError,
   className,
   priority = true,
   quality = 100,
@@ -138,6 +139,7 @@ export const BlogImage = ({
 }: {
   title: string;
   image: string;
+  onError?: () => void;
   className?: string;
   priority?: boolean;
   quality?: number;
@@ -148,6 +150,7 @@ export const BlogImage = ({
   return (
     <Image
       src={sensitive ? authenticatedArticleImageUrl(image) : image}
+      onError={onError}
       unoptimized={sensitive}
       alt={title}
       height='500'

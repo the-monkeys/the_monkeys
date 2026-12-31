@@ -4,12 +4,17 @@ import { GroupGridCard } from '@/components/groups/GroupGridCard';
 import { Loader } from '@/components/loader';
 import { useUserGroups } from '@/hooks/groups/useGroupQueries';
 
-export function ProfileGroups({ username }: { username: string }) {
-  const { data, isLoading, isError } = useUserGroups(username, {
+import { type ProfileScope, visibleOnProfile } from './profileVisibility';
+
+export function ProfileGroups(profile: ProfileScope) {
+  const { data, isLoading, isError } = useUserGroups(profile.username, {
     limit: 12,
-    public_only: true,
+    profile_only: true,
+    public_only: !profile.isSelf,
   });
-  const groups = data?.groups || [];
+  const groups = (data?.groups || []).filter(
+    (group) => group.status === 'published' && visibleOnProfile(profile, group)
+  );
 
   if (isLoading) {
     return (
@@ -22,7 +27,7 @@ export function ProfileGroups({ username }: { username: string }) {
   if (isError || groups.length === 0) {
     return (
       <p className='rounded-xl border border-dashed border-border-light py-12 text-center font-inter text-sm text-gray-500 dark:border-border-dark/40'>
-        No public groups yet.
+        {isError ? 'Could not load groups.' : 'No groups yet.'}
       </p>
     );
   }

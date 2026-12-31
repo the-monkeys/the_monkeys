@@ -202,6 +202,7 @@ export type GroupListFilters = {
   user_lng?: number;
   radius?: number;
   public_only?: boolean;
+  profile_only?: boolean;
 };
 
 export type MemberListParams = {

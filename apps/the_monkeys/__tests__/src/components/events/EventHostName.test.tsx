@@ -128,3 +128,20 @@ it('uses the hydrated account card while a username profile is still loading', (
   ).toBe('/chimp');
   expect(screen.queryByText('@chimp')).toBeNull();
 });
+
+it('links the public handle in search without fetching either profile', () => {
+  mockedUseUser.mockReturnValue({
+    user: undefined,
+    isLoading: false,
+    isError: null,
+    mutate: vi.fn(),
+  });
+  render(
+    <EventHostName username='chimp' accountId='host-account' handleOnly />
+  );
+  expect(mockedUseUser).toHaveBeenLastCalledWith(undefined);
+  expect(useGetProfileInfoById).toHaveBeenLastCalledWith(undefined);
+  expect(
+    screen.getByRole('link', { name: '@chimp' }).getAttribute('href')
+  ).toBe('/chimp');
+});

@@ -118,7 +118,7 @@ it('keeps mobile header controls available from 320px without reserving the desk
       </ThemeProvider>
     </QueryClientProvider>
   );
-  const input = screen.getByPlaceholderText('Search stories...');
+  const input = screen.getByPlaceholderText('Search Monkeys');
   const compactSearch = screen.getByRole('link', { name: 'Search on Monkeys' });
   const desktopSearchSlot = input.closest(
     '[data-shortcut-scope="chrome"]'

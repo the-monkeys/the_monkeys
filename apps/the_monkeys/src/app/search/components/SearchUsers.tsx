@@ -27,8 +27,9 @@ const SearchUserCard = ({ user }: { user: SearchUserV2 }) => {
 
       <div className='min-w-0 space-y-0.5'>
         <Link
+          prefetch={false}
           href={`/${user.username}`}
-          className='block w-fit capitalize hover:underline truncate'
+          className='block w-fit max-w-full capitalize hover:underline truncate'
         >
           {displayName || user.username}
         </Link>
@@ -78,11 +79,12 @@ export const SearchUsers = ({ query }: { query: string }) => {
 
   if (!users || users.length === 0) {
     return (
-      <p className='py-2 text-sm opacity-90 text-center'>
-        {page > 0
-          ? 'No more authors found.'
-          : 'No authors found for your search'}
-      </p>
+      <div className='space-y-4 text-center'>
+        <p className='text-sm opacity-90'>
+          {page > 0 ? 'No more users found.' : 'No matching users.'}
+        </p>
+        {page > 0 && <PaginationPrevButton onClick={prev} disable={false} />}
+      </div>
     );
   }
 

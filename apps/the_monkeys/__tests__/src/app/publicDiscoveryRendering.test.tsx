@@ -43,7 +43,7 @@ vi.mock('@/utils/get-query-client', () => ({
   getQueryClient: () => new QueryClient(),
 }));
 vi.mock('@/app/events/[slug]/EventDetailClient', () => ({
-  default: ({ slug }: { slug: string }) => {
+  default: function EventDetailClient({ slug }: { slug: string }) {
     const { data } = useQuery<{
       event: { title: string; description: string };
     }>({
@@ -66,8 +66,8 @@ vi.mock('@/components/groups/detail/GroupCommunity', () => ({
 vi.mock('@/app/[username]/components/ProfileActivity', () => ({
   ProfileActivity: () => null,
 }));
-vi.mock('@/app/[username]/components/profile/ProfileSection', () => ({
-  ProfileSection: ({
+vi.mock('@/components/cards/author/AuthorProfileCard', () => ({
+  AuthorProfileCard: ({
     user,
   }: {
     user?: { first_name: string; bio: string };
@@ -155,6 +155,33 @@ describe('public discovery content in the initial HTML', () => {
     expect(html).toContain('<p>Public creator biography.</p>');
     expect(html).not.toContain('must-not-be-hydrated');
     expect(html).not.toContain('private-number');
+  });
+
+  it('hydrates zero counts alongside the public profile without private fields', async () => {
+    profileLoader.mockResolvedValue({
+      username: 'new_author',
+      first_name: 'New',
+      email: 'hidden@example.invalid',
+      contact_number: 'hidden-phone',
+      followers: 0,
+      following: 0,
+    });
+    const [state] = querySnapshots(
+      await ProfileLayout({
+        params: { username: 'new_author' },
+        children: null,
+      })
+    );
+    expect(state).toMatchObject({
+      queries: [
+        { queryKey: queryKeys.profile.byUsername('new_author') },
+        {
+          queryKey: queryKeys.profile.connectionCount('new_author'),
+          state: { data: { followers: 0, following: 0 } },
+        },
+      ],
+    });
+    expect(JSON.stringify(state)).not.toMatch(/hidden|contact_number|email/);
   });
 
   it('omits the protected meeting URL from the serialized event query data', async () => {

@@ -33,7 +33,7 @@ function personName(session?: IUser) {
 const ProfileDropdown = ({ session }: { session?: IUser }) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const { user } = useUser(session?.username);
+  const { user } = useUser(open ? session?.username : undefined);
   const displayName = personName(session);
 
   useEffect(() => {

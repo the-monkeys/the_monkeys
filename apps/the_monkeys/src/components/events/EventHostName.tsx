@@ -14,12 +14,14 @@ function isInternalAccountUsername(username?: string) {
 export function EventHostName({
   username,
   accountId,
+  handleOnly = false,
   prefix,
   size = 14,
   className,
 }: {
   username?: string;
   accountId?: string;
+  handleOnly?: boolean;
   prefix?: string;
   size?: number;
   className?: string;
@@ -28,8 +30,10 @@ export function EventHostName({
     ? undefined
     : username?.trim() || undefined;
 
-  const { user: byUsername } = useUser(publicUsername);
-  const { user: byAccount } = useGetProfileInfoById(accountId);
+  const { user: byUsername } = useUser(handleOnly ? undefined : publicUsername);
+  const { user: byAccount } = useGetProfileInfoById(
+    handleOnly ? undefined : accountId
+  );
 
   const firstName = byUsername?.first_name || byAccount?.user?.first_name;
   const lastName = byUsername?.last_name || byAccount?.user?.last_name;
@@ -43,6 +47,7 @@ export function EventHostName({
 
   return (
     <Link
+      prefetch={false}
       href={`/${hrefUsername}`}
       className={twMerge(
         'group/author inline-flex min-w-0 max-w-full items-center gap-1 hover:text-brand-orange',

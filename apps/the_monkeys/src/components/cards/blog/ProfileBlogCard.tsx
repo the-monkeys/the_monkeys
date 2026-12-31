@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -46,6 +48,7 @@ export const ProfileBlogCard = ({
   const titleContent = purifyHTMLString(blog?.title);
   const descriptionContent = purifyHTMLString(blog?.first_paragraph);
   const imageContent = blog?.first_image;
+  const [failedImage, setFailedImage] = useState<string>();
 
   const blogSlug = fromMetaBlog(blog).slug;
   const blogURL = `${BLOG_ROUTE}/${blogSlug}-${blogId}`;
@@ -64,10 +67,11 @@ export const ProfileBlogCard = ({
       href={blogURL}
     >
       <div className='pb-4 border-b-1 border-border-light/60 dark:border-border-dark/60'>
-        <article className='flex flex-col sm:flex-row gap-3 sm:gap-4'>
-          <div className='relative shrink-0 aspect-[3/2] h-[200px] sm:h-fit w-full sm:w-[200px] bg-foreground-light/60 dark:bg-foreground-dark/60 rounded-sm shadow-sm overflow-hidden'>
+        <article className='flex min-w-0 flex-col gap-3 min-[320px]:flex-row sm:gap-5'>
+          <div className='relative aspect-[2/1] w-full shrink-0 self-start overflow-hidden rounded-lg bg-foreground-light/60 dark:bg-foreground-dark/60 min-[320px]:aspect-square min-[320px]:w-[26%] sm:aspect-[1.8] sm:w-[32%] lg:aspect-[2.2] lg:max-w-[300px]'>
             <Link href={blogURL} className='absolute inset-0'>
-              {isNonValidBannerImage(imageContent) ? (
+              {isNonValidBannerImage(imageContent) ||
+              imageContent === failedImage ? (
                 <BlogPlaceholderImage
                   title={titleContent}
                   className='h-full w-full object-cover object-center'
@@ -77,19 +81,33 @@ export const ProfileBlogCard = ({
                   content={blog}
                   title={titleContent}
                   image={imageContent}
+                  onError={() => setFailedImage(imageContent)}
                   className='h-full w-full object-cover object-center'
                 />
               )}
             </Link>
           </div>
 
-          <div className='w-full flex flex-col justify-between gap-[10px]'>
-            <div>
-              <UserInfoCardShowcase
-                authorID={authorId}
-                date={date}
-                isDraft={isDraft}
-              />
+          <div className='flex min-w-0 flex-1 flex-col gap-2 [overflow-wrap:anywhere]'>
+            <div className='min-[320px]:pr-11'>
+              {isDraft ? (
+                <UserInfoCardShowcase authorID={authorId} date={date} isDraft />
+              ) : (
+                <div className='flex flex-wrap items-center gap-x-2 text-xs text-gray-600 dark:text-gray-400 sm:text-sm'>
+                  {blog.tags?.[0] && (
+                    <>
+                      <Link
+                        className='hover:underline'
+                        href={`${TOPIC_ROUTE}/${topicToSlug(blog.tags[0])}`}
+                      >
+                        {blog.tags[0]}
+                      </Link>
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  <span>{date}</span>
+                </div>
+              )}
 
               {(blog.group_slug || blog.audience === 'group_only') && (
                 <div className='min-w-0 pt-2 flex flex-wrap items-center gap-2'>
@@ -115,7 +133,7 @@ export const ProfileBlogCard = ({
               ) : (
                 <Link href={blogURL} className='w-full'>
                   <BlogTitle
-                    className='pt-2 font-semibold text-[1.12rem] leading-[1.4] hover:underline underline-offset-2 line-clamp-2'
+                    className='pt-1 font-semibold text-[1.1rem] sm:text-2xl leading-tight hover:underline underline-offset-2 line-clamp-3 sm:line-clamp-2'
                     title={titleContent || 'Untitled Post'}
                   />
                 </Link>
@@ -124,39 +142,15 @@ export const ProfileBlogCard = ({
               {descriptionContent !== '' && (
                 <BlogDescription
                   description={descriptionContent}
-                  className='pt-[6px] text-[0.9rem] line-clamp-2 sm:line-clamp-1 opacity-90'
+                  className='hidden pt-1 text-[0.94rem] sm:line-clamp-2 opacity-80'
                 />
               )}
             </div>
 
-            <div className='pt-3 w-full flex flex-wrap justify-between items-center gap-2'>
-              <div className='min-w-0 flex flex-wrap items-center gap-[6px]'>
-                {blog?.tags?.length ? (
-                  <div className='w-fit flex items-center gap-1'>
-                    <Link
-                      href={`${TOPIC_ROUTE}/${topicToSlug(blog?.tags[0])}`}
-                      target='_blank'
-                      className='shrink-0 font-medium text-sm text-brand-orange capitalize hover:underline'
-                    >
-                      {blog?.tags[0]}
-                    </Link>
-                  </div>
-                ) : (
-                  <p className='shrink-0 text-sm opacity-90 italic'>Untagged</p>
-                )}
-
-                {!isDraft && blog.audience !== 'group_only' && (
-                  <>
-                    <p className='font-medium text-sm opacity-80'>{' · '}</p>
-
-                    <BlogShareDialog
-                      blogURL={`${LIVE_URL}${blogURL}`}
-                      size={16}
-                    />
-                  </>
-                )}
-              </div>
-
+            <div className='flex flex-wrap items-center gap-2'>
+              {!isDraft && blog.audience !== 'group_only' && (
+                <BlogShareDialog blogURL={`${LIVE_URL}${blogURL}`} size={16} />
+              )}
               <div className='flex items-center gap-2'>
                 {showModificationOptions && !isDraft && (
                   <EditBlogDialog blogId={blogId} />

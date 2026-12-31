@@ -10,6 +10,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 // React Query keys for the search-v2 endpoints. Exported so callers
 // can call `queryClient.invalidateQueries({ queryKey: [SEARCH_BLOGS_V2_KEY] })`
 // after a publish without having to know the param shape.
+const handlePrefix = /^@+/;
+export const peopleQuery = (input: string) =>
+  input.trim().replace(handlePrefix, '').trim();
+
 export const SEARCH_BLOGS_V2_KEY = 'search-blogs-v2';
 export const SEARCH_PEOPLE_V2_KEY = 'search-people-v2';
 export const SEARCH_SUGGEST_KEY = 'search-suggest-v2';
@@ -41,7 +45,7 @@ export interface UseSearchPeopleArgs {
 
 /**
  * Hits `GET /api/v2/user/search`. Server-side: ranked (exact > prefix >
- * trigram similarity), active-only, 500 ms deadline, Redis-cached.
+ * trigram similarity), active-only, Redis-cached.
  *
  * Returns `enabled: false` for empty queries so React Query never
  * fires a request for an empty input — cheaper than a server-side 400.
@@ -61,15 +65,14 @@ export const useSearchPeopleV2 = ({
     Error
   >({
     queryKey: queryKeys.search.people(q, clampedLimit, offset),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       fetcherV2(
-        `user/search?search_term=${encodeURIComponent(q)}&limit=${clampedLimit}&offset=${offset}`
+        `user/search?search_term=${encodeURIComponent(q)}&limit=${clampedLimit}&offset=${offset}`,
+        signal
       ),
     enabled: enabled && q.length > 0,
     staleTime: SEARCH_STALE_MS,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
-    // Aborted requests on unmount / key change come for free via
-    // React Query 5's built-in signal handling.
   });
 
   return {
@@ -86,6 +89,7 @@ export const useSearchPeopleV2 = ({
 export interface UseSearchBlogsArgs {
   query?: string;
   cursor?: string;
+  submitted?: boolean;
   limit?: number;
   enabled?: boolean;
 }
@@ -99,6 +103,7 @@ export interface UseSearchBlogsArgs {
 export const useSearchBlogsV2 = ({
   query,
   cursor,
+  submitted = false,
   limit = 20,
   enabled = true,
 }: UseSearchBlogsArgs) => {
@@ -112,21 +117,31 @@ export const useSearchBlogsV2 = ({
     snippets: 'card',
   });
   if (c) params.set('cursor', c);
+  if (submitted) params.set('wait', 'extended');
 
-  const { data, isLoading, isError, error, isFetching } = useQuery<
+  const { data, isLoading, isError, error, isFetching, refetch } = useQuery<
     SearchBlogsV2Response,
     Error
   >({
-    queryKey: queryKeys.search.blogs(q, clampedLimit, c),
-    queryFn: () => fetcherV2(`blog/search/v2?${params.toString()}`),
+    queryKey: [...queryKeys.search.blogs(q, clampedLimit, c), submitted],
+    queryFn: ({ signal }) =>
+      fetcherV2(
+        `blog/search/v2?${params.toString()}`,
+        signal,
+        // Allow transport overhead above the Gateway's 32s submitted-search cap.
+        submitted ? 36000 : undefined
+      ),
+    // One bounded lookup. Automatic retries compound index pressure.
+    retry: false,
     enabled: enabled && q.length > 0,
     staleTime: SEARCH_STALE_MS,
     // Keep previous page visible while we fetch the next one — avoids
     // the dropdown / results list collapsing during pagination.
-    placeholderData: (prev) => prev,
+    placeholderData: c ? keepPreviousData : undefined,
   });
 
   return {
+    refetch,
     hits: data?.hits ?? [],
     nextCursor: data?.next_cursor,
     totalApprox: data?.total ?? 0,

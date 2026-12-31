@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { useSearchPeopleV2 } from '@/hooks/search/useSearchV2';
+import { peopleQuery, useSearchPeopleV2 } from '@/hooks/search/useSearchV2';
 import { SearchUserV2 } from '@/services/search/searchTypes';
 
 import ProfileImage, { ProfileFrame } from '../profileImage';
@@ -28,7 +28,7 @@ const SearchUserCard = ({
 
       <div className='min-w-0'>
         <Link
-          target='_blank'
+          prefetch={false}
           href={`/${user.username}`}
           className='block w-fit capitalize hover:underline truncate'
           onClick={onClose}
@@ -55,7 +55,7 @@ export const SearchUsers = ({
   // requests `limit` items directly so we don't need a client-side
   // slice (the v1 hook returned up to 10 and we threw half away).
   const { users, isLoading, isError } = useSearchPeopleV2({
-    query,
+    query: peopleQuery(query),
     limit,
   });
 
@@ -72,11 +72,7 @@ export const SearchUsers = ({
   }
 
   if (!users || users.length === 0) {
-    return (
-      <p className='text-sm opacity-80 text-center'>
-        No authors found for your search
-      </p>
-    );
+    return <p className='text-sm opacity-80 text-center'>No matching users</p>;
   }
 
   return (

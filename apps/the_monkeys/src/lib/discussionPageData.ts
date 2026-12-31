@@ -21,12 +21,20 @@ function origin(): string {
 
 async function readDiscussion(
   id: string,
-  cookieHeader: string
+  cookieHeader: string,
+  replyId?: string
 ): Promise<{ status: number; discussion?: Discussion }> {
-  const res = await fetch(`${origin()}/discussions/${encodeURIComponent(id)}`, {
-    cache: 'no-store',
-    headers: cookieHeader ? { Cookie: cookieHeader } : undefined,
-  });
+  const target =
+    typeof replyId === 'string' && /^[\w-]{1,64}$/.test(replyId)
+      ? '?reply_id=' + replyId
+      : '';
+  const res = await fetch(
+    origin() + '/discussions/' + encodeURIComponent(id) + target,
+    {
+      cache: 'no-store',
+      headers: cookieHeader ? { Cookie: cookieHeader } : undefined,
+    }
+  );
   if (res.status !== 200) return { status: res.status };
   const discussion = (await res.json()) as Discussion;
   const receipt = res.headers?.get?.('X-Discussion-Receipt');
@@ -37,11 +45,12 @@ async function readDiscussion(
 
 export async function loadDiscussion(
   id: string,
-  cookieHeader: string
+  cookieHeader: string,
+  replyId?: string
 ): Promise<DiscussionLoad> {
   if (!origin()) return { state: 'unavailable' };
   try {
-    const anonymous = await readDiscussion(id, '');
+    const anonymous = await readDiscussion(id, '', replyId);
     const publicDiscussion =
       anonymous.status === 200 ? anonymous.discussion : undefined;
     if (anonymous.status !== 200 && anonymous.status !== 404)
@@ -58,7 +67,7 @@ export async function loadDiscussion(
     }
     if (!cookieHeader) return { state: 'missing' };
 
-    const member = await readDiscussion(id, cookieHeader);
+    const member = await readDiscussion(id, cookieHeader, replyId);
     if (member.status === 200 && member.discussion) {
       const indexable =
         isPublicContentSafe(publicDiscussion) &&

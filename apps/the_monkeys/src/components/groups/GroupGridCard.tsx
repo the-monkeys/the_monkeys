@@ -2,35 +2,16 @@
 
 import Link from 'next/link';
 
+import { GridCardCover } from '@/components/cards/GridCardCover';
 import { GroupContentOptions } from '@/components/groups/GroupContentOptions';
 import Icon from '@/components/icon';
 import { ContentGate } from '@/components/moderation/ContentGate';
 import { GROUPS_ROUTE } from '@/constants/routeConstants';
-import { authenticatedArticleImageUrl } from '@/lib/articleMedia';
 import { GroupItem } from '@/services/groups/groupsTypes';
 
 function memberLabel(count?: number): string {
   const n = count ?? 0;
   return `${n.toLocaleString()} ${n === 1 ? 'member' : 'members'}`;
-}
-
-function Cover({ group }: { group: GroupItem }) {
-  const src = group.cover_image || group.logo_image;
-  if (src) {
-    return (
-      <img
-        src={authenticatedArticleImageUrl(src)}
-        alt=''
-        loading='lazy'
-        className='absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105'
-      />
-    );
-  }
-  return (
-    <div className='absolute inset-0 flex items-center justify-center bg-brand-orange/10 text-brand-orange'>
-      <Icon name='RiGroup' size={32} />
-    </div>
-  );
 }
 
 // Vertical, cover-forward community card for grid layouts (distinct from the
@@ -47,7 +28,11 @@ function GroupGridCardContent({ group }: { group: GroupItem }) {
         aria-label={group.name}
         className='relative block aspect-[16/9] overflow-hidden bg-gray-100 dark:bg-gray-800'
       >
-        <Cover group={group} />
+        <GridCardCover src={group.cover_image || group.logo_image}>
+          <div className='absolute inset-0 flex items-center justify-center bg-brand-orange/10 text-brand-orange'>
+            <Icon name='RiGroup' size={32} />
+          </div>
+        </GridCardCover>
         {group.status && group.status !== 'published' && (
           <span className='absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-1 font-inter text-[10px] font-bold uppercase tracking-wider text-white'>
             {group.status}
