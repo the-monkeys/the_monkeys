@@ -99,8 +99,8 @@ async function proxyRequest(req: Request) {
       status: response.status,
       headers: responseHeaders,
     });
-  } catch (error) {
-    console.error('Proxy Error:', error);
+  } catch {
+    if (!req.signal.aborted) console.error('API proxy request failed');
     return new Response(JSON.stringify({ error: 'Proxy Connection Failed' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json' },
