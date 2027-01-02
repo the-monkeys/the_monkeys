@@ -9,8 +9,8 @@ export const authFetcher = (url: string) =>
 
 // Axios errors may carry search text, URLs and headers. Let the caller
 // handle the rejection without copying request details to the console.
-export const fetcher = (url: string) =>
-  axiosInstanceNoAuth.get(url).then((res) => res.data);
+export const fetcher = (url: string, signal?: AbortSignal) =>
+  axiosInstanceNoAuth.get(url, { signal }).then((res) => res.data);
 
 export const authFetcherV2 = (url: string) =>
   axiosInstanceV2.get(url).then((res) => res.data);

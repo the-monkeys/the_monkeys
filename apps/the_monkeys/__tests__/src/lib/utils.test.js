@@ -29,6 +29,19 @@ describe('getRelativeTime', () => {
     expect(getRelativeTime(daysAgo)).toBe('7 days ago');
   });
 
+  it('uses the same UTC day and minute boundary on both sides of hydration', () => {
+    const renderedAt = Date.parse('2027-01-02T15:00:00Z');
+    expect(getRelativeTime('2026-09-11T21:45:00Z', renderedAt)).toBe(
+      'Sep 11, 2026'
+    );
+    expect(getRelativeTime('2027-01-02T14:59:01Z', renderedAt)).toBe(
+      'just now'
+    );
+    expect(getRelativeTime('2027-01-02T14:59:01Z', renderedAt + 1000)).toBe(
+      '1 min ago'
+    );
+  });
+
   it('Returns formatted date for timestamps older than 30 days', () => {
     const old = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
     const result = getRelativeTime(old);

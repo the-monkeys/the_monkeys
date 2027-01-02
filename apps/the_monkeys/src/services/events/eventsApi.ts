@@ -53,8 +53,8 @@ function qs(filters: ListFilters = {}): string {
   return s ? `?${s}` : '';
 }
 
-export const listEvents = (filters?: ListFilters) =>
-  fetcher(`${root}${qs(filters)}`) as Promise<ListEventsResp>;
+export const listEvents = (filters?: ListFilters, signal?: AbortSignal) =>
+  fetcher(`${root}${qs(filters)}`, signal) as Promise<ListEventsResp>;
 
 // Sends the auth cookie so the events service can recognise the requester as
 // the organizer (`self`) and include their own drafts; anonymous callers still

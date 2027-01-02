@@ -50,9 +50,10 @@ export async function prefetchPublicPageMetadata(
   {
     authorIds = [],
     activeUsers = false,
-  }: { authorIds?: string[]; activeUsers?: boolean }
+    timeoutMs = 1500,
+  }: { authorIds?: string[]; activeUsers?: boolean; timeoutMs?: number }
 ) {
-  const signal = AbortSignal.timeout(1500);
+  const signal = AbortSignal.timeout(timeoutMs);
   const read = async (origin: string | undefined, path: string) => {
     if (!origin) throw new Error('Public metadata API is unavailable');
     const response = await fetch(`${origin.replace(/\/$/, '')}${path}`, {

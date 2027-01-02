@@ -44,6 +44,7 @@ vi.mock('@/app/LandingPageClient', () => ({
   },
 }));
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -111,6 +112,50 @@ it('does not fail the landing page when a community endpoint is unavailable', as
   await expect(LandingPage()).resolves.toBeDefined();
 });
 
+it('aborts a stalled event request without dehydrating it or losing ready sections', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ discussions: [], groups: [] }))
+  );
+  let stalled: AbortSignal | undefined;
+  vi.mocked(listEvents).mockImplementationOnce((_, signal) => {
+    stalled = signal;
+    return new Promise(() => {});
+  });
+  const page = LandingPage();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stalled?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(stalled?.aborted).toBe(true);
+  const html = JSON.stringify(await page);
+  expect(html).toContain('homepage-v1');
+  expect(html).toContain('this-week');
+  expect(html).not.toContain('"status":"pending"');
+  expect(listEvents).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a slow lead alive past the supporting budget and aborts a stuck feed', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ discussions: [], groups: [] }))
+  );
+  let lead: AbortSignal | undefined;
+  vi.mocked(fetcherV2).mockImplementationOnce((_, signal) => {
+    lead = signal;
+    return new Promise(() => {});
+  });
+  const page = LandingPage();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(lead?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(lead?.aborted).toBe(true);
+  const serialized = JSON.stringify(await page);
+  expect(serialized).not.toContain('"status":"pending"');
+  expect(serialized).toContain('trending');
+});
+
 it('does not serialize attendee-only meeting access in public event hydration', async () => {
   vi.stubGlobal(
     'fetch',
@@ -176,12 +221,15 @@ it('prefetches this-week events and deduplicated safe public author cards for ex
   );
   vi.stubGlobal('fetch', fetch);
   const page = await LandingPage();
-  expect(listEvents).toHaveBeenCalledWith({
-    limit: 4,
-    status: 'published',
-    date: 'this-week',
-    sort: 'soonest',
-  });
+  expect(listEvents).toHaveBeenCalledWith(
+    {
+      limit: 4,
+      status: 'published',
+      date: 'this-week',
+      sort: 'soonest',
+    },
+    expect.any(AbortSignal)
+  );
   const serialized = JSON.stringify(page);
   expect(serialized).toContain('Public writer');
   expect(serialized).not.toContain('private-sentinel');

@@ -9,9 +9,9 @@ import {
 } from '@/components/blog/getBlogContent';
 import BlogActionBar from '@/components/editorial/BlogActionBar';
 import Icon from '@/components/icon';
+import { useLandingDate } from '@/components/landing/LandingClock';
 import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import { BLOG_ROUTE } from '@/constants/routeConstants';
-import { getRelativeTime } from '@/lib/utils';
 import { MetaBlog } from '@/services/blog/blogTypes';
 import { EventItem } from '@/services/events/eventTypes';
 import { fromMetaBlog } from '@/utils/blogCardAdapters';
@@ -50,9 +50,8 @@ export function LandingHero({
     ? `${BLOG_ROUTE}/${fromMetaBlog(lead).slug}-${lead.blog_id}`
     : '';
   const topic = lead?.tags?.[0];
-  const published = lead?.published_time
-    ? getRelativeTime(lead.published_time)
-    : '';
+  const formatDate = useLandingDate();
+  const published = formatDate(lead?.published_time);
   const hasLandingContent =
     lead ||
     leadFallback ||

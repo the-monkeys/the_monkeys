@@ -17,10 +17,9 @@ export const formatCount = (num: number) =>
     maximumFractionDigits: 1,
   }).format(num);
 
-export const getRelativeTime = (dateString: string) => {
-  const now = new Date();
+export const getRelativeTime = (dateString: string, renderedAt?: number) => {
   const past = new Date(dateString);
-  const diff = Math.floor((now.getTime() - past.getTime()) / 1000);
+  const diff = Math.floor(((renderedAt ?? Date.now()) - past.getTime()) / 1000);
 
   if (diff < 60) return 'just now';
   if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
@@ -31,6 +30,7 @@ export const getRelativeTime = (dateString: string) => {
   }
 
   return past.toLocaleDateString('en-US', {
+    timeZone: renderedAt === undefined ? undefined : 'UTC',
     month: 'short',
     day: 'numeric',
     year: 'numeric',

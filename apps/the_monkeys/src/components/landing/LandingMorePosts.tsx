@@ -11,6 +11,7 @@ import {
 } from '@/components/blog/getBlogContent';
 import BlogActionBar from '@/components/editorial/BlogActionBar';
 import Icon from '@/components/icon';
+import { useLandingDate } from '@/components/landing/LandingClock';
 import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import {
   BLOG_ROUTE,
@@ -19,7 +20,6 @@ import {
   GROUPS_ROUTE,
   TOPIC_ROUTE,
 } from '@/constants/routeConstants';
-import { getRelativeTime } from '@/lib/utils';
 import { MetaBlog } from '@/services/blog/blogTypes';
 import { fromMetaBlog } from '@/utils/blogCardAdapters';
 import { isNonValidBannerImage } from '@/utils/imageUtils';
@@ -29,7 +29,8 @@ import { topicToSlug } from '@/utils/topicUtils';
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark';
 
-function getPostDetails(post: MetaBlog) {
+function usePostDetails(post: MetaBlog) {
+  const formatDate = useLandingDate();
   const title = purifyHTMLString(post.title);
 
   return {
@@ -37,7 +38,7 @@ function getPostDetails(post: MetaBlog) {
     description: purifyHTMLString(post.first_paragraph),
     href: `${BLOG_ROUTE}/${fromMetaBlog(post).slug}-${post.blog_id}`,
     topic: post.tags?.[0],
-    published: post.published_time ? getRelativeTime(post.published_time) : '',
+    published: formatDate(post.published_time),
   };
 }
 
@@ -95,7 +96,7 @@ function MorePostCard({
   post: MetaBlog;
   prominent?: boolean;
 }) {
-  const { title, description, href, topic, published } = getPostDetails(post);
+  const { title, description, href, topic, published } = usePostDetails(post);
   const titleId = `more-post-title-${post.blog_id}`;
 
   return (

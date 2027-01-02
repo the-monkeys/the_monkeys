@@ -9,6 +9,7 @@ import {
 } from '@/components/blog/getBlogContent';
 import BlogActionBar from '@/components/editorial/BlogActionBar';
 import Icon from '@/components/icon';
+import { useLandingDate } from '@/components/landing/LandingClock';
 import { LandingFeedEvent as FeedEvent } from '@/components/landing/LandingFeedEvent';
 import { UserInfoCardShowcase } from '@/components/user/userInfo';
 import {
@@ -22,7 +23,6 @@ import {
   eventTypeLabel,
   formatEventCardWhen,
 } from '@/lib/eventTime';
-import { getRelativeTime } from '@/lib/utils';
 import { MetaBlog } from '@/services/blog/blogTypes';
 import { EventItem } from '@/services/events/eventTypes';
 import { fromMetaBlog } from '@/utils/blogCardAdapters';
@@ -33,25 +33,28 @@ import { topicToSlug } from '@/utils/topicUtils';
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark';
 
-function postDetails(post: MetaBlog) {
+function usePostDetails(post: MetaBlog) {
+  const formatDate = useLandingDate();
   const title = purifyHTMLString(post.title);
   return {
     title,
     description: purifyHTMLString(post.first_paragraph),
     href: `${BLOG_ROUTE}/${fromMetaBlog(post).slug}-${post.blog_id}`,
     topic: post.tags?.[0],
-    time: post.published_time ? getRelativeTime(post.published_time) : '',
+    time: formatDate(post.published_time),
   };
 }
 
 function PostImage({ post, title }: { post: MetaBlog; title: string }) {
   return isNonValidBannerImage(post.first_image) ? (
     <BlogPlaceholderImage
+      priority={false}
       title={title}
       className='object-cover transition-transform duration-500 group-hover:scale-105'
     />
   ) : (
     <BlogImage
+      priority={false}
       content={post}
       title={title}
       image={post.first_image}
@@ -73,7 +76,7 @@ function TopicLink({ topic }: { topic?: string }) {
 }
 
 function PrimaryFeedPost({ post }: { post: MetaBlog }) {
-  const { title, description, href, topic, time } = postDetails(post);
+  const { title, description, href, topic, time } = usePostDetails(post);
 
   return (
     <PostCardGate
@@ -130,7 +133,7 @@ function PrimaryFeedPost({ post }: { post: MetaBlog }) {
 }
 
 function FeedPostCard({ post }: { post: MetaBlog }) {
-  const { title, description, href, topic, time } = postDetails(post);
+  const { title, description, href, topic, time } = usePostDetails(post);
 
   return (
     <PostCardGate

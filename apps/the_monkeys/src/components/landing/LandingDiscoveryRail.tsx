@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import NewsletterCard from '@/components/editorial/NewsletterCard';
+import { useLandingDate } from '@/components/landing/LandingClock';
 import ProfileImage, { ProfileFrame } from '@/components/profileImage';
 import { FollowButton } from '@/components/user/buttons/followButton';
 import {
@@ -10,7 +11,6 @@ import {
 } from '@/constants/routeConstants';
 import useAuth from '@/hooks/auth/useAuth';
 import { canonicalPostTitleSlug } from '@/lib/postUrl';
-import { getRelativeTime } from '@/lib/utils';
 import { MetaBlog } from '@/services/blog/blogTypes';
 import { EventItem } from '@/services/events/eventTypes';
 import { isSensitive } from '@/services/moderation/moderationTypes';
@@ -44,6 +44,7 @@ export function TrendingPosts({
   isLoading: boolean;
   isError: boolean;
 }) {
+  const formatDate = useLandingDate();
   return (
     <section className='rounded-xl border border-border-light/70 bg-background-light p-5 dark:border-border-dark/40 dark:bg-background-dark'>
       <h2 className='font-inter text-xs font-bold uppercase tracking-[0.16em] text-text-light dark:text-text-dark'>
@@ -76,9 +77,7 @@ export function TrendingPosts({
             const sensitive = isSensitive(post);
             const topic = post.tags?.[0];
             const href = `${BLOG_ROUTE}/${canonicalPostTitleSlug(post.title, post.canonical_slug, post.blog_id)}-${post.blog_id}`;
-            const time = post.published_time
-              ? getRelativeTime(post.published_time)
-              : '';
+            const time = formatDate(post.published_time);
 
             return (
               <article
